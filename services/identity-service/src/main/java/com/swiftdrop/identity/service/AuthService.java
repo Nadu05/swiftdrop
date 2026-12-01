@@ -4,6 +4,7 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
+import com.swiftdrop.identity.client.OrganizationApprovalClient;
 import com.swiftdrop.identity.dto.*;
 import com.swiftdrop.identity.entity.*;
 import com.swiftdrop.identity.exception.*;
@@ -14,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -50,6 +52,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder        passwordEncoder;
     private final JwtService             jwtService;
+    private OrganizationApprovalClient   organizationApprovalClient;
 
     @Value("${app.google.client-id:}")
     private String googleClientId;
@@ -70,6 +73,11 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder        = passwordEncoder;
         this.jwtService             = jwtService;
+    }
+
+    @Autowired(required = false)
+    public void setOrganizationApprovalClient(OrganizationApprovalClient organizationApprovalClient) {
+        this.organizationApprovalClient = organizationApprovalClient;
     }
 
     // -----------------------------------------------------------------------
@@ -135,6 +143,9 @@ public class AuthService {
         if (user.getAccountStatus() != AccountStatus.ACTIVE) {
             throw new AccountDisabledException();
         }
+
+        // Authoritative Merchant approval validation before issuing any session/tokens
+        enforceMerchantApprovalBeforeSession(user, response);
 
         // Rotate refresh tokens: revoke old ones, issue new ones
         refreshTokenRepository.revokeAllByUser(user);
@@ -206,6 +217,9 @@ public class AuthService {
             log.info("Google login for existing account: {}", email);
         }
 
+        // Authoritative Merchant approval validation before issuing Google session
+        enforceMerchantApprovalBeforeSession(user, response);
+
         refreshTokenRepository.revokeAllByUser(user);
         issueTokens(user, response);
 
@@ -247,6 +261,9 @@ public class AuthService {
             throw new AccountDisabledException();
         }
 
+        // Revalidate Merchant approval status on token refresh so rejected/suspended sessions cannot continue
+        enforceMerchantApprovalBeforeSession(user, response);
+
         issueTokens(user, response);
         return toAuthResponse(user);
     }
@@ -259,6 +276,7 @@ public class AuthService {
     public AuthResponse getCurrentUser(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", -1L));
+        enforceMerchantApprovalBeforeSession(user, null);
         return toAuthResponse(user);
     }
 
@@ -281,6 +299,120 @@ public class AuthService {
     public void clearAuthCookies(HttpServletResponse response) {
         clearCookie(response, ACCESS_COOKIE_NAME);
         clearCookie(response, REFRESH_COOKIE_NAME);
+    }
+
+    // -----------------------------------------------------------------------
+    // Authoritative Merchant Approval Enforcement
+    // -----------------------------------------------------------------------
+
+    private void enforceMerchantApprovalBeforeSession(User user, HttpServletResponse response) {
+        if (organizationApprovalClient == null) {
+            return;
+        }
+
+        boolean isStaffOrAdmin = user.getRoles().stream()
+                .map(r -> r.getRoleName().name().toUpperCase())
+                .anyMatch(name -> name.equals("ADMIN")
+                        || name.equals("MAIN_ADMIN")
+                        || name.equals("HEAD_OFFICE_ADMIN")
+                        || name.equals("SYSTEM_ADMIN")
+                        || name.equals("DISPATCHER")
+                        || name.equals("COURIER")
+                        || name.equals("BRANCH_MANAGER")
+                        || name.equals("BRANCH_ADMIN")
+                        || name.equals("BRANCH_STAFF"));
+        if (isStaffOrAdmin) {
+            return;
+        }
+
+        boolean hasMerchantRole = user.getRoles().stream()
+                .anyMatch(r -> "MERCHANT".equalsIgnoreCase(r.getRoleName().name()));
+
+        String lookupId = (user.getOrganizationId() != null && !user.getOrganizationId().isBlank())
+                ? user.getOrganizationId().trim()
+                : (user.getUserId() != null ? user.getUserId().toString() : null);
+        if (lookupId == null) {
+            return;
+        }
+
+        var statusOpt = organizationApprovalClient.getMerchantApprovalStatus(lookupId);
+        if (statusOpt.isEmpty()) {
+            if (hasMerchantRole) {
+                revokeAndClear(user, response);
+                throw new MerchantApprovalException(
+                        "MERCHANT_APPROVAL_UNAVAILABLE",
+                        "UNAVAILABLE",
+                        null,
+                        "Unable to verify your Merchant approval status right now. Please try again in a moment."
+                );
+            }
+            return;
+        }
+
+        MerchantApprovalStatusDto dto = statusOpt.get();
+        String status = dto.getStatus() != null ? dto.getStatus().toUpperCase() : "NOT_FOUND";
+
+        if ("NOT_FOUND".equals(status)) {
+            if (hasMerchantRole) {
+                revokeAndClear(user, response);
+                throw new MerchantApprovalException(
+                        "MERCHANT_APPROVAL_PENDING",
+                        "PENDING",
+                        null,
+                        "Your Merchant registration is awaiting Main Admin approval. You will be able to access your account once your application is approved."
+                );
+            }
+            // Regular Customer with no Merchant application — proceed normally
+            return;
+        }
+
+        if ("APPROVED".equals(status) && dto.isApproved()) {
+            return;
+        }
+
+        revokeAndClear(user, response);
+
+        if ("PENDING".equals(status) || "MORE_INFORMATION_REQUIRED".equals(status)) {
+            throw new MerchantApprovalException(
+                    "MERCHANT_APPROVAL_PENDING",
+                    status,
+                    dto.getInfoRequestMessage(),
+                    "Your Merchant registration is awaiting Main Admin approval. You will be able to access your account once your application is approved."
+            );
+        }
+
+        if ("REJECTED".equals(status)) {
+            String reason = dto.getRejectionReason();
+            String msg = (reason != null && !reason.isBlank())
+                    ? "Your Merchant application was rejected. Reason: " + reason
+                            + ". Please contact SwiftDrop support (support@swiftdrop.lk) or submit a new application with updated details."
+                    : "Your Merchant application was rejected by Main Admin. Please contact SwiftDrop support (support@swiftdrop.lk) for assistance or to reapply.";
+            throw new MerchantApprovalException(
+                    "MERCHANT_APPLICATION_REJECTED",
+                    "REJECTED",
+                    reason,
+                    msg
+            );
+        }
+
+        String suspensionReason = dto.getSuspensionReason();
+        String msg = (suspensionReason != null && !suspensionReason.isBlank())
+                ? "Your Merchant account is currently " + status.toLowerCase() + ". Reason: " + suspensionReason
+                        + ". Please contact SwiftDrop support (support@swiftdrop.lk)."
+                : "Your Merchant account is currently " + status.toLowerCase() + " and cannot access the Merchant Portal. Please contact SwiftDrop support.";
+        throw new MerchantApprovalException(
+                "MERCHANT_ACCOUNT_" + status,
+                status,
+                suspensionReason,
+                msg
+        );
+    }
+
+    private void revokeAndClear(User user, HttpServletResponse response) {
+        if (response != null) {
+            refreshTokenRepository.revokeAllByUser(user);
+            clearAuthCookies(response);
+        }
     }
 
     // -----------------------------------------------------------------------

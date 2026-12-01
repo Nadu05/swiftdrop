@@ -76,3 +76,7 @@ app:
     same-site: Lax
   cors:
     allowed-origins: http://localhost:3000
+
+swiftdrop:
+  organization-service:
+    base-url: http://localhost:8082

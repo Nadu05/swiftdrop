@@ -5,6 +5,10 @@ public class MerchantApprovalStatusResponse {
     private String merchantId;
     private String status;
     private boolean approved;
+    private String businessName;
+    private String rejectionReason;
+    private String infoRequestMessage;
+    private String suspensionReason;
 
     public MerchantApprovalStatusResponse() {
     }
@@ -13,6 +17,23 @@ public class MerchantApprovalStatusResponse {
         this.merchantId = merchantId;
         this.status = status;
         this.approved = approved;
+    }
+
+    public MerchantApprovalStatusResponse(
+            String merchantId,
+            String status,
+            boolean approved,
+            String businessName,
+            String rejectionReason,
+            String infoRequestMessage,
+            String suspensionReason) {
+        this.merchantId = merchantId;
+        this.status = status;
+        this.approved = approved;
+        this.businessName = businessName;
+        this.rejectionReason = rejectionReason;
+        this.infoRequestMessage = infoRequestMessage;
+        this.suspensionReason = suspensionReason;
     }
 
     public String getMerchantId() {
@@ -38,5 +59,36 @@ public class MerchantApprovalStatusResponse {
     public void setApproved(boolean approved) {
         this.approved = approved;
     }
-}
 
+    public String getBusinessName() {
+        return businessName;
+    }
+
+    public void setBusinessName(String businessName) {
+        this.businessName = businessName;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
+    }
+
+    public String getInfoRequestMessage() {
+        return infoRequestMessage;
+    }
+
+    public void setInfoRequestMessage(String infoRequestMessage) {
+        this.infoRequestMessage = infoRequestMessage;
+    }
+
+    public String getSuspensionReason() {
+        return suspensionReason;
+    }
+
+    public void setSuspensionReason(String suspensionReason) {
+        this.suspensionReason = suspensionReason;
+    }
+}

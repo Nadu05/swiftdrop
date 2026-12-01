@@ -280,6 +280,12 @@ public class MerchantApplicationService {
 
         MerchantApplication saved = applicationRepository.save(app);
         recordHistory(saved, previousStatus, MerchantApplicationStatus.REJECTED, "REJECTED", effectiveAdmin, adminUserId, reason);
+        if (identityServiceClient != null) {
+            identityServiceClient.revokeMerchantOAuthClients(saved.getApplicationCode(), reason);
+            if (saved.getApplicantUserId() != null && !saved.getApplicantUserId().isBlank()) {
+                identityServiceClient.revokeUserSessions(saved.getApplicantUserId());
+            }
+        }
         if (eventPublisher != null) {
             eventPublisher.publishMerchantApplicationRejected(saved, effectiveAdmin, reason);
         }
@@ -357,6 +363,9 @@ public class MerchantApplicationService {
         recordHistory(saved, prev, MerchantApplicationStatus.SUSPENDED, "SUSPENDED", effectiveAdmin, adminUserId, reason.trim());
         if (identityServiceClient != null) {
             identityServiceClient.revokeMerchantOAuthClients(saved.getApplicationCode(), reason.trim());
+            if (saved.getApplicantUserId() != null && !saved.getApplicantUserId().isBlank()) {
+                identityServiceClient.revokeUserSessions(saved.getApplicantUserId());
+            }
         }
         return toResponse(saved);
     }
@@ -461,12 +470,7 @@ public class MerchantApplicationService {
         String trimmed = identifier.trim();
         Optional<MerchantApplication> byCode = applicationRepository.findByApplicationCodeIgnoreCase(trimmed);
         if (byCode.isPresent()) {
-            MerchantApplication app = byCode.get();
-            return new MerchantApprovalStatusResponse(
-                    app.getApplicationCode(),
-                    app.getStatus().name(),
-                    app.getStatus() == MerchantApplicationStatus.APPROVED
-            );
+            return toApprovalStatusResponse(byCode.get());
         }
         List<MerchantApplication> byUser = applicationRepository.findByApplicantUserIdOrderBySubmittedAtDesc(trimmed);
         if (!byUser.isEmpty()) {
@@ -474,13 +478,21 @@ public class MerchantApplicationService {
                     .filter(a -> a.getStatus() == MerchantApplicationStatus.APPROVED)
                     .findFirst()
                     .orElse(byUser.get(0));
-            return new MerchantApprovalStatusResponse(
-                    best.getApplicationCode(),
-                    best.getStatus().name(),
-                    best.getStatus() == MerchantApplicationStatus.APPROVED
-            );
+            return toApprovalStatusResponse(best);
         }
         return new MerchantApprovalStatusResponse(null, "NOT_FOUND", false);
+    }
+
+    private MerchantApprovalStatusResponse toApprovalStatusResponse(MerchantApplication app) {
+        return new MerchantApprovalStatusResponse(
+                app.getApplicationCode(),
+                app.getStatus().name(),
+                app.getStatus() == MerchantApplicationStatus.APPROVED,
+                app.getBusinessName(),
+                app.getRejectionReason(),
+                app.getInfoRequestMessage(),
+                app.getSuspensionReason()
+        );
     }
 
     @Transactional(readOnly = true)

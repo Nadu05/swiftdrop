@@ -21,12 +21,19 @@ function LoginCard() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [merchantNotice, setMerchantNotice] = useState<{
+    type: 'pending' | 'rejected' | 'suspended';
+    message: string;
+    rejectionReason?: string;
+  } | null>(null);
 
   const resetSuccess = searchParams.get('reset') === 'success';
   const deactivatedNotice =
     searchParams.get('deactivated') === 'true' ||
     searchParams.get('error') === 'account_deactivated';
   const suspendedNotice = searchParams.get('error') === 'account_suspended';
+  const merchantPendingParam = searchParams.get('error') === 'merchant_pending';
+  const merchantRejectedParam = searchParams.get('error') === 'merchant_rejected';
 
   const loginMutation = useLogin();
 
@@ -48,10 +55,35 @@ function LoginCard() {
 
   const onSubmit = async (values: LoginFormValues) => {
     setApiError(null);
+    setMerchantNotice(null);
     try {
       await loginMutation.mutateAsync(values);
-    } catch (err) {
-      setApiError(getApiErrorMessage(err));
+    } catch (err: any) {
+      const data = err?.response?.data;
+      const code: string | undefined = data?.code;
+      if (code === 'MERCHANT_APPROVAL_PENDING') {
+        setMerchantNotice({
+          type: 'pending',
+          message:
+            data?.message ||
+            'Your Merchant registration is awaiting Main Admin approval. You will be able to access your account once your application is approved.',
+        });
+      } else if (code === 'MERCHANT_APPLICATION_REJECTED') {
+        setMerchantNotice({
+          type: 'rejected',
+          message:
+            data?.message ||
+            'Your Merchant application was rejected by Main Admin. Please contact SwiftDrop support (support@swiftdrop.lk) for assistance.',
+          rejectionReason: data?.rejectionReason,
+        });
+      } else if (code && code.startsWith('MERCHANT_ACCOUNT_')) {
+        setMerchantNotice({
+          type: 'suspended',
+          message: data?.message || getApiErrorMessage(err),
+        });
+      } else {
+        setApiError(getApiErrorMessage(err));
+      }
     }
   };
 
@@ -107,6 +139,68 @@ function LoginCard() {
         <div style={errorBannerStyle}>
           <AlertCircle size={15} color="#dc2626" />
           <span>This account is suspended. Please contact your branch administrator.</span>
+        </div>
+      )}
+      {(merchantPendingParam || merchantNotice?.type === 'pending') && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '0.6rem',
+            padding: '0.85rem 1rem',
+            borderRadius: 10,
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            color: '#92400e',
+            fontSize: '0.8rem',
+            lineHeight: 1.5,
+            marginBottom: '1rem',
+          }}
+        >
+          <AlertCircle size={16} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: '0.2rem' }}>
+              Merchant Approval Pending
+            </div>
+            <div>
+              {merchantNotice?.message ||
+                'Your Merchant registration is awaiting Main Admin approval. You will be able to access your account once your application is approved.'}
+            </div>
+            <Link
+              href="/merchant-status"
+              style={{
+                display: 'inline-block',
+                marginTop: '0.4rem',
+                color: '#b45309',
+                fontWeight: 700,
+                textDecoration: 'underline',
+              }}
+            >
+              Check Application Status →
+            </Link>
+          </div>
+        </div>
+      )}
+      {(merchantRejectedParam || merchantNotice?.type === 'rejected' || merchantNotice?.type === 'suspended') && (
+        <div
+          style={{
+            ...errorBannerStyle,
+            alignItems: 'flex-start',
+            lineHeight: 1.5,
+          }}
+        >
+          <AlertCircle size={16} color="#dc2626" style={{ flexShrink: 0, marginTop: 2 }} />
+          <div>
+            <div style={{ fontWeight: 700, marginBottom: '0.2rem' }}>
+              {merchantNotice?.type === 'suspended'
+                ? 'Merchant Account Restricted'
+                : 'Merchant Application Rejected'}
+            </div>
+            <div>
+              {merchantNotice?.message ||
+                'Your Merchant application was not approved. Please contact SwiftDrop support (support@swiftdrop.lk) or reapply with updated details.'}
+            </div>
+          </div>
         </div>
       )}
       {apiError && (

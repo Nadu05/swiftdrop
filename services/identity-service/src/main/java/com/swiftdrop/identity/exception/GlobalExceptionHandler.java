@@ -44,6 +44,21 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
+    @ExceptionHandler(MerchantApprovalException.class)
+    public ResponseEntity<Map<String, Object>> handleMerchantApproval(MerchantApprovalException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("timestamp", LocalDateTime.now().toString());
+        body.put("status", HttpStatus.FORBIDDEN.value());
+        body.put("error", HttpStatus.FORBIDDEN.getReasonPhrase());
+        body.put("code", ex.getCode());
+        body.put("merchantStatus", ex.getMerchantStatus());
+        if (ex.getRejectionReason() != null && !ex.getRejectionReason().isBlank()) {
+            body.put("rejectionReason", ex.getRejectionReason());
+        }
+        body.put("message", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
     @ExceptionHandler(InvalidTokenException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidToken(InvalidTokenException ex) {
         return buildResponse(HttpStatus.UNAUTHORIZED, ex.getMessage());

@@ -128,6 +128,18 @@ public class AdminController {
         return ResponseEntity.ok(adminService.suspendUser(userId, adminEmail));
     }
 
+    @PostMapping("/users/{userId}/revoke-sessions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HEAD_OFFICE_ADMIN', 'BRANCH_MANAGER')")
+    @Operation(summary = "Revoke all active refresh token sessions for a user")
+    public ResponseEntity<Void> revokeUserSessions(
+            @PathVariable UUID userId,
+            Authentication auth
+    ) {
+        String adminEmail = auth != null ? auth.getName() : "system";
+        adminService.revokeUserSessions(userId, adminEmail);
+        return ResponseEntity.noContent().build();
+    }
+
     // -----------------------------------------------------------------------
     // Role Management
     // -----------------------------------------------------------------------

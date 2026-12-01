@@ -249,4 +249,22 @@ public class RestIdentityServiceClient implements IdentityServiceClient {
                     merchantId, ex.getMessage());
         }
     }
+
+    @Override
+    public void revokeUserSessions(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return;
+        }
+        try {
+            RestClient.RequestBodySpec req = restClient.post()
+                    .uri("/api/v1/admin/users/{userId}/revoke-sessions", userId.trim())
+                    .header(CorrelationIdHolder.HEADER_NAME, CorrelationIdHolder.currentOrNew());
+            RestClientSupport.applyCallerAuth(req);
+            req.retrieve().toBodilessEntity();
+            log.info("Revoked active sessions in Identity Service for userId={}", userId);
+        } catch (ResourceAccessException | RestClientResponseException ex) {
+            log.warn("Identity Service session revocation failed for userId={}: {}",
+                    userId, ex.getMessage());
+        }
+    }
 }

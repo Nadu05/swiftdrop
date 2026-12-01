@@ -18,7 +18,7 @@ import {
   MapPin,
   Lock,
 } from 'lucide-react';
-import { register as registerUser, login as loginUser } from '@/api/services/auth.api';
+import { register as registerUser, login as loginUser, logout as logoutUser } from '@/api/services/auth.api';
 import { submitMerchantApplication } from '@/api/services/organization.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { MerchantApplicationCreateRequest } from '@/types/organization.types';
@@ -188,6 +188,17 @@ export default function MerchantRegisterPage() {
 
       // 2. Submit merchant application
       const application = await submitMerchantApplication(buildAppPayload());
+
+      // 3. Do NOT leave an operational session active for a newly registered PENDING merchant
+      if (!currentUser) {
+        try {
+          await logoutUser();
+        } catch {
+          // Best-effort cookie clear; backend also blocks PENDING merchant sessions
+        }
+        useAuthStore.getState().clearAuth();
+      }
+
       setSuccessApp({ id: application.id, businessName: application.businessName });
     } catch (err: any) {
       const msg =
@@ -225,17 +236,26 @@ export default function MerchantRegisterPage() {
               </p>
             </div>
 
-            <div style={{ margin: '1.5rem 0', padding: '1rem 1.25rem', background: '#f0f9ff', borderRadius: 10, border: '1px solid #bae6fd' }}>
-              <p style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 600, margin: '0 0 0.3rem' }}>Application Code</p>
+            <div style={{ margin: '1.25rem 0', padding: '1rem 1.25rem', background: '#fffbeb', borderRadius: 10, border: '1px solid #fde68a' }}>
+              <p style={{ fontSize: '0.78rem', color: '#92400e', fontWeight: 700, margin: '0 0 0.25rem' }}>
+                Main Admin Approval Required
+              </p>
+              <p style={{ fontSize: '0.8rem', color: '#78350f', lineHeight: 1.5, margin: 0 }}>
+                Your Merchant registration is awaiting Main Admin approval. You will be able to sign in and access your Merchant Portal once your application is approved.
+              </p>
+            </div>
+
+            <div style={{ margin: '0 0 1.5rem', padding: '1rem 1.25rem', background: '#f0f9ff', borderRadius: 10, border: '1px solid #bae6fd' }}>
+              <p style={{ fontSize: '0.75rem', color: '#0369a1', fontWeight: 600, margin: '0 0 0.3rem' }}>Application Reference Code</p>
               <p style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', fontFamily: 'monospace', margin: 0 }}>{successApp.id}</p>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <Link
-                href="/login"
+                href="/merchant-status"
                 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', width: '100%', height: 44, background: '#2563eb', color: '#fff', fontSize: '0.875rem', fontWeight: 600, borderRadius: 8, textDecoration: 'none', boxSizing: 'border-box' as const }}
               >
-                Sign In to Your Account
+                Check Application Status
               </Link>
               <Link
                 href="/"
@@ -245,8 +265,8 @@ export default function MerchantRegisterPage() {
               </Link>
             </div>
 
-            <p style={{ fontSize: '0.78rem', color: '#94a3b8', textAlign: 'center', marginTop: '1.25rem', lineHeight: 1.5 }}>
-              You will be notified via email once your application is reviewed. This typically takes 1–3 business days.
+            <p style={{ fontSize: '0.78rem', color: '#64748b', textAlign: 'center', marginTop: '1.25rem', lineHeight: 1.5 }}>
+              Once Main Admin approves your application, you can sign in at <Link href="/login" style={{ color: '#2563eb', fontWeight: 600, textDecoration: 'none' }}>Merchant Login</Link>. Review typically takes 1–3 business days.
             </p>
           </div>
         </section>

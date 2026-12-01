@@ -54,7 +54,7 @@ function expandAllowedRoles(allowedRoles: UserRole[]): string[] {
 export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { data: currentUser, isLoading, isError } = useCurrentUser();
+  const { data: currentUser, isLoading, isError, error: authError } = useCurrentUser();
   const storedUser = useAuthStore((state) => state.user);
   const activeRole = useAuthStore((state) => state.activeRole);
   const activeUser = currentUser || storedUser;
@@ -68,6 +68,15 @@ export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps
 
   useEffect(() => {
     if (!isLoading && (isError || !activeUser)) {
+      const errCode = (authError as any)?.response?.data?.code as string | undefined;
+      if (errCode === 'MERCHANT_APPROVAL_PENDING') {
+        router.replace('/login?error=merchant_pending');
+        return;
+      }
+      if (errCode === 'MERCHANT_APPLICATION_REJECTED' || errCode?.startsWith('MERCHANT_ACCOUNT_')) {
+        router.replace('/login?error=merchant_rejected');
+        return;
+      }
       const callback = pathname ? `?callbackUrl=${encodeURIComponent(pathname)}` : '';
       router.replace(`/login${callback}`);
     } else if (!isLoading && activeUser && !accountActive) {
@@ -78,7 +87,7 @@ export function RoleGuard({ allowedRoles, portalName, children }: RoleGuardProps
       const callback = pathname ? `?callbackUrl=${encodeURIComponent(pathname)}` : '';
       router.replace(`/change-password${callback}`);
     }
-  }, [isLoading, isError, activeUser, accountActive, mustChangePassword, pathname, router]);
+  }, [isLoading, isError, authError, activeUser, accountActive, mustChangePassword, pathname, router]);
 
   if (isLoading && !activeUser) {
     return (

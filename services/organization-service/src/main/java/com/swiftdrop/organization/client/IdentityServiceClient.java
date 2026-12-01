@@ -43,4 +43,12 @@ public interface IdentityServiceClient {
     default void revokeMerchantOAuthClients(String merchantId, String reason) {
         // Default no-op for unit test stubs
     }
+
+    /**
+     * Revokes all active refresh token sessions for a user whose merchant
+     * application was rejected, suspended, or terminated.
+     */
+    default void revokeUserSessions(String userId) {
+        // Default no-op for unit test stubs
+    }
 }

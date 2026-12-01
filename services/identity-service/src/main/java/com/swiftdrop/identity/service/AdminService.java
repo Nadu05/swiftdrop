@@ -270,6 +270,13 @@ public class AdminService {
         return updateAccountStatus(userId, AccountStatus.SUSPENDED, adminEmail);
     }
 
+    public void revokeUserSessions(UUID userId, String adminEmail) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
+        refreshTokenRepository.revokeAllByUser(user);
+        log.info("Admin '{}' revoked all active sessions for user '{}'", adminEmail, user.getEmail());
+    }
+
     // -----------------------------------------------------------------------
     // Role Management
     // -----------------------------------------------------------------------
