@@ -43,3 +43,8 @@ logs/
 # === Build ===
 dist/
 build/
+
+# === CI/CD ===
+build/
+infrastructure/aws/environments/*.env
+!infrastructure/aws/environments/*.env.example

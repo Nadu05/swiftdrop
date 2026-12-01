@@ -1,0 +1,75 @@
+{
+  "$comment": "Single source of truth for the 7 deployable SwiftDrop components. Used by the Jenkinsfile, change detection, ECR/ECS bootstrap and deploy scripts. 'env' values are resolved from the shell environment (infrastructure/aws/environments/<env>.env); 'secrets' are read from one AWS Secrets Manager JSON secret (SECRET_ARN) by key.",
+  "profiles": {
+    "backend-db": {
+      "env": ["NEON_HOST", "NEON_DIRECT_HOST", "NEON_PORT", "NEON_SSL_MODE", "RABBITMQ_HOST", "RABBITMQ_PORT", "RABBITMQ_USER"],
+      "secrets": ["NEON_USER", "NEON_PASSWORD", "RABBITMQ_PASSWORD", "JWT_SECRET"]
+    },
+    "gateway": {
+      "env": ["IDENTITY_SERVICE_URL", "ORGANIZATION_SERVICE_URL", "ORDER_SERVICE_URL", "DISPATCH_SERVICE_URL", "NOTIFICATION_SERVICE_URL", "CORS_ALLOWED_ORIGINS"],
+      "secrets": []
+    },
+    "frontend": {
+      "env": [],
+      "secrets": []
+    }
+  },
+  "services": [
+    {
+      "name": "identity-service", "path": "services/identity-service", "type": "maven", "profile": "backend-db",
+      "port": 8081, "ecr": "swiftdrop-identity-service", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 1, "alb": false,
+      "staticEnv": { "SERVER_PORT": "8081", "IDENTITY_DB_NAME": "swiftdrop_identity" },
+      "env": ["GOOGLE_CLIENT_ID", "COOKIE_SECURE", "COOKIE_SAME_SITE", "CORS_ALLOWED_ORIGINS", "ORGANIZATION_SERVICE_URL", "JWT_ACCESS_TOKEN_EXPIRY_MS", "JWT_REFRESH_TOKEN_EXPIRY_MS"],
+      "secrets": []
+    },
+    {
+      "name": "organization-service", "path": "services/organization-service", "type": "maven", "profile": "backend-db",
+      "port": 8082, "ecr": "swiftdrop-organization-service", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 2, "alb": false,
+      "staticEnv": { "SERVER_PORT": "8082", "ORGANIZATION_DB_NAME": "swiftdrop_organization" },
+      "env": ["IDENTITY_SERVICE_URL", "NOTIFICATION_SERVICE_URL"],
+      "secrets": []
+    },
+    {
+      "name": "notification-service", "path": "services/notification-service", "type": "maven", "profile": "backend-db",
+      "port": 8085, "ecr": "swiftdrop-notification-service", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 3, "alb": false,
+      "staticEnv": { "SERVER_PORT": "8085", "NOTIFICATION_DB_NAME": "swiftdrop_notification" },
+      "env": ["SPRING_MAIL_ENABLED", "SPRING_MAIL_HOST", "SPRING_MAIL_PORT", "SPRING_MAIL_SMTP_AUTH", "SPRING_MAIL_SMTP_STARTTLS", "SPRING_MAIL_FROM", "APP_FRONTEND_BASE_URL"],
+      "secrets": ["SPRING_MAIL_USERNAME", "SPRING_MAIL_PASSWORD"]
+    },
+    {
+      "name": "order-service", "path": "services/order-service", "type": "maven", "profile": "backend-db",
+      "port": 8083, "ecr": "swiftdrop-order-service", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 4, "alb": false,
+      "staticEnv": { "SERVER_PORT": "8083", "ORDER_DB_NAME": "swiftdrop_order" },
+      "env": ["ORGANIZATION_SERVICE_URL", "SWIFTDROP_AI_ENABLED", "SWIFTDROP_AI_PROVIDER", "SWIFTDROP_AI_MODEL", "SWIFTDROP_AI_BASE_URL"],
+      "secrets": ["SWIFTDROP_AI_API_KEY"]
+    },
+    {
+      "name": "dispatch-service", "path": "services/dispatch-service", "type": "maven", "profile": "backend-db",
+      "port": 8084, "ecr": "swiftdrop-dispatch-service", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 5, "alb": false,
+      "staticEnv": { "SERVER_PORT": "8084", "DISPATCH_DB_NAME": "swiftdrop_dispatch" },
+      "env": ["ORDER_SERVICE_URL", "ORGANIZATION_SERVICE_URL"],
+      "secrets": []
+    },
+    {
+      "name": "api-gateway", "path": "api-gateway", "type": "maven", "profile": "gateway",
+      "port": 8080, "ecr": "swiftdrop-api-gateway", "cpu": 512, "memory": 1024,
+      "healthPath": "/actuator/health", "deployOrder": 6, "alb": true, "albPathPattern": "/api/*,/health",
+      "staticEnv": { "SERVER_PORT": "8080" },
+      "env": [],
+      "secrets": []
+    },
+    {
+      "name": "frontend", "path": "frontend", "type": "node", "profile": "frontend",
+      "port": 3000, "ecr": "swiftdrop-frontend", "cpu": 256, "memory": 512,
+      "healthPath": "/", "deployOrder": 7, "alb": true, "albPathPattern": "/*",
+      "staticEnv": { "PORT": "3000", "HOSTNAME": "0.0.0.0" },
+      "env": [],
+      "secrets": []
+    }
+  ]
+}
