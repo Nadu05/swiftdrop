@@ -67,8 +67,8 @@ export const MERCHANT_NAV_SECTIONS: readonly MerchantNavSection[] = [
     id: 'account',
     title: 'Account',
     items: [
-      { label: 'Account Profile', href: '/profile', icon: User },
-      { label: 'Settings', href: '/settings/account', icon: Settings },
+      { label: 'Account Profile', href: '/merchant/profile', icon: User },
+      { label: 'Settings', href: '/merchant/settings', icon: Settings },
     ],
   },
 ];
