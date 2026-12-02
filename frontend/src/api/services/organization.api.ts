@@ -914,7 +914,10 @@ export async function uploadMerchantDocument(
 }
 
 export function getMerchantDocumentDownloadUrl(applicationId: string, docId: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+  const baseUrl =
+    process.env.NEXT_PUBLIC_USE_API_PROXY === 'true'
+      ? ''
+      : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
   return `${baseUrl}${MERCHANT_APPLICATIONS_BASE_PATH}/${encodeURIComponent(applicationId)}/documents/${encodeURIComponent(docId)}/download`;
 }
 

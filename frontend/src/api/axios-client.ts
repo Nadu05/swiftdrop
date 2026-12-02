@@ -1,9 +1,12 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-const BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_GATEWAY_URL ||
-  'http://localhost:8080';
+const USE_SAME_ORIGIN_PROXY = process.env.NEXT_PUBLIC_USE_API_PROXY === 'true';
+
+const BASE_URL = USE_SAME_ORIGIN_PROXY
+  ? ''
+  : process.env.NEXT_PUBLIC_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_GATEWAY_URL ||
+    'http://localhost:8080';
 
 /**
  * Shared Axios instance for all API Gateway requests.
