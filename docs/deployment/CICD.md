@@ -70,7 +70,7 @@ Verify deployment → (on failure) rollback → summary/notify/cleanup.
 
 | Item | Note |
 |---|---|
-| **RabbitMQ on AWS** | undecided (Amazon MQ for RabbitMQ vs self-hosted on ECS+EFS/EC2). Only `RABBITMQ_HOST` changes. |
+| **RabbitMQ on AWS** | Decided: self-hosted on ECS Fargate with encrypted EFS (`infrastructure/aws/scripts/bootstrap-rabbitmq.sh`, run before the app bootstrap). Single instance: a restart means a short messaging outage, no HA. Node name is pinned to `rabbit@localhost` so data survives new task IPs. EFS is slower than EBS; fine for dev, reconsider (Amazon MQ) for production. |
 | **Neon scale-to-zero / cold starts** | first query after idle can be slow; consider disabling auto-suspend for the main branch. Neon is outside the AWS VPC: traffic goes over the internet (TLS). Choose the Neon region closest to `ap-southeast-1` (current dev project is `us-east-2` → high latency). |
 | **Flyway on Neon** | migrations use `NEON_DIRECT_HOST` (not the pooler). Rolling back the app does not roll back schema: keep migrations backward compatible. |
 | **Dispatch POD evidence** | stored on local disk (`POD_STORAGE_DIR`) – ephemeral on Fargate. Needs EFS or S3 before production. |
