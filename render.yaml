@@ -19,8 +19,18 @@ envVarGroups:
         sync: false
       - key: NEON_SSL_MODE
         value: "?sslmode=require"
-      - key: SPRING_RABBITMQ_ADDRESSES
+      - key: RABBITMQ_HOST
         sync: false
+      - key: RABBITMQ_PORT
+        value: "5671"
+      - key: RABBITMQ_USER
+        sync: false
+      - key: RABBITMQ_PASSWORD
+        sync: false
+      - key: SPRING_RABBITMQ_VIRTUAL_HOST
+        sync: false
+      - key: SPRING_RABBITMQ_SSL_ENABLED
+        value: "true"
       - key: JWT_SECRET
         sync: false
       - key: JAVA_OPTS
@@ -51,6 +61,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: services/identity-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -72,6 +83,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: services/organization-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -80,6 +92,8 @@ services:
       - fromGroup: swiftdrop-urls
       - key: PORT
         value: "8082"
+      - key: APP_GEO_IMPORT_ASYNC
+        value: "true"
 
   # 3. Order Service
   - type: web
@@ -87,6 +101,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: services/order-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -112,6 +127,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: services/dispatch-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -127,6 +143,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: services/notification-service
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -148,6 +165,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: api-gateway
     dockerfilePath: ./Dockerfile
     healthCheckPath: /actuator/health
@@ -164,6 +182,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
+    autoDeployTrigger: checksPass
     rootDir: frontend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /
