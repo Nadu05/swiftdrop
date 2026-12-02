@@ -13,15 +13,20 @@ import com.swiftdrop.organization.repository.DsDivisionRepository;
 import com.swiftdrop.organization.repository.GnDivisionRepository;
 import com.swiftdrop.organization.repository.PostalAreaRepository;
 import com.swiftdrop.organization.repository.ProvinceRepository;
+import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -36,6 +41,7 @@ import java.util.stream.Collectors;
 public class GeoImportService {
 
     private static final Logger log = LoggerFactory.getLogger(GeoImportService.class);
+    private static final int BATCH_SIZE = 500;
 
     private final ObjectMapper objectMapper;
     private final ProvinceRepository provinceRepository;
@@ -43,6 +49,8 @@ public class GeoImportService {
     private final DsDivisionRepository dsDivisionRepository;
     private final PostalAreaRepository postalAreaRepository;
     private final GnDivisionRepository gnDivisionRepository;
+    private final JdbcTemplate jdbcTemplate;
+    private final EntityManager entityManager;
 
     public GeoImportService(
             ObjectMapper objectMapper,
@@ -52,12 +60,29 @@ public class GeoImportService {
             PostalAreaRepository postalAreaRepository,
             GnDivisionRepository gnDivisionRepository
     ) {
+        this(objectMapper, provinceRepository, districtRepository, dsDivisionRepository,
+                postalAreaRepository, gnDivisionRepository, null, null);
+    }
+
+    @Autowired
+    public GeoImportService(
+            ObjectMapper objectMapper,
+            ProvinceRepository provinceRepository,
+            DistrictRepository districtRepository,
+            DsDivisionRepository dsDivisionRepository,
+            PostalAreaRepository postalAreaRepository,
+            GnDivisionRepository gnDivisionRepository,
+            @Autowired(required = false) JdbcTemplate jdbcTemplate,
+            @Autowired(required = false) EntityManager entityManager
+    ) {
         this.objectMapper = objectMapper;
         this.provinceRepository = provinceRepository;
         this.districtRepository = districtRepository;
         this.dsDivisionRepository = dsDivisionRepository;
         this.postalAreaRepository = postalAreaRepository;
         this.gnDivisionRepository = gnDivisionRepository;
+        this.jdbcTemplate = jdbcTemplate;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -173,21 +198,70 @@ public class GeoImportService {
         if (records == null || records.isEmpty()) {
             return result;
         }
-        List<DsDivision> toSave = new ArrayList<>(records.size());
+        if (jdbcTemplate == null) {
+            List<DsDivision> toSave = new ArrayList<>(records.size());
+            for (DsDivisionRecord rec : records) {
+                District district = resolveDistrict(rec.districtCode, districtMap);
+                DsDivision entity = existing.getOrDefault(rec.code, new DsDivision());
+                entity.setCode(rec.code);
+                entity.setDistrict(district);
+                entity.setName(rec.name);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                toSave.add(entity);
+            }
+            for (DsDivision saved : dsDivisionRepository.saveAll(toSave)) {
+                result.put(saved.getCode(), saved);
+            }
+            return result;
+        }
+
+        flushJpa();
+        Map<String, DsDivisionRecord> toInsert = new LinkedHashMap<>();
+        List<DsDivision> toUpdate = new ArrayList<>();
         for (DsDivisionRecord rec : records) {
-            District district = resolveDistrict(rec.districtCode, districtMap);
-            DsDivision entity = existing.getOrDefault(rec.code, new DsDivision());
-            entity.setCode(rec.code);
-            entity.setDistrict(district);
-            entity.setName(rec.name);
-            entity.setLatitude(rec.latitude);
-            entity.setLongitude(rec.longitude);
-            toSave.add(entity);
+            resolveDistrict(rec.districtCode, districtMap);
+            DsDivision entity = existing.get(rec.code);
+            if (entity != null) {
+                entity.setDistrict(districtMap.get(rec.districtCode));
+                entity.setName(rec.name);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                toUpdate.add(entity);
+            } else {
+                toInsert.put(rec.code, rec);
+            }
         }
-        for (DsDivision saved : dsDivisionRepository.saveAll(toSave)) {
-            result.put(saved.getCode(), saved);
+        if (!toUpdate.isEmpty()) {
+            dsDivisionRepository.saveAll(toUpdate);
+            flushJpa();
         }
-        return result;
+        if (!toInsert.isEmpty()) {
+            List<DsDivisionRecord> insertList = new ArrayList<>(toInsert.values());
+            for (int start = 0; start < insertList.size(); start += BATCH_SIZE) {
+                List<DsDivisionRecord> chunk = insertList.subList(start, Math.min(start + BATCH_SIZE, insertList.size()));
+                String placeholders = chunk.stream().map(r -> "(?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)").collect(Collectors.joining(", "));
+                String sql = "INSERT INTO ds_divisions (code, district_id, name, latitude, longitude, created_at, updated_at) VALUES " + placeholders;
+                Object[] args = new Object[chunk.size() * 5];
+                int[] types = new int[chunk.size() * 5];
+                int idx = 0;
+                for (DsDivisionRecord rec : chunk) {
+                    args[idx] = rec.code;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = districtMap.get(rec.districtCode).getId();
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = rec.name;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = rec.latitude;
+                    types[idx++] = Types.DOUBLE;
+                    args[idx] = rec.longitude;
+                    types[idx++] = Types.DOUBLE;
+                }
+                jdbcTemplate.update(sql, args, types);
+            }
+        }
+        return dsDivisionRepository.findAll().stream()
+                .collect(Collectors.toMap(DsDivision::getCode, Function.identity(), (a, b) -> a));
     }
 
     private Map<String, PostalArea> upsertPostalAreas(
@@ -203,7 +277,38 @@ public class GeoImportService {
         if (records == null || records.isEmpty()) {
             return result;
         }
-        List<PostalArea> toSave = new ArrayList<>(records.size());
+        if (jdbcTemplate == null) {
+            List<PostalArea> toSave = new ArrayList<>(records.size());
+            for (PostalAreaRecord rec : records) {
+                Province province = resolveProvince(rec.provinceCode, provinceMap);
+                District district = resolveDistrict(rec.districtCode, districtMap);
+                DsDivision dsDivision = rec.dsDivisionCode != null
+                        ? resolveDsDivision(rec.dsDivisionCode, dsMap)
+                        : null;
+
+                PostalArea entity = existing.getOrDefault(rec.postalCode, new PostalArea());
+                entity.setPostalCode(rec.postalCode);
+                entity.setAreaName(rec.areaName);
+                entity.setProvince(province);
+                entity.setDistrict(district);
+                entity.setDsDivision(dsDivision);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                entity.setActive(rec.isActive != null ? rec.isActive : true);
+                entity.setSourceName(rec.sourceName != null ? rec.sourceName : "slwdc/Postal-Codes");
+                entity.setSourceReference(rec.sourceReference != null ? rec.sourceReference : "SriLankaPost");
+                entity.setImportVersion(rec.importVersion != null ? rec.importVersion : defaultVersion);
+                toSave.add(entity);
+            }
+            for (PostalArea saved : postalAreaRepository.saveAll(toSave)) {
+                result.put(saved.getPostalCode(), saved);
+            }
+            return result;
+        }
+
+        flushJpa();
+        Map<String, PostalAreaRecord> toInsert = new LinkedHashMap<>();
+        List<PostalArea> toUpdate = new ArrayList<>();
         for (PostalAreaRecord rec : records) {
             Province province = resolveProvince(rec.provinceCode, provinceMap);
             District district = resolveDistrict(rec.districtCode, districtMap);
@@ -211,24 +316,69 @@ public class GeoImportService {
                     ? resolveDsDivision(rec.dsDivisionCode, dsMap)
                     : null;
 
-            PostalArea entity = existing.getOrDefault(rec.postalCode, new PostalArea());
-            entity.setPostalCode(rec.postalCode);
-            entity.setAreaName(rec.areaName);
-            entity.setProvince(province);
-            entity.setDistrict(district);
-            entity.setDsDivision(dsDivision);
-            entity.setLatitude(rec.latitude);
-            entity.setLongitude(rec.longitude);
-            entity.setActive(rec.isActive != null ? rec.isActive : true);
-            entity.setSourceName(rec.sourceName != null ? rec.sourceName : "slwdc/Postal-Codes");
-            entity.setSourceReference(rec.sourceReference != null ? rec.sourceReference : "SriLankaPost");
-            entity.setImportVersion(rec.importVersion != null ? rec.importVersion : defaultVersion);
-            toSave.add(entity);
+            PostalArea entity = existing.get(rec.postalCode);
+            if (entity != null) {
+                entity.setAreaName(rec.areaName);
+                entity.setProvince(province);
+                entity.setDistrict(district);
+                entity.setDsDivision(dsDivision);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                entity.setActive(rec.isActive != null ? rec.isActive : true);
+                entity.setSourceName(rec.sourceName != null ? rec.sourceName : "slwdc/Postal-Codes");
+                entity.setSourceReference(rec.sourceReference != null ? rec.sourceReference : "SriLankaPost");
+                entity.setImportVersion(rec.importVersion != null ? rec.importVersion : defaultVersion);
+                toUpdate.add(entity);
+            } else {
+                toInsert.put(rec.postalCode, rec);
+            }
         }
-        for (PostalArea saved : postalAreaRepository.saveAll(toSave)) {
-            result.put(saved.getPostalCode(), saved);
+        if (!toUpdate.isEmpty()) {
+            postalAreaRepository.saveAll(toUpdate);
+            flushJpa();
         }
-        return result;
+        if (!toInsert.isEmpty()) {
+            List<PostalAreaRecord> insertList = new ArrayList<>(toInsert.values());
+            for (int start = 0; start < insertList.size(); start += BATCH_SIZE) {
+                List<PostalAreaRecord> chunk = insertList.subList(start, Math.min(start + BATCH_SIZE, insertList.size()));
+                String placeholders = chunk.stream()
+                        .map(r -> "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+                        .collect(Collectors.joining(", "));
+                String sql = "INSERT INTO postal_areas (postal_code, area_name, province_id, district_id, ds_division_id, "
+                        + "latitude, longitude, is_active, source_name, source_reference, import_version, created_at, updated_at) VALUES " + placeholders;
+                Object[] args = new Object[chunk.size() * 11];
+                int[] types = new int[chunk.size() * 11];
+                int idx = 0;
+                for (PostalAreaRecord rec : chunk) {
+                    DsDivision dsDivision = rec.dsDivisionCode != null ? dsMap.get(rec.dsDivisionCode) : null;
+                    args[idx] = rec.postalCode;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = rec.areaName;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = provinceMap.get(rec.provinceCode).getId();
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = districtMap.get(rec.districtCode).getId();
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = dsDivision != null ? dsDivision.getId() : null;
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = rec.latitude;
+                    types[idx++] = Types.DOUBLE;
+                    args[idx] = rec.longitude;
+                    types[idx++] = Types.DOUBLE;
+                    args[idx] = rec.isActive != null ? rec.isActive : true;
+                    types[idx++] = Types.BOOLEAN;
+                    args[idx] = rec.sourceName != null ? rec.sourceName : "slwdc/Postal-Codes";
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = rec.sourceReference != null ? rec.sourceReference : "SriLankaPost";
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = rec.importVersion != null ? rec.importVersion : defaultVersion;
+                    types[idx++] = Types.VARCHAR;
+                }
+                jdbcTemplate.update(sql, args, types);
+            }
+        }
+        return postalAreaRepository.findAll().stream()
+                .collect(Collectors.toMap(PostalArea::getPostalCode, Function.identity(), (a, b) -> a));
     }
 
     private int upsertGnDivisions(
@@ -241,25 +391,94 @@ public class GeoImportService {
         }
         Map<String, GnDivision> existing = gnDivisionRepository.findAll().stream()
                 .collect(Collectors.toMap(GnDivision::getCode, Function.identity(), (a, b) -> a));
-        List<GnDivision> toSave = new ArrayList<>(records.size());
+        if (jdbcTemplate == null) {
+            List<GnDivision> toSave = new ArrayList<>(records.size());
+            for (GnDivisionRecord rec : records) {
+                DsDivision dsDivision = resolveDsDivision(rec.dsDivisionCode, dsMap);
+                PostalArea postalArea = null;
+                if (rec.postalCode != null && !rec.postalCode.isBlank()) {
+                    postalArea = postalAreaMap.get(rec.postalCode);
+                }
+                GnDivision entity = existing.getOrDefault(rec.code, new GnDivision());
+                entity.setCode(rec.code);
+                entity.setDsDivision(dsDivision);
+                entity.setName(rec.name);
+                entity.setPostalCode(rec.postalCode);
+                entity.setPostalArea(postalArea);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                toSave.add(entity);
+            }
+            gnDivisionRepository.saveAll(toSave);
+            return toSave.size();
+        }
+
+        flushJpa();
+        Map<String, GnDivisionRecord> toInsert = new LinkedHashMap<>();
+        List<GnDivision> toUpdate = new ArrayList<>();
         for (GnDivisionRecord rec : records) {
             DsDivision dsDivision = resolveDsDivision(rec.dsDivisionCode, dsMap);
-            PostalArea postalArea = null;
-            if (rec.postalCode != null && !rec.postalCode.isBlank()) {
-                postalArea = postalAreaMap.get(rec.postalCode);
+            PostalArea postalArea = (rec.postalCode != null && !rec.postalCode.isBlank())
+                    ? postalAreaMap.get(rec.postalCode)
+                    : null;
+            GnDivision entity = existing.get(rec.code);
+            if (entity != null) {
+                entity.setDsDivision(dsDivision);
+                entity.setName(rec.name);
+                entity.setPostalCode(rec.postalCode);
+                entity.setPostalArea(postalArea);
+                entity.setLatitude(rec.latitude);
+                entity.setLongitude(rec.longitude);
+                toUpdate.add(entity);
+            } else {
+                toInsert.put(rec.code, rec);
             }
-            GnDivision entity = existing.getOrDefault(rec.code, new GnDivision());
-            entity.setCode(rec.code);
-            entity.setDsDivision(dsDivision);
-            entity.setName(rec.name);
-            entity.setPostalCode(rec.postalCode);
-            entity.setPostalArea(postalArea);
-            entity.setLatitude(rec.latitude);
-            entity.setLongitude(rec.longitude);
-            toSave.add(entity);
         }
-        gnDivisionRepository.saveAll(toSave);
-        return toSave.size();
+        if (!toUpdate.isEmpty()) {
+            gnDivisionRepository.saveAll(toUpdate);
+            flushJpa();
+        }
+        if (!toInsert.isEmpty()) {
+            List<GnDivisionRecord> insertList = new ArrayList<>(toInsert.values());
+            for (int start = 0; start < insertList.size(); start += BATCH_SIZE) {
+                List<GnDivisionRecord> chunk = insertList.subList(start, Math.min(start + BATCH_SIZE, insertList.size()));
+                String placeholders = chunk.stream()
+                        .map(r -> "(?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+                        .collect(Collectors.joining(", "));
+                String sql = "INSERT INTO gn_divisions (code, ds_division_id, name, postal_code, postal_area_id, latitude, longitude, created_at, updated_at) VALUES "
+                        + placeholders;
+                Object[] args = new Object[chunk.size() * 7];
+                int[] types = new int[chunk.size() * 7];
+                int idx = 0;
+                for (GnDivisionRecord rec : chunk) {
+                    PostalArea postalArea = (rec.postalCode != null && !rec.postalCode.isBlank())
+                            ? postalAreaMap.get(rec.postalCode)
+                            : null;
+                    args[idx] = rec.code;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = dsMap.get(rec.dsDivisionCode).getId();
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = rec.name;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = rec.postalCode;
+                    types[idx++] = Types.VARCHAR;
+                    args[idx] = postalArea != null ? postalArea.getId() : null;
+                    types[idx++] = Types.BIGINT;
+                    args[idx] = rec.latitude;
+                    types[idx++] = Types.DOUBLE;
+                    args[idx] = rec.longitude;
+                    types[idx++] = Types.DOUBLE;
+                }
+                jdbcTemplate.update(sql, args, types);
+            }
+        }
+        return toUpdate.size() + toInsert.size();
+    }
+
+    private void flushJpa() {
+        if (entityManager != null) {
+            entityManager.flush();
+        }
     }
 
     private Province resolveProvince(String code, Map<String, Province> cache) {
