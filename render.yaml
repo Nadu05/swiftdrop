@@ -50,9 +50,9 @@ envVarGroups:
       - key: NOTIFICATION_SERVICE_URL
         value: "https://swiftdrop-notification.onrender.com"
       - key: CORS_ALLOWED_ORIGINS
-        value: "https://swiftdrop-frontend.onrender.com"
+        value: "https://swiftdrop-frontend-n9pn.onrender.com"
       - key: APP_FRONTEND_BASE_URL
-        value: "https://swiftdrop-frontend.onrender.com"
+        value: "https://swiftdrop-frontend-n9pn.onrender.com"
 
 services:
   # 1. Identity Service
