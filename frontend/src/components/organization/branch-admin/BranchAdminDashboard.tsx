@@ -3,10 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   AlertCircle,
   ArrowDownToLine,
-  ArrowRight,
   ArrowUpFromLine,
   Building2,
   Calendar,
@@ -832,7 +830,6 @@ export default function BranchAdminDashboard() {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#1677E8] hover:text-[#1265C5]"
               >
                 View Incoming
-                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -887,7 +884,6 @@ export default function BranchAdminDashboard() {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-[#1677E8] hover:text-[#1265C5]"
               >
                 View Outgoing
-                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
@@ -944,7 +940,6 @@ export default function BranchAdminDashboard() {
               className="inline-flex items-center gap-1 rounded-lg bg-[#EAF3FF] px-3 py-1.5 text-xs font-semibold text-[#1677E8] transition hover:bg-[#DBEAFE]"
             >
               Manage All Orders
-              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
@@ -1122,17 +1117,6 @@ export default function BranchAdminDashboard() {
                 <ChartColumn className="h-4 w-4 text-[#1677E8]" />
                 Branch Reports &amp; Analytics
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#64748B]" />
-            </Link>
-            <Link
-              href="/organization/activity"
-              className="inline-flex items-center justify-between rounded-lg border border-[#E5EAF0] px-3.5 py-2 text-xs font-semibold text-[#111827] transition hover:bg-[#F5F7FA]"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#1677E8]" />
-                Branch Activity Log
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-[#64748B]" />
             </Link>
           </div>
         </section>

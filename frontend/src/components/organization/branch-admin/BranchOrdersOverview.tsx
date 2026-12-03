@@ -415,11 +415,6 @@ export default function BranchOrdersOverview() {
             Branch Administration / Order Operations
           </p>
           <h1 className="org-page-header__title">Branch Order Overview</h1>
-          <p className="org-page-header__subtitle">
-            Monitor all orders originating from or destined to{' '}
-            {branch ? `${branch.name} (${branch.code})` : `Branch #${effectiveBranchId}`}.
-            Click any order to open its full booking and tracking details.
-          </p>
         </div>
 
         <div className="org-page-header__actions">
@@ -581,7 +576,7 @@ export default function BranchOrdersOverview() {
             </h3>
             <p className="org-state-box__desc">
               {branchOrderRows.length === 0
-                ? `Orders with originBranchId or destinationBranchId = ${effectiveBranchId} will appear here.`
+                ? 'Orders assigned to this branch will appear here.'
                 : 'Try adjusting your search query, parcel status, or date filter.'}
             </p>
           </div>

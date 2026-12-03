@@ -40,11 +40,7 @@ export default function BranchScopeBanner({
               Branch Association Required
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-[#B45309]">
-              Your authenticated session does not currently include an assigned{' '}
-              <code className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono">
-                branchId
-              </code>{' '}
-              from the Identity Service (<code>GET /api/v1/auth/me</code>). Branch
+              Your account does not currently have an assigned branch. Branch
               Administrators can only access operational data for their assigned branch.
             </p>
           </div>

@@ -4,7 +4,6 @@ import Link from 'next/link';
 import {
   Building2,
   Calendar,
-  Compass,
   Mail,
   MapPin,
   Pencil,
@@ -83,14 +82,6 @@ export default function BranchDetails({
               <span className="org-details-hero__meta-item">
                 <MapPin size={13} aria-hidden="true" />
                 <span>{branch.city}</span>
-              </span>
-              <span className="org-details-hero__meta-sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="org-details-hero__meta-item org-details-hero__meta-item--mono">
-                {typeof branch.latitude === 'number' && typeof branch.longitude === 'number'
-                  ? `${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`
-                  : 'Coordinates not set'}
               </span>
             </div>
           </div>
@@ -253,21 +244,21 @@ export default function BranchDetails({
           </dl>
         </section>
 
-        {/* Card C: Physical Address & Geographic Coordinates (Full Width) */}
+        {/* Card C: Physical Address (Full Width) */}
         <section
           className="org-details-card org-details-card--full"
           aria-labelledby="org-details-location-heading"
         >
           <div className="org-details-card__header">
             <div className="org-details-card__icon" aria-hidden="true">
-              <Compass size={18} strokeWidth={2.1} />
+              <MapPin size={18} strokeWidth={2.1} />
             </div>
             <div>
               <h3 id="org-details-location-heading" className="org-details-card__title">
-                Physical Address &amp; Geographic Coordinates
+                Physical Address
               </h3>
               <p className="org-details-card__subtitle">
-                Street address, city, and decimal GPS coordinates registered for this hub
+                Street address and city registered for this hub
               </p>
             </div>
           </div>
@@ -298,28 +289,6 @@ export default function BranchDetails({
                   <MapPin size={13} className="org-branch-city__icon" aria-hidden="true" />
                   <span>{branch.city}</span>
                 </span>
-              </dd>
-            </div>
-
-            <div className="org-details-list__item">
-              <dt className="org-details-list__term">Latitude</dt>
-              <dd className="org-details-list__desc org-details-list__desc--mono">
-                {typeof branch.latitude === 'number' ? (
-                  branch.latitude
-                ) : (
-                  <span className="org-branch-contact__muted">Not specified</span>
-                )}
-              </dd>
-            </div>
-
-            <div className="org-details-list__item">
-              <dt className="org-details-list__term">Longitude</dt>
-              <dd className="org-details-list__desc org-details-list__desc--mono">
-                {typeof branch.longitude === 'number' ? (
-                  branch.longitude
-                ) : (
-                  <span className="org-branch-contact__muted">Not specified</span>
-                )}
               </dd>
             </div>
           </dl>

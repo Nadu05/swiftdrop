@@ -3480,6 +3480,22 @@ body.dispatcher-scroll-lock {
   --org-focus-ring: 0 0 0 3px rgba(41, 99, 240, 0.3);
   --org-transition: 0.22s ease;
 
+  /* Compatibility aliases for shared dispatcher components rendered in Organization shell */
+  --ds-bg: var(--org-bg);
+  --ds-surface: var(--org-surface);
+  --ds-border: var(--org-border);
+  --ds-text: var(--org-text);
+  --ds-text-muted: var(--org-text-muted);
+  --ds-text-dim: #94a3b8;
+  --ds-hover-bg: var(--org-surface-alt);
+  --ds-active-bg: var(--org-pill-active-bg);
+  --ds-active-text: var(--org-primary-hover);
+  --ds-accent: var(--org-primary);
+  --ds-teal: #14b8a6;
+  --ds-focus-ring: var(--org-focus-ring);
+  --ds-drawer-shadow: 0 10px 40px rgba(15, 23, 42, 0.25);
+  --ds-transition: var(--org-transition);
+
   min-height: 100vh;
   min-height: 100dvh;
   background: var(--org-bg);

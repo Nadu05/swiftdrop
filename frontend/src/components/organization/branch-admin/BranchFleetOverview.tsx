@@ -252,11 +252,6 @@ export default function BranchFleetOverview() {
           <h1 className="org-page-header__title">
             Courier &amp; Dispatcher Overview
           </h1>
-          <p className="org-page-header__subtitle">
-            Read-only operational summary of couriers and dispatchers associated
-            with{' '}
-            {branch ? `${branch.name} (${branch.code})` : `Branch #${effectiveBranchId}`}.
-          </p>
         </div>
 
         <div className="org-page-header__actions">
@@ -274,19 +269,6 @@ export default function BranchFleetOverview() {
           </button>
         </div>
       </header>
-
-      {/* Strict Separation of Responsibilities Notice */}
-      <div className="mb-6 flex items-start gap-3 rounded-xl border border-[#BFDBFE] bg-[#EAF3FF]/80 px-4 py-3.5 text-xs text-[#1E3A8A]">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1677E8]" />
-        <div>
-          <span className="font-semibold text-[#102B50]">
-            Read-Only Operational Summary:
-          </span>{' '}
-          Reviewing delivery requests, selecting eligible couriers, assigning
-          couriers, confirming assignments, and managing dispatch workflows are
-          handled exclusively by the <strong>Dispatcher Module</strong>.
-        </div>
-      </div>
 
       {/* 5 Required Summary Cards */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -381,10 +363,6 @@ export default function BranchFleetOverview() {
             <h2 className="org-directory-card__title">
               Branch Courier Fleet (Read-Only)
             </h2>
-            <p className="org-directory-card__subtitle">
-              Live status and workload capacity from{' '}
-              <code>GET /api/v1/dispatch/couriers?branchId={effectiveBranchId}</code>
-            </p>
           </div>
         </div>
 
@@ -523,9 +501,6 @@ export default function BranchFleetOverview() {
             <h2 className="org-directory-card__title">
               Branch Dispatchers (Read-Only)
             </h2>
-            <p className="org-directory-card__subtitle">
-              Dispatchers associated with Branch #{effectiveBranchId}
-            </p>
           </div>
         </div>
 

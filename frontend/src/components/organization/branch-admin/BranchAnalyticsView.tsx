@@ -500,27 +500,6 @@ export default function BranchAnalyticsView() {
           </div>
         </section>
       </div>
-
-      {/* Documented Backend Analytics Integration Point */}
-      <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#DCE5F2] bg-white p-4 text-xs text-[#475569] shadow-sm">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1677E8]" />
-        <div>
-          <span className="font-semibold text-[#102B50]">
-            Backend Analytics Aggregation Contract:
-          </span>{' '}
-          Metrics above are computed directly from live branch-scoped responses (
-          <code>GET /api/v1/orders</code>,{' '}
-          <code>GET /api/v1/dispatch/delivery-jobs?branchId={effectiveBranchId}</code>,{' '}
-          <code>GET /api/v1/dispatch/pickup-tasks?branchId={effectiveBranchId}</code>, and{' '}
-          <code>GET /api/v1/dispatch/exceptions?branchId={effectiveBranchId}</code>). When
-          historical time-series aggregation is added to the backend (e.g.{' '}
-          <code>
-            GET /api/v1/organization/branches/{effectiveBranchId ?? '{branchId}'}/analytics
-          </code>
-          ), this view is structured to bind directly to the server-side time series without
-          UI changes.
-        </div>
-      </div>
     </div>
   );
 }

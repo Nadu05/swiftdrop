@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 export interface BranchFormSectionProps {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   icon?: LucideIcon;
   children: React.ReactNode;
 }
@@ -33,7 +33,7 @@ export default function BranchFormSection({
           <h2 id={headingId} className="org-form-section__title">
             {title}
           </h2>
-          <p className="org-form-section__desc">{description}</p>
+          {description && <p className="org-form-section__desc">{description}</p>}
         </div>
       </div>
 

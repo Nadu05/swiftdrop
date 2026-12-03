@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Activity,
   ArrowDownToLine,
   ArrowUpFromLine,
   Building2,
@@ -85,13 +84,6 @@ export const BRANCH_ADMIN_NAV_ITEMS: readonly OrganizationNavItem[] = [
     icon: ChartColumn,
     implemented: true,
   },
-  {
-    id: 'branch-activity',
-    label: 'Branch Activity',
-    href: '/organization/activity',
-    icon: Activity,
-    implemented: true,
-  },
 ];
 
 /**
@@ -160,13 +152,6 @@ export const ORGANIZATION_NAV_ITEMS: readonly OrganizationNavItem[] = [
     label: 'Reports & Analytics',
     href: '/organization/reports',
     icon: ChartColumn,
-    implemented: true,
-  },
-  {
-    id: 'branch-activity',
-    label: 'Branch Activity',
-    href: '/organization/activity',
-    icon: Activity,
     implemented: true,
   },
 ];

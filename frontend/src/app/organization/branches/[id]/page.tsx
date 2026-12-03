@@ -160,8 +160,8 @@ export default function BranchDetailsPage() {
             {branch ? branch.name : 'Branch Details'}
           </h1>
           <p className="org-page-header__subtitle">
-            View complete branch identity, physical address, geographic coordinates, contact
-            channels, and operational status.
+            View complete branch identity, physical address, contact channels, and
+            operational status.
           </p>
         </div>
       </header>

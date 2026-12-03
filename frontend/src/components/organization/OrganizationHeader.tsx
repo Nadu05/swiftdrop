@@ -67,10 +67,6 @@ function getBreadcrumbsForPath(
     return [...base, { label: 'Reports & Analytics' }];
   }
 
-  if (pathname.startsWith('/organization/activity')) {
-    return [...base, { label: 'Branch Activity Log' }];
-  }
-
   if (pathname === '/organization/branches/create') {
     return [
       ...base,

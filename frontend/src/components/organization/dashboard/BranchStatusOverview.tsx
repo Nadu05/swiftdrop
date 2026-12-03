@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { memo, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Building2,
   Eye,
   MapPin,
@@ -54,10 +53,6 @@ function BranchStatusOverview({
               Branch Status Overview
             </h2>
           </div>
-          <p className="org-directory-card__subtitle">
-            Live operational readiness of registered SwiftDrop branches. Click any branch to
-            inspect full details or manage activation status.
-          </p>
         </div>
 
         <div className="org-dashboard-card__header-actions">
@@ -97,15 +92,6 @@ function BranchStatusOverview({
               <span className="org-filters__status-count">{counts.inactive}</span>
             </button>
           </div>
-
-          <Link
-            href="/organization/branches"
-            className="org-dashboard-card__view-all"
-            aria-label="View all branches in the Branch Directory"
-          >
-            <span>View all branches</span>
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
         </div>
       </div>
 
@@ -113,10 +99,6 @@ function BranchStatusOverview({
         <div className="org-state-box" role="status" aria-live="polite">
           <div className="org-spinner" aria-hidden="true" />
           <p className="org-state-box__title">Loading branch status overview...</p>
-          <p className="org-state-box__desc">
-            Fetching registered branches from{' '}
-            <code className="org-inline-code">GET /api/v1/organization/branches</code>
-          </p>
         </div>
       ) : branches.length === 0 ? (
         <div className="org-state-box">
@@ -150,15 +132,6 @@ function BranchStatusOverview({
             There are currently no branches with status{' '}
             <code className="org-inline-code">{statusFilter}</code>.
           </p>
-          <div className="org-state-box__actions">
-            <button
-              type="button"
-              className="org-btn org-btn--secondary"
-              onClick={() => setStatusFilter('ALL')}
-            >
-              Show All Branches
-            </button>
-          </div>
         </div>
       ) : (
         <div className="org-table-wrapper">
@@ -191,11 +164,6 @@ function BranchStatusOverview({
                         >
                           {branch.name}
                         </Link>
-                        <span className="org-branch-coords">
-                          {typeof branch.latitude === 'number' && typeof branch.longitude === 'number'
-                            ? `${branch.latitude.toFixed(4)}° N, ${branch.longitude.toFixed(4)}° E`
-                            : 'Coordinates not set'}
-                        </span>
                       </div>
                     </td>
                     <td>
