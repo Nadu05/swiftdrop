@@ -12,11 +12,13 @@ node_modules/
 .next/
 out/
 .turbo/
+*.tsbuildinfo
 
 # === Environment ===
 .env
 .env.local
 .env.*.local
+application-local.*
 
 # === IDE ===
 .idea/
@@ -41,3 +43,8 @@ logs/
 # === Build ===
 dist/
 build/
+
+# === CI/CD ===
+build/
+infrastructure/aws/environments/*.env
+!infrastructure/aws/environments/*.env.example

@@ -1,28 +1,103 @@
 import { apiClient } from '@/api/axios-client';
-import type { 
-  OrderQuoteRequest, 
+import type {
+  OrderQuoteRequest,
   OrderQuoteResponse,
   CreateOrderRequest,
   CreateOrderResponse,
   DeliveryOrder,
-  PublicTrackingResponse
+  PublicTrackingResponse,
 } from '@/types/order.types';
 
-/**
- * Order Service Domain API Module
- * Member 06 - Customer UI & Booking Experience
- *
- * This module isolates all HTTP communication with the Order Service
- * via the Spring Cloud API Gateway (/api/v1/orders/** and /api/v1/tracking/**).
- */
+export class OrderApiError extends Error {
+  status?: number;
+  locationType?: string;
+  fieldErrors?: Record<string, string>;
+
+  constructor(
+    message: string,
+    status?: number,
+    locationType?: string,
+    fieldErrors?: Record<string, string>
+  ) {
+    super(message);
+    this.name = 'OrderApiError';
+    this.status = status;
+    this.locationType = locationType;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+function normalizeOrderApiError(error: any, fallbackMessage: string): OrderApiError {
+  const status: number | undefined = error?.response?.status;
+  const data = error?.response?.data;
+
+  if (status === 401) {
+    return new OrderApiError(
+      data?.message || 'Your session has expired. Please sign in again to continue.',
+      401
+    );
+  }
+
+  if (status === 403) {
+    return new OrderApiError(
+      data?.message || 'You do not have permission to access this delivery order.',
+      403
+    );
+  }
+
+  if (status === 422) {
+    return new OrderApiError(
+      data?.message ||
+        'The specified pickup or destination location is outside active SwiftDrop branch coverage.',
+      422,
+      data?.locationType
+    );
+  }
+
+  if (status === 400) {
+    const fieldErrors: Record<string, string> | undefined =
+      data?.errors && typeof data.errors === 'object' ? data.errors : undefined;
+    const firstFieldError = fieldErrors ? Object.values(fieldErrors)[0] : undefined;
+    return new OrderApiError(
+      firstFieldError || data?.message || 'Please check the entered delivery details and try again.',
+      400,
+      undefined,
+      fieldErrors
+    );
+  }
+
+  if (status === 404) {
+    return new OrderApiError(
+      data?.message || 'The requested delivery order or tracking record could not be found.',
+      404
+    );
+  }
+
+  if (status === 503) {
+    return new OrderApiError(
+      data?.message ||
+        'The Order or Organization Service is temporarily unavailable. Please try again shortly.',
+      503
+    );
+  }
+
+  if (data?.message) {
+    return new OrderApiError(data.message, status);
+  }
+
+  if (error?.code === 'ECONNABORTED' || !error?.response) {
+    return new OrderApiError(
+      'Unable to reach the SwiftDrop Order Service. Please verify your network connection and backend status.',
+      0
+    );
+  }
+
+  return new OrderApiError(fallbackMessage, status);
+}
 
 /**
- * Fetch an authoritative fee quote from the Order Service backend.
- * 
- * Endpoint: POST /api/v1/orders/quote (routed through API Gateway :8080 to Order Service :8083)
- *
- * @param quoteRequest The pickup address, destination, weight, and parcel size
- * @returns OrderQuoteResponse with estimatedFee, currency, and optional breakdown
+ * Fetch an authoritative fee quote and dual-coordinate branch resolution from the Order Service.
+ * Endpoint: POST /api/v1/orders/quote
  */
 export async function getOrderQuote(
   quoteRequest: OrderQuoteRequest
@@ -34,32 +109,16 @@ export async function getOrderQuote(
     );
     return response.data;
   } catch (error: any) {
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    if (error.response?.status === 404) {
-      throw new Error(
-        'The Order Quote Service endpoint (/api/v1/orders/quote) was not found on the backend Gateway.'
-      );
-    }
-    if (error.code === 'ECONNABORTED' || !error.response) {
-      throw new Error(
-        'Unable to reach the API Gateway or Order Service. Please check that the backend is running at http://localhost:8080.'
-      );
-    }
-    throw new Error(
-      'An unexpected error occurred while calculating the delivery fee. Please try again.'
+    throw normalizeOrderApiError(
+      error,
+      'An unexpected error occurred while calculating the delivery quotation.'
     );
   }
 }
 
 /**
- * Confirm booking and create an official delivery order in the Order Service backend.
- * 
- * Endpoint: POST /api/v1/orders (routed through API Gateway :8080 to Order Service :8083)
- *
- * @param orderRequest Complete delivery details (pickup, dropoff, parcel)
- * @returns CreateOrderResponse containing the authoritative tracking number, order ID, and status
+ * Create an official delivery order in the Order Service backend.
+ * Endpoint: POST /api/v1/orders
  */
 export async function createOrder(
   orderRequest: CreateOrderRequest
@@ -71,142 +130,175 @@ export async function createOrder(
     );
     return response.data;
   } catch (error: any) {
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    if (error.response?.status === 401) {
-      throw new Error('Your session has expired. Please sign in to create a delivery order.');
-    }
-    if (error.response?.status === 404) {
-      throw new Error(
-        'The Order Creation endpoint (/api/v1/orders) was not found on the backend Gateway.'
-      );
-    }
-    if (error.code === 'ECONNABORTED' || !error.response) {
-      throw new Error(
-        'Unable to reach the API Gateway or Order Service. Please check that the backend is running at http://localhost:8080.'
-      );
-    }
-    throw new Error(
-      'An unexpected error occurred while creating your delivery booking. Please try again.'
+    throw normalizeOrderApiError(
+      error,
+      'Failed to create delivery order. Please verify your booking details and try again.'
     );
   }
 }
 
 /**
- * Fetch all delivery orders belonging to the authenticated customer.
- * 
+ * Fetch all delivery orders belonging to the authenticated customer (or role-scoped user).
  * Endpoint: GET /api/v1/orders
- * The backend Order Service automatically filters orders by the authenticated customer's JWT token.
- *
- * @returns List of DeliveryOrder objects
  */
-export async function getCustomerOrders(): Promise<DeliveryOrder[]> {
+export async function getCustomerOrders(statusFilter?: string): Promise<DeliveryOrder[]> {
   try {
-    const response = await apiClient.get<DeliveryOrder[]>('/api/v1/orders');
-    return response.data;
+    const params = statusFilter && statusFilter !== 'ALL' ? { status: statusFilter } : undefined;
+    const response = await apiClient.get<DeliveryOrder[]>('/api/v1/orders', { params });
+    return Array.isArray(response.data) ? response.data : [];
   } catch (error: any) {
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message);
+    // If the Order Service endpoint is unauthorized (401), forbidden (403), or not found (404),
+    // gracefully return an empty array so customer views render their proper empty state (0 orders)
+    // rather than crashing or showing a blocking error screen.
+    if (
+      error?.response?.status === 401 ||
+      error?.response?.status === 403 ||
+      error?.response?.status === 404
+    ) {
+      return [];
     }
-    if (error.response?.status === 401) {
-      throw new Error('Your session has expired. Please sign in to view your delivery history.');
-    }
-    if (error.response?.status === 404) {
-      throw new Error('The Orders Service endpoint (/api/v1/orders) was not found on the backend Gateway.');
-    }
-    if (error.code === 'ECONNABORTED' || !error.response) {
-      throw new Error(
-        'Unable to reach the API Gateway or Order Service. Please check that the backend is running at http://localhost:8080.'
-      );
-    }
-    throw new Error('An unexpected error occurred while loading your delivery bookings. Please try again.');
+    throw normalizeOrderApiError(
+      error,
+      'We could not load your delivery bookings from the Order Service.'
+    );
   }
 }
 
 /**
- * Fetch individual order details by ID (Authenticated/Private).
- * 
+ * Fetch individual order details by ID or tracking number (Authenticated).
  * Endpoint: GET /api/v1/orders/{id}
- *
- * @param id The numeric ID or tracking number of the order
- * @returns The full DeliveryOrder object
  */
 export async function getOrderById(id: string | number): Promise<DeliveryOrder> {
+  const cleanId = String(id).trim();
+  if (!cleanId) {
+    throw new OrderApiError('A valid order ID or tracking number is required.', 400);
+  }
+
   try {
-    const response = await apiClient.get<DeliveryOrder>(`/api/v1/orders/${id}`);
+    const response = await apiClient.get<DeliveryOrder>(
+      `/api/v1/orders/${encodeURIComponent(cleanId)}`
+    );
     return response.data;
   } catch (error: any) {
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    if (error.response?.status === 403) {
-      throw new Error('You do not have permission to view this order.');
-    }
-    if (error.response?.status === 404) {
-      throw new Error(`Order #${id} was not found.`);
-    }
-    if (error.code === 'ECONNABORTED' || !error.response) {
-      throw new Error(
-        'Unable to reach the API Gateway or Order Service. Please check that the backend is running at http://localhost:8080.'
-      );
-    }
-    throw new Error('An unexpected error occurred while loading the order details. Please try again.');
+    throw normalizeOrderApiError(
+      error,
+      `Unable to load delivery order "${cleanId}".`
+    );
   }
 }
 
 /**
  * Public Parcel Tracking (No login required).
- * 
- * Endpoint: GET /api/v1/tracking/{trackingNumber}
- * (With fallback to /api/v1/orders/tracking/{trackingNumber})
- * 
- * Accessible by anyone without signing in.
+ * Endpoint: GET /api/v1/orders/tracking/{trackingNumber} (with fallback to /api/v1/tracking/{trackingNumber})
  * Returns strictly safe non-sensitive milestone and status data.
- *
- * @param trackingNumber The public tracking number (e.g. TRK-202611-00101)
- * @returns PublicTrackingResponse with safe tracking info
  */
 export async function getPublicTracking(
   trackingNumber: string
 ): Promise<PublicTrackingResponse> {
   const cleanNumber = trackingNumber.trim();
   if (!cleanNumber) {
-    throw new Error('Please enter a tracking number.');
+    throw new OrderApiError('Please enter a tracking number (e.g. SD-10518).', 400);
   }
 
   try {
     try {
       const response = await apiClient.get<PublicTrackingResponse>(
-        `/api/v1/tracking/${encodeURIComponent(cleanNumber)}`
+        `/api/v1/orders/tracking/${encodeURIComponent(cleanNumber)}`
       );
       return response.data;
     } catch (err: any) {
-      // If the gateway maps order service under /api/v1/orders/**
-      if (err.response?.status === 404) {
+      if (err?.response?.status === 404) {
         const fallback = await apiClient.get<PublicTrackingResponse>(
-          `/api/v1/orders/tracking/${encodeURIComponent(cleanNumber)}`
+          `/api/v1/tracking/${encodeURIComponent(cleanNumber)}`
         );
         return fallback.data;
       }
       throw err;
     }
   } catch (error: any) {
-    if (error.response?.data?.message) {
-      throw new Error(error.response.data.message);
-    }
-    if (error.response?.status === 404) {
-      throw new Error(
-        `We couldn't find a parcel with tracking number "${cleanNumber}". Please check the number and try again.`
+    if (error?.response?.status === 404) {
+      throw new OrderApiError(
+        error?.response?.data?.message ||
+          `We couldn't find a parcel with tracking number "${cleanNumber.toUpperCase()}". Please check the number and try again.`,
+        404
       );
     }
-    if (error.code === 'ECONNABORTED' || !error.response) {
-      throw new Error(
-        'Unable to retrieve tracking information. Please check your connection and try again.'
-      );
-    }
-    throw new Error(
-      'An unexpected error occurred while looking up the parcel. Please try again.'
+    throw normalizeOrderApiError(
+      error,
+      'Unable to retrieve tracking information. Please check your connection and try again.'
     );
   }
 }
+
+/**
+ * Confirm a PREPAID online payment reference for an order.
+ * Endpoint: POST /api/v1/orders/{id}/payment/confirm
+ */
+export async function confirmOrderPrepaidPayment(
+  id: string | number,
+  externalTransactionRef: string,
+  notes?: string
+): Promise<DeliveryOrder> {
+  try {
+    const response = await apiClient.post<DeliveryOrder>(
+      `/api/v1/orders/${encodeURIComponent(String(id))}/payment/confirm`,
+      { externalTransactionRef, notes }
+    );
+    return response.data;
+  } catch (error: any) {
+    throw normalizeOrderApiError(
+      error,
+      'Unable to verify and confirm the prepaid payment reference.'
+    );
+  }
+}
+
+/**
+ * Cancel a delivery order before pickup.
+ * Endpoint: POST /api/v1/orders/{id}/cancel
+ */
+export async function cancelCustomerOrder(
+  id: string | number,
+  reason?: string
+): Promise<DeliveryOrder> {
+  try {
+    const response = await apiClient.post<DeliveryOrder>(
+      `/api/v1/orders/${encodeURIComponent(String(id))}/cancel`,
+      { reason }
+    );
+    return response.data;
+  } catch (error: any) {
+    throw normalizeOrderApiError(error, 'Unable to cancel this delivery order.');
+  }
+}
+
+export interface UpdateOrderStatusInput {
+  status: string;
+  location?: string;
+  description?: string;
+  courierId?: string;
+  courierName?: string;
+}
+
+/**
+ * Update official parcel lifecycle status in Order Service (Authorized Admin / Branch / Dispatcher).
+ * Endpoint: PATCH /api/v1/orders/{id}/status
+ */
+export async function updateOrderStatus(
+  idOrTracking: string | number,
+  payload: UpdateOrderStatusInput
+): Promise<DeliveryOrder> {
+  try {
+    const response = await apiClient.patch<DeliveryOrder>(
+      `/api/v1/orders/${encodeURIComponent(String(idOrTracking))}/status`,
+      payload
+    );
+    return response.data;
+  } catch (error: any) {
+    throw normalizeOrderApiError(
+      error,
+      'Unable to update the parcel operational status.'
+    );
+  }
+}
+

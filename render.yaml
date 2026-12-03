@@ -1,0 +1,203 @@
+# Render Blueprint for SwiftDrop (Free Tier)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Secrets marked `sync: false` are prompted in the Render Dashboard when you
+# create the Blueprint—never commit real credentials to this file.
+
+envVarGroups:
+  - name: swiftdrop-shared
+    envVars:
+      - key: NEON_HOST
+        sync: false
+      - key: NEON_DIRECT_HOST
+        sync: false
+      - key: NEON_PORT
+        value: "5432"
+      - key: NEON_USER
+        sync: false
+      - key: NEON_PASSWORD
+        sync: false
+      - key: NEON_SSL_MODE
+        value: "?sslmode=require"
+      - key: RABBITMQ_HOST
+        sync: false
+      - key: RABBITMQ_PORT
+        value: "5671"
+      - key: RABBITMQ_USER
+        sync: false
+      - key: RABBITMQ_PASSWORD
+        sync: false
+      - key: SPRING_RABBITMQ_VIRTUAL_HOST
+        sync: false
+      - key: SPRING_RABBITMQ_SSL_ENABLED
+        value: "true"
+      - key: JWT_SECRET
+        sync: false
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60 -Xss512k -XX:+ExitOnOutOfMemoryError"
+
+  # Update any URL here if Render appends a random suffix to your service name.
+  - name: swiftdrop-urls
+    envVars:
+      - key: IDENTITY_SERVICE_URL
+        value: "https://swiftdrop-identity.onrender.com"
+      - key: ORGANIZATION_SERVICE_URL
+        value: "https://swiftdrop-organization.onrender.com"
+      - key: ORDER_SERVICE_URL
+        value: "https://swiftdrop-order.onrender.com"
+      - key: DISPATCH_SERVICE_URL
+        value: "https://swiftdrop-dispatch.onrender.com"
+      - key: NOTIFICATION_SERVICE_URL
+        value: "https://swiftdrop-notification.onrender.com"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://swiftdrop-frontend-n9pn.onrender.com"
+      - key: APP_FRONTEND_BASE_URL
+        value: "https://swiftdrop-frontend-n9pn.onrender.com"
+
+services:
+  # 1. Identity Service
+  - type: web
+    name: swiftdrop-identity
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: services/identity-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-shared
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8081"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: "None"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+
+  # 2. Organization Service
+  - type: web
+    name: swiftdrop-organization
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: services/organization-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-shared
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8082"
+      - key: APP_GEO_IMPORT_ASYNC
+        value: "true"
+
+  # 3. Order Service
+  - type: web
+    name: swiftdrop-order
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: services/order-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-shared
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8083"
+      - key: SWIFTDROP_AI_ENABLED
+        value: "true"
+      - key: SWIFTDROP_AI_PROVIDER
+        value: "gemini"
+      - key: SWIFTDROP_AI_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: SWIFTDROP_AI_BASE_URL
+        value: "https://generativelanguage.googleapis.com/v1beta/openai"
+      - key: SWIFTDROP_AI_API_KEY
+        sync: false
+
+  # 4. Dispatch Service
+  - type: web
+    name: swiftdrop-dispatch
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: services/dispatch-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-shared
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8084"
+
+  # 5. Notification Service
+  - type: web
+    name: swiftdrop-notification
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: services/notification-service
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-shared
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8085"
+      - key: SPRING_MAIL_ENABLED
+        value: "false"
+      - key: MANAGEMENT_HEALTH_MAIL_ENABLED
+        value: "false"
+      - key: SPRING_MAIL_FROM
+        value: "noreply@swiftdrop.lk"
+
+  # 6. API Gateway
+  - type: web
+    name: swiftdrop-api-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: api-gateway
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /actuator/health
+    envVars:
+      - fromGroup: swiftdrop-urls
+      - key: PORT
+        value: "8080"
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60 -Xss512k -XX:+ExitOnOutOfMemoryError"
+
+  # 7. Next.js Frontend
+  - type: web
+    name: swiftdrop-frontend
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: checksPass
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NEXT_PUBLIC_USE_API_PROXY
+        value: "true"
+      - key: API_GATEWAY_INTERNAL_URL
+        value: "https://swiftdrop-api-gateway.onrender.com"
+      - key: NEXT_PUBLIC_API_GATEWAY_URL
+        value: "https://swiftdrop-api-gateway.onrender.com"
+      - key: NEXT_PUBLIC_API_BASE_URL
+        value: "https://swiftdrop-api-gateway.onrender.com"
+      - key: NEXT_PUBLIC_API_URL
+        value: "https://swiftdrop-api-gateway.onrender.com/api/v1"
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false

@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-changes:
+    name: Validate & Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend-matrix: ${{ steps.build-matrix.outputs.matrix }}
+      has-backend: ${{ steps.build-matrix.outputs.has_backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Ensure no .env files are committed
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "::error::A .env file is committed to git. Remove it before deploying."
+            exit 1
+          fi
+
+      - name: Detect changed services
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            api-gateway:
+              - 'api-gateway/**'
+            identity-service:
+              - 'services/identity-service/**'
+            organization-service:
+              - 'services/organization-service/**'
+            order-service:
+              - 'services/order-service/**'
+            dispatch-service:
+              - 'services/dispatch-service/**'
+            notification-service:
+              - 'services/notification-service/**'
+            frontend:
+              - 'frontend/**'
+
+      - name: Build backend test matrix
+        id: build-matrix
+        shell: bash
+        run: |
+          SERVICES=()
+          [[ "${{ steps.filter.outputs.api-gateway }}" == "true" ]] && SERVICES+=('{"name":"api-gateway","path":"api-gateway"}')
+          [[ "${{ steps.filter.outputs.identity-service }}" == "true" ]] && SERVICES+=('{"name":"identity-service","path":"services/identity-service"}')
+          [[ "${{ steps.filter.outputs.organization-service }}" == "true" ]] && SERVICES+=('{"name":"organization-service","path":"services/organization-service"}')
+          [[ "${{ steps.filter.outputs.order-service }}" == "true" ]] && SERVICES+=('{"name":"order-service","path":"services/order-service"}')
+          [[ "${{ steps.filter.outputs.dispatch-service }}" == "true" ]] && SERVICES+=('{"name":"dispatch-service","path":"services/dispatch-service"}')
+          [[ "${{ steps.filter.outputs.notification-service }}" == "true" ]] && SERVICES+=('{"name":"notification-service","path":"services/notification-service"}')
+
+          if [ ${#SERVICES[@]} -eq 0 ]; then
+            echo "has_backend=false" >> "$GITHUB_OUTPUT"
+            echo "matrix={\"include\":[]}" >> "$GITHUB_OUTPUT"
+          else
+            JOINED=$(IFS=,; echo "${SERVICES[*]}")
+            echo "has_backend=true" >> "$GITHUB_OUTPUT"
+            echo "matrix={\"include\":[${JOINED}]}" >> "$GITHUB_OUTPUT"
+          fi
+
+  backend-ci:
+    name: Backend (${{ matrix.name }})
+    needs: detect-changes
+    if: needs.detect-changes.outputs.has-backend == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect-changes.outputs.backend-matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test ${{ matrix.name }}
+        working-directory: ${{ matrix.path }}
+        run: mvn -B -ntp verify
+
+  frontend-ci:
+    name: Frontend (Next.js)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Production build check
+        env:
+          NEXT_PUBLIC_API_GATEWAY_URL: http://localhost:8080
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8080
+          NEXT_PUBLIC_API_URL: http://localhost:8080/api/v1
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ci-placeholder
+        run: npm run build
+
+  ci-status:
+    name: CI Gate
+    needs: [detect-changes, backend-ci, frontend-ci]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all required CI jobs passed
+        run: |
+          if [[ "${{ needs.detect-changes.result }}" != "success" ]]; then
+            echo "detect-changes failed."
+            exit 1
+          fi
+          if [[ "${{ needs.backend-ci.result }}" != "success" && "${{ needs.backend-ci.result }}" != "skipped" ]]; then
+            echo "backend-ci failed."
+            exit 1
+          fi
+          if [[ "${{ needs.frontend-ci.result }}" != "success" && "${{ needs.frontend-ci.result }}" != "skipped" ]]; then
+            echo "frontend-ci failed."
+            exit 1
+          fi
+          echo "All CI checks passed."

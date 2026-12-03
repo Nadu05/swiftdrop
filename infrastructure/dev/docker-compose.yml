@@ -1,38 +1,57 @@
-# ============================================================
-# SwiftDrop - Docker Compose Configuration
-# ============================================================
-# 8 containers: 1 RabbitMQ, 5 microservices, 1 API gateway, 1 frontend
-# Databases are hosted on Neon PostgreSQL Cloud
+# SwiftDrop - Development Docker Compose
 #
-# DB wiring: Spring Boot reads SPRING_DATASOURCE_URL / _USERNAME / _PASSWORD
-# from the environment and they override spring.datasource.* in application.yml.
-# Flyway uses FLYWAY_DB_URL (direct, non-pooled Neon host) as in application.yml.
-# ============================================================
+# Database : Neon PostgreSQL (cloud). All five databases live in the Neon project
+#            described by NEON_* / *_DB_* in infrastructure/dev/.env. No local Postgres.
+# Broker   : RabbitMQ (container, persistent volume).
+# Mail     : Mailpit (container, local SMTP sink).
+#
+# Usage (from this directory):   docker compose --env-file .env up -d --build
+#
+# Every service reads the SAME variable names as application.yml, so the same
+# configuration contract is used locally, in Docker and on AWS ECS.
+
+name: swiftdrop-dev
+
+x-neon-common: &neon-common
+  NEON_HOST: ${NEON_HOST:?Set NEON_HOST in infrastructure/dev/.env}
+  NEON_DIRECT_HOST: ${NEON_DIRECT_HOST:-${NEON_HOST}}
+  NEON_PORT: ${NEON_PORT:-5432}
+  NEON_SSL_MODE: ${NEON_SSL_MODE:-?sslmode=require}
+  NEON_USER: ${NEON_USER:?Set NEON_USER in infrastructure/dev/.env}
+  NEON_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in infrastructure/dev/.env}
 
 x-rabbitmq-env: &rabbitmq-env
   RABBITMQ_HOST: rabbitmq
   RABBITMQ_PORT: 5672
   RABBITMQ_USER: ${RABBITMQ_USER:-swiftdrop}
-  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in infrastructure/dev/.env}
+
+x-jwt-env: &jwt-env
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in infrastructure/dev/.env}
 
 x-service-base: &service-base
+  restart: unless-stopped
   networks:
     - swiftdrop-network
-  restart: unless-stopped
-  depends_on:
-    rabbitmq:
-      condition: service_healthy
+
+x-java-healthcheck: &java-healthcheck
+  interval: 20s
+  timeout: 5s
+  retries: 10
+  start_period: 90s
 
 services:
 
-  # ==================== MESSAGE BROKER ====================
-
+  # =========================
+  # INFRASTRUCTURE
+  # =========================
   rabbitmq:
-    image: rabbitmq:3-management-alpine
+    <<: *service-base
+    image: rabbitmq:3.13-management-alpine
     container_name: swiftdrop-rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-swiftdrop}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in infrastructure/dev/.env}
     ports:
       - "${RABBITMQ_PORT:-5672}:5672"
       - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
@@ -40,152 +59,179 @@ services:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 5s
+      interval: 15s
+      timeout: 10s
       retries: 10
-      start_period: 20s
-    networks:
-      - swiftdrop-network
-    restart: unless-stopped
+      start_period: 30s
 
-  # ==================== MICROSERVICES ====================
+  mailpit:
+    <<: *service-base
+    image: axllent/mailpit:latest
+    container_name: swiftdrop-mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
 
+  # =========================
+  # IDENTITY SERVICE
+  # =========================
   identity-service:
     <<: *service-base
+    container_name: swiftdrop-identity-service
     build:
       context: ../../services/identity-service
-      dockerfile: Dockerfile
-    container_name: swiftdrop-identity-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
-      <<: *rabbitmq-env
-      SPRING_PROFILES_ACTIVE: docker
+      <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8081
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${NEON_HOST:?Set NEON_HOST in .env}:${NEON_PORT:-5432}/${IDENTITY_DB_NAME:-swiftdrop_identity}${NEON_SSL_MODE:-?sslmode=require}
-      SPRING_DATASOURCE_USERNAME: ${NEON_USER:?Set NEON_USER in .env}
-      SPRING_DATASOURCE_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in .env}
-      FLYWAY_DB_URL: jdbc:postgresql://${NEON_DIRECT_HOST:-${NEON_HOST}}:${NEON_PORT:-5432}/${IDENTITY_DB_NAME:-swiftdrop_identity}${NEON_SSL_MODE:-?sslmode=require}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      IDENTITY_DB_NAME: ${IDENTITY_DB_NAME:-swiftdrop_identity}
+      IDENTITY_DB_USER: ${IDENTITY_DB_USER:-${NEON_USER}}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-${NEON_PASSWORD}}
+      JWT_ACCESS_TOKEN_EXPIRY_MS: ${JWT_ACCESS_TOKEN_EXPIRY_MS:-900000}
+      JWT_REFRESH_TOKEN_EXPIRY_MS: ${JWT_REFRESH_TOKEN_EXPIRY_MS:-604800000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-demo-client-id}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Lax}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
     ports:
       - "${IDENTITY_SERVICE_PORT:-8081}:8081"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 120s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health || exit 1"]
 
+  # =========================
+  # ORGANIZATION SERVICE
+  # =========================
   organization-service:
     <<: *service-base
+    container_name: swiftdrop-organization-service
     build:
       context: ../../services/organization-service
-      dockerfile: Dockerfile
-    container_name: swiftdrop-organization-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
-      <<: *rabbitmq-env
-      SPRING_PROFILES_ACTIVE: docker
+      <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8082
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${NEON_HOST:?Set NEON_HOST in .env}:${NEON_PORT:-5432}/${ORGANIZATION_DB_NAME:-swiftdrop_organization}${NEON_SSL_MODE:-?sslmode=require}
-      SPRING_DATASOURCE_USERNAME: ${NEON_USER:?Set NEON_USER in .env}
-      SPRING_DATASOURCE_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in .env}
-      FLYWAY_DB_URL: jdbc:postgresql://${NEON_DIRECT_HOST:-${NEON_HOST}}:${NEON_PORT:-5432}/${ORGANIZATION_DB_NAME:-swiftdrop_organization}${NEON_SSL_MODE:-?sslmode=require}
+      ORGANIZATION_DB_NAME: ${ORGANIZATION_DB_NAME:-swiftdrop_organization}
+      ORGANIZATION_DB_USER: ${ORGANIZATION_DB_USER:-${NEON_USER}}
+      ORGANIZATION_DB_PASSWORD: ${ORGANIZATION_DB_PASSWORD:-${NEON_PASSWORD}}
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
     ports:
       - "${ORGANIZATION_SERVICE_PORT:-8082}:8082"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8082/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 120s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health || exit 1"]
 
+  # =========================
+  # ORDER SERVICE
+  # =========================
   order-service:
     <<: *service-base
+    container_name: swiftdrop-order-service
     build:
       context: ../../services/order-service
-      dockerfile: Dockerfile
-    container_name: swiftdrop-order-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
-      <<: *rabbitmq-env
-      SPRING_PROFILES_ACTIVE: docker
+      <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8083
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${NEON_HOST:?Set NEON_HOST in .env}:${NEON_PORT:-5432}/${ORDER_DB_NAME:-swiftdrop_order}${NEON_SSL_MODE:-?sslmode=require}
-      SPRING_DATASOURCE_USERNAME: ${NEON_USER:?Set NEON_USER in .env}
-      SPRING_DATASOURCE_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in .env}
-      FLYWAY_DB_URL: jdbc:postgresql://${NEON_DIRECT_HOST:-${NEON_HOST}}:${NEON_PORT:-5432}/${ORDER_DB_NAME:-swiftdrop_order}${NEON_SSL_MODE:-?sslmode=require}
+      ORDER_DB_NAME: ${ORDER_DB_NAME:-swiftdrop_order}
+      ORDER_DB_USER: ${ORDER_DB_USER:-${NEON_USER}}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-${NEON_PASSWORD}}
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      SWIFTDROP_AI_ENABLED: ${SWIFTDROP_AI_ENABLED:-true}
+      SWIFTDROP_AI_PROVIDER: ${SWIFTDROP_AI_PROVIDER:-gemini}
+      SWIFTDROP_AI_MODEL: ${SWIFTDROP_AI_MODEL:-gemini-3.5-flash-lite}
+      SWIFTDROP_AI_API_KEY: ${SWIFTDROP_AI_API_KEY:-}
+      SWIFTDROP_AI_BASE_URL: ${SWIFTDROP_AI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      SWIFTDROP_AI_CONNECT_TIMEOUT_MS: ${SWIFTDROP_AI_CONNECT_TIMEOUT_MS:-10000}
+      SWIFTDROP_AI_READ_TIMEOUT_MS: ${SWIFTDROP_AI_READ_TIMEOUT_MS:-30000}
+      SWIFTDROP_AI_MAX_MESSAGE_LENGTH: ${SWIFTDROP_AI_MAX_MESSAGE_LENGTH:-1000}
+      SWIFTDROP_AI_MAX_HISTORY_MESSAGES: ${SWIFTDROP_AI_MAX_HISTORY_MESSAGES:-10}
+      SWIFTDROP_AI_RATE_LIMIT_MAX_REQUESTS: ${SWIFTDROP_AI_RATE_LIMIT_MAX_REQUESTS:-15}
+      SWIFTDROP_AI_RATE_LIMIT_WINDOW_SECONDS: ${SWIFTDROP_AI_RATE_LIMIT_WINDOW_SECONDS:-60}
     ports:
       - "${ORDER_SERVICE_PORT:-8083}:8083"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8083/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 120s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/actuator/health || exit 1"]
 
+  # =========================
+  # DISPATCH SERVICE
+  # =========================
   dispatch-service:
     <<: *service-base
+    container_name: swiftdrop-dispatch-service
     build:
       context: ../../services/dispatch-service
-      dockerfile: Dockerfile
-    container_name: swiftdrop-dispatch-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
-      <<: *rabbitmq-env
-      SPRING_PROFILES_ACTIVE: docker
+      <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8084
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${NEON_HOST:?Set NEON_HOST in .env}:${NEON_PORT:-5432}/${DISPATCH_DB_NAME:-swiftdrop_dispatch}${NEON_SSL_MODE:-?sslmode=require}
-      SPRING_DATASOURCE_USERNAME: ${NEON_USER:?Set NEON_USER in .env}
-      SPRING_DATASOURCE_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in .env}
-      FLYWAY_DB_URL: jdbc:postgresql://${NEON_DIRECT_HOST:-${NEON_HOST}}:${NEON_PORT:-5432}/${DISPATCH_DB_NAME:-swiftdrop_dispatch}${NEON_SSL_MODE:-?sslmode=require}
+      DISPATCH_DB_NAME: ${DISPATCH_DB_NAME:-swiftdrop_dispatch}
+      DISPATCH_DB_USER: ${DISPATCH_DB_USER:-${NEON_USER}}
+      DISPATCH_DB_PASSWORD: ${DISPATCH_DB_PASSWORD:-${NEON_PASSWORD}}
+      ORDER_SERVICE_URL: http://order-service:8083
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      POD_STORAGE_DIR: /app/data/pod-evidence
+    volumes:
+      - dispatch-pod-data:/app/data/pod-evidence
     ports:
       - "${DISPATCH_SERVICE_PORT:-8084}:8084"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8084/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 120s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8084/actuator/health || exit 1"]
 
+  # =========================
+  # NOTIFICATION SERVICE
+  # =========================
   notification-service:
     <<: *service-base
+    container_name: swiftdrop-notification-service
     build:
       context: ../../services/notification-service
-      dockerfile: Dockerfile
-    container_name: swiftdrop-notification-service
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
     environment:
-      <<: *rabbitmq-env
-      SPRING_PROFILES_ACTIVE: docker
+      <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8085
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${NEON_HOST:?Set NEON_HOST in .env}:${NEON_PORT:-5432}/${NOTIFICATION_DB_NAME:-swiftdrop_notification}${NEON_SSL_MODE:-?sslmode=require}
-      SPRING_DATASOURCE_USERNAME: ${NEON_USER:?Set NEON_USER in .env}
-      SPRING_DATASOURCE_PASSWORD: ${NEON_PASSWORD:?Set NEON_PASSWORD in .env}
-      FLYWAY_DB_URL: jdbc:postgresql://${NEON_DIRECT_HOST:-${NEON_HOST}}:${NEON_PORT:-5432}/${NOTIFICATION_DB_NAME:-swiftdrop_notification}${NEON_SSL_MODE:-?sslmode=require}
+      NOTIFICATION_DB_NAME: ${NOTIFICATION_DB_NAME:-swiftdrop_notification}
+      NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-${NEON_USER}}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-${NEON_PASSWORD}}
+      SPRING_MAIL_ENABLED: ${SPRING_MAIL_ENABLED:-true}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SPRING_MAIL_SMTP_AUTH: ${SPRING_MAIL_SMTP_AUTH:-false}
+      SPRING_MAIL_SMTP_STARTTLS: ${SPRING_MAIL_SMTP_STARTTLS:-false}
+      SPRING_MAIL_FROM: ${SPRING_MAIL_FROM:-noreply@swiftdrop.lk}
+      APP_FRONTEND_BASE_URL: ${FRONTEND_URL:-http://localhost:3000}
     ports:
       - "${NOTIFICATION_SERVICE_PORT:-8085}:8085"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8085/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 120s
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8085/actuator/health || exit 1"]
 
-  # ==================== API GATEWAY ====================
-
+  # =========================
+  # API GATEWAY
+  # =========================
   api-gateway:
+    <<: *service-base
+    container_name: swiftdrop-api-gateway
     build:
       context: ../../api-gateway
-      dockerfile: Dockerfile
-    container_name: swiftdrop-api-gateway
-    environment:
-      SPRING_PROFILES_ACTIVE: docker
-      SERVER_PORT: 8080
-      IDENTITY_SERVICE_URL: http://identity-service:8081
-      ORGANIZATION_SERVICE_URL: http://organization-service:8082
-      ORDER_SERVICE_URL: http://order-service:8083
-      DISPATCH_SERVICE_URL: http://dispatch-service:8084
-      NOTIFICATION_SERVICE_URL: http://notification-service:8085
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
-    ports:
-      - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
       identity-service:
         condition: service_healthy
@@ -197,27 +243,45 @@ services:
         condition: service_healthy
       notification-service:
         condition: service_healthy
+    environment:
+      SERVER_PORT: 8080
+      IDENTITY_SERVICE_URL: http://identity-service:8081
+      ORGANIZATION_SERVICE_URL: http://organization-service:8082
+      ORDER_SERVICE_URL: http://order-service:8083
+      DISPATCH_SERVICE_URL: http://dispatch-service:8084
+      NOTIFICATION_SERVICE_URL: http://notification-service:8085
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 60s
-    networks:
-      - swiftdrop-network
-    restart: unless-stopped
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health || exit 1"]
 
-
-
-# ==================== VOLUMES ====================
+  # =========================
+  # FRONTEND
+  # =========================
+  frontend:
+    <<: *service-base
+    container_name: swiftdrop-frontend
+    build:
+      context: ../../frontend
+      args:
+        # NEXT_PUBLIC_* values are baked into the bundle at build time and must be
+        # reachable from the user's BROWSER (not from inside the Docker network).
+        NEXT_PUBLIC_API_GATEWAY_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8080}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
 
 volumes:
   rabbitmq-data:
-    name: swiftdrop-rabbitmq-data
-
-# ==================== NETWORKS ====================
+  dispatch-pod-data:
 
 networks:
   swiftdrop-network:
-    name: swiftdrop-network
-    driver: bridge
+    name: swiftdrop-dev-network
