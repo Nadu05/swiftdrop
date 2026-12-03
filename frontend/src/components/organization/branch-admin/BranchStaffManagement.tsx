@@ -609,11 +609,6 @@ export default function BranchStaffManagement() {
             Branch Administration / Personnel &amp; Access Control
           </p>
           <h1 className="org-page-header__title">Branch Staff Management</h1>
-          <p className="org-page-header__subtitle">
-            View and manage dispatchers, couriers, and branch-authorized personnel
-            registered under{' '}
-            {branch ? `${branch.name} (${branch.code})` : `Branch #${effectiveBranchId}`}.
-          </p>
         </div>
 
         <div className="org-page-header__actions">

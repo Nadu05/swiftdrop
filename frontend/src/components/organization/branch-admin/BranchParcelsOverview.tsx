@@ -611,11 +611,6 @@ export default function BranchParcelsOverview({
               ? 'Incoming Parcels Overview'
               : 'Outgoing Parcels Overview'}
           </h1>
-          <p className="org-page-header__subtitle">
-            {activeFlow === 'INCOMING'
-              ? 'Monitor parcels arriving from other branches, awaiting branch receipt, and received at your hub.'
-              : 'Monitor parcels ready for dispatch, handed over to transportation, and transferred to destination branches.'}
-          </p>
         </div>
 
         <div className="org-page-header__actions">

@@ -1,6 +1,6 @@
 'use client';
 
-import { Filter, RotateCcw, Search, X } from 'lucide-react';
+import { Filter, Search, X } from 'lucide-react';
 import type { BranchStatusFilter } from '@/types/organization.types';
 
 export interface BranchFiltersProps {
@@ -12,7 +12,6 @@ export interface BranchFiltersProps {
   filteredCount: number;
   activeCount: number;
   inactiveCount: number;
-  onResetFilters: () => void;
 }
 
 const STATUS_OPTIONS: readonly {
@@ -33,10 +32,7 @@ export default function BranchFilters({
   filteredCount,
   activeCount,
   inactiveCount,
-  onResetFilters,
 }: BranchFiltersProps) {
-  const hasActiveFilters = searchQuery.trim().length > 0 || statusFilter !== 'ALL';
-
   const getOptionCount = (value: BranchStatusFilter): number => {
     if (value === 'ACTIVE') return activeCount;
     if (value === 'INACTIVE') return inactiveCount;
@@ -105,17 +101,6 @@ export default function BranchFilters({
             Showing <strong>{filteredCount}</strong> of <strong>{totalCount}</strong>{' '}
             {totalCount === 1 ? 'branch' : 'branches'}
           </span>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              className="org-filters__reset-btn"
-              onClick={onResetFilters}
-            >
-              <RotateCcw size={13} aria-hidden="true" />
-              <span>Reset</span>
-            </button>
-          )}
         </div>
       </div>
     </div>

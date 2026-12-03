@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   Menu,
-  Layers,
   ExternalLink,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
@@ -23,7 +22,6 @@ import { useLogout } from '@/hooks/api/use-auth';
 import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
 import {
   getDashboardRouteForRole,
-  normalizeRoleName,
   resolvePrimaryRole,
   ROLE_LABELS,
 } from '@/lib/auth/role-resolver';
@@ -71,12 +69,10 @@ export function DashboardTopBar({
   onMobileMenuToggle,
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
-  const router = useRouter();
   const queryClient = useQueryClient();
 
   const user = useAuthStore((s) => s.user);
   const activeRole = useAuthStore((s) => s.activeRole);
-  const setActiveRole = useAuthStore((s) => s.setActiveRole);
   const logoutMutation = useLogout();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -85,7 +81,6 @@ export function DashboardTopBar({
   const profileRef = useRef<HTMLDivElement>(null);
 
   const currentRole = resolvePrimaryRole(user, activeRole);
-  const userRoles = (user?.roles || []).map(normalizeRoleName);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -131,13 +126,6 @@ export function DashboardTopBar({
       (seg.length > 20 ? `${seg.slice(0, 8)}…` : seg.replace(/-/g, ' '));
     return { href, label, isLast: idx === segments.length - 1 };
   });
-
-  const handleRoleSwitch = (newRole: string) => {
-    if (setActiveRole(newRole)) {
-      setProfileOpen(false);
-      router.push(getDashboardRouteForRole(newRole));
-    }
-  };
 
   const isDark = theme === 'dark';
 
@@ -185,27 +173,8 @@ export function DashboardTopBar({
         </nav>
       </div>
 
-      {/* Right: Role Switcher (if multi-role), Notifications, User Menu */}
+      {/* Right: Notifications, User Menu */}
       <div className="sd-topbar__right">
-        {/* Multi-Role Switcher */}
-        {userRoles.length > 1 && (
-          <div className="hidden md:flex items-center gap-1.5">
-            <Layers className={`h-3.5 w-3.5 ${isDark ? 'text-sky-400' : 'text-blue-600'}`} />
-            <select
-              aria-label="Switch active role"
-              value={currentRole || ''}
-              onChange={(e) => handleRoleSwitch(e.target.value)}
-              className="sd-topbar__role-select"
-            >
-              {userRoles.map((role) => (
-                <option key={role} value={role}>
-                  {ROLE_LABELS[role] || role}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
         {/* Notification Dropdown */}
         <div className="relative" ref={notifRef}>
           <button
@@ -335,14 +304,6 @@ export function DashboardTopBar({
                 <div className="sd-topbar__dropdown-header">
                   <div className="sd-topbar__dropdown-name">{user.fullName}</div>
                   <div className="sd-topbar__dropdown-email">{user.email}</div>
-                  <div className="sd-topbar__dropdown-roles">
-                    {userRoles.map((r) => (
-                      <span key={r} className="sd-topbar__role-tag">
-                        <ShieldCheck className="h-2.5 w-2.5" />
-                        {ROLE_LABELS[r] || r}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="sd-topbar__dropdown-menu">

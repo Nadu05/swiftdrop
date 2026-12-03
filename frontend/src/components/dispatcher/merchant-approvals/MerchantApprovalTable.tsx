@@ -10,7 +10,6 @@ import {
   XCircle,
   ChevronLeft,
   ChevronRight,
-  ArrowRight,
   Building,
 } from 'lucide-react';
 import type { MerchantApplication } from './types';
@@ -19,12 +18,14 @@ interface MerchantApprovalTableProps {
   applications: MerchantApplication[];
   isLoading?: boolean;
   error?: string | null;
+  headerControls?: React.ReactNode;
 }
 
 export default function MerchantApprovalTable({
   applications,
   isLoading = false,
   error = null,
+  headerControls,
 }: MerchantApprovalTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 5;
@@ -87,24 +88,53 @@ export default function MerchantApprovalTable({
     }
   };
 
+  const isEmbeddedHeader = Boolean(headerControls);
+
   return (
-    <article className="dispatcher-card" style={{ padding: '1.25rem' }}>
-      <div className="dispatcher-card__header">
-        <div>
-          <h2 className="dispatcher-card__title">Merchant Submissions Queue</h2>
-          <p className="dispatcher-card__subtitle">
-            Showing {applications.length} submitted business applications awaiting verification
-          </p>
+    <article
+      className={isEmbeddedHeader ? 'org-directory-card' : 'dispatcher-card'}
+      style={isEmbeddedHeader ? undefined : { padding: '1.25rem' }}
+    >
+      {isEmbeddedHeader ? (
+        <div
+          className="org-directory-card__header"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.85rem',
+          }}
+        >
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}>
+            <h2 className="org-directory-card__title" style={{ margin: 0 }}>
+              Merchant Submissions Queue
+            </h2>
+            <span className="org-filters__status-count">{applications.length}</span>
+          </div>
+          {headerControls}
         </div>
-      </div>
+      ) : (
+        <div className="dispatcher-card__header">
+          <div>
+            <h2 className="dispatcher-card__title">Merchant Submissions Queue</h2>
+            <p className="dispatcher-card__subtitle">
+              Showing {applications.length} submitted business applications awaiting verification
+            </p>
+          </div>
+        </div>
+      )}
 
       {error ? (
-        <div className="dispatcher-reports-alert dispatcher-reports-alert--error" style={{ margin: '1rem 0' }}>
+        <div
+          className="dispatcher-reports-alert dispatcher-reports-alert--error"
+          style={{ margin: isEmbeddedHeader ? '1rem 1.25rem' : '1rem 0' }}
+        >
           <AlertCircle size={18} />
           <span>{error}</span>
         </div>
       ) : (
-        <div className="dispatcher-table-container">
+        <div className={isEmbeddedHeader ? 'org-table-wrapper' : 'dispatcher-table-container'}>
           <table className="dispatcher-table">
             <thead>
               <tr>
@@ -209,7 +239,6 @@ export default function MerchantApprovalTable({
                           aria-label={`Open review for ${app.businessName}`}
                         >
                           <span>{isActionable ? 'Review' : 'View'}</span>
-                          <ArrowRight size={13} />
                         </Link>
                       </td>
                     </tr>

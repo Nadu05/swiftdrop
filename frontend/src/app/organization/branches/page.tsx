@@ -4,10 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
-  Clock,
-  Info,
   Plus,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import BranchSummaryCards from '@/components/organization/branches/BranchSummaryCards';
@@ -25,13 +22,6 @@ import type {
 import { useAuthStore } from '@/store/auth.store';
 import { resolveOrganizationPermissions } from '@/lib/auth/branch-admin-permissions';
 
-const DIRECTORY_TABS = [
-  { id: 'branch-directory', label: 'Branch directory', active: true },
-  { id: 'staff-accounts', label: 'Staff accounts', active: false },
-  { id: 'roles-permissions', label: 'Roles & permissions', active: false },
-  { id: 'audit-log', label: 'Audit log', active: false },
-] as const;
-
 export default function OrganizationBranchesPage() {
   const user = useAuthStore((s) => s.user);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -43,9 +33,7 @@ export default function OrganizationBranchesPage() {
 
   const [branches, setBranches] = useState<BranchResponse[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string>('');
 
   // Search & Status Filter state
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -57,16 +45,6 @@ export default function OrganizationBranchesPage() {
   // Branch selected for Activate / Deactivate confirmation modal
   const [branchPendingStatusToggle, setBranchPendingStatusToggle] =
     useState<BranchResponse | null>(null);
-
-  // Phase boundary notice for sibling tabs (Staff accounts, Roles & permissions, Audit log)
-  const [phaseNotice, setPhaseNotice] = useState<string | null>(null);
-
-  const formatTimestamp = () =>
-    new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).format(new Date());
 
   const loadLiveBranches = useCallback(async () => {
     try {
@@ -81,7 +59,6 @@ export default function OrganizationBranchesPage() {
               Number(b.id) === Number(permissions.authorizedBranchId)
           );
       setBranches(scoped);
-      setLastUpdated(formatTimestamp());
     } catch (err: unknown) {
       setBranches([]);
       setError(
@@ -91,7 +68,6 @@ export default function OrganizationBranchesPage() {
       );
     } finally {
       setIsLoading(false);
-      setIsRefreshing(false);
     }
   }, [permissions.canManageAllBranches, permissions.authorizedBranchId]);
 
@@ -115,11 +91,6 @@ export default function OrganizationBranchesPage() {
         window.history.replaceState({}, '', '/organization/branches');
       }
     }
-  }, [loadLiveBranches]);
-
-  const handleRefresh = useCallback(() => {
-    setIsRefreshing(true);
-    loadLiveBranches();
   }, [loadLiveBranches]);
 
   const handleRetry = useCallback(() => {
@@ -172,7 +143,6 @@ export default function OrganizationBranchesPage() {
       setBranches((prev) =>
         prev.map((item) => (item.id === updatedBranch.id ? updatedBranch : item))
       );
-      setLastUpdated(formatTimestamp());
 
       const actionWord =
         updatedBranch.status === 'ACTIVE' ? 'activated' : 'deactivated';
@@ -184,7 +154,6 @@ export default function OrganizationBranchesPage() {
       try {
         const freshList = await getBranches();
         setBranches(freshList);
-        setLastUpdated(formatTimestamp());
       } catch {
         // Keep the confirmed updatedBranch in state if the background refresh fails
       }
@@ -217,35 +186,9 @@ export default function OrganizationBranchesPage() {
         <div className="org-page-header__titles">
           <p className="org-page-header__eyebrow">Admin / Branch Directory and Staff</p>
           <h1 className="org-page-header__title">Branch Management</h1>
-          <p className="org-page-header__subtitle">
-            Manage regional branches, contact details, and operational status across the
-            SwiftDrop Head Office network.
-          </p>
         </div>
 
         <div className="org-page-header__actions">
-          {lastUpdated && (
-            <span className="org-timestamp-badge" title="Last data sync time">
-              <Clock size={13} aria-hidden="true" />
-              <span>Updated {lastUpdated}</span>
-            </span>
-          )}
-
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={handleRefresh}
-            disabled={isLoading || isRefreshing}
-            aria-label="Refresh branch directory"
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-              aria-hidden="true"
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-
           {canAddBranch && (
             <Link
               href="/organization/branches/create"
@@ -257,45 +200,6 @@ export default function OrganizationBranchesPage() {
           )}
         </div>
       </header>
-
-      {/* Figma Sub-navigation Pills (Frame 34 — Branches and staff tabs) */}
-      <div className="org-tabs" role="navigation" aria-label="Branches and staff sections">
-        {DIRECTORY_TABS.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`org-tabs__pill${tab.active ? ' org-tabs__pill--active' : ''}`}
-            aria-current={tab.active ? 'page' : undefined}
-            onClick={() => {
-              if (!tab.active) {
-                setPhaseNotice(
-                  `"${tab.label}" is outside the current phase and will be implemented in a subsequent phase.`
-                );
-              }
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Dismissible Phase Action Feedback Notice */}
-      {phaseNotice && (
-        <div className="org-phase-notice" role="status" aria-live="polite">
-          <div className="org-phase-notice__left">
-            <Info size={16} className="org-phase-notice__icon" aria-hidden="true" />
-            <span>{phaseNotice}</span>
-          </div>
-          <button
-            type="button"
-            className="org-phase-notice__close"
-            onClick={() => setPhaseNotice(null)}
-            aria-label="Dismiss notification"
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
-        </div>
-      )}
 
       {/* Branch Summary Cards */}
       <BranchSummaryCards metrics={summaryMetrics} isLoading={isLoading} />
@@ -310,7 +214,6 @@ export default function OrganizationBranchesPage() {
         filteredCount={filteredBranches.length}
         activeCount={summaryMetrics.activeBranches}
         inactiveCount={summaryMetrics.inactiveBranches}
-        onResetFilters={handleResetFilters}
       />
 
       {/* Branch Directory Table Card */}
