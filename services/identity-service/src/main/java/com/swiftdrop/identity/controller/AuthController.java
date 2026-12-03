@@ -84,8 +84,17 @@ public class AuthController {
     }
 
     // -----------------------------------------------------------------------
-    // POST /auth/google
+    // GET /auth/google/config & POST /auth/google
     // -----------------------------------------------------------------------
+
+    @GetMapping("/google/config")
+    @Operation(
+        summary = "Get public Google OAuth client configuration",
+        description = "Returns the public Google OAuth Client ID configured on the server so the frontend can initialize Google Sign-In at runtime."
+    )
+    public ResponseEntity<java.util.Map<String, Object>> googleAuthConfig() {
+        return ResponseEntity.ok(authService.getGoogleOAuthConfig());
+    }
 
     @PostMapping("/google")
     @Operation(

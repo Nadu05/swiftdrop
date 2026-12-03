@@ -40,6 +40,37 @@ export async function googleAuth(payload: GoogleAuthPayload): Promise<AuthRespon
 }
 
 /**
+ * Resolve the public Google OAuth Client ID at runtime.
+ * Checks Next.js runtime /api/public-config first, then falls back to Identity Service.
+ */
+export async function getGoogleClientIdConfig(): Promise<string | null> {
+  try {
+    const res = await fetch('/api/public-config', { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json()) as { googleClientId?: string | null };
+      if (data?.googleClientId && data.googleClientId.includes('.apps.googleusercontent.com')) {
+        return data.googleClientId.trim();
+      }
+    }
+  } catch {
+    // Fall through to backend config endpoint
+  }
+
+  try {
+    const { data } = await axiosClient.get<{ configured?: boolean; clientId?: string | null }>(
+      `${AUTH_BASE}/google/config`
+    );
+    if (data?.clientId && data.clientId.includes('.apps.googleusercontent.com')) {
+      return data.clientId.trim();
+    }
+  } catch {
+    // Ignore if backend is unavailable
+  }
+
+  return null;
+}
+
+/**
  * Request a token refresh using the refresh token cookie.
  */
 export async function refreshTokens(): Promise<AuthResponse> {

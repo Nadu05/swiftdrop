@@ -250,6 +250,20 @@ class AuthControllerTest {
     }
 
     @Test
+    @DisplayName("GET /auth/google/config - Returns public Google OAuth config")
+    void googleAuthConfigSuccess() throws Exception {
+        java.util.Map<String, Object> config = new java.util.LinkedHashMap<>();
+        config.put("configured", true);
+        config.put("clientId", "12345.apps.googleusercontent.com");
+        when(authService.getGoogleOAuthConfig()).thenReturn(config);
+
+        mockMvc.perform(get("/auth/google/config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true))
+                .andExpect(jsonPath("$.clientId").value("12345.apps.googleusercontent.com"));
+    }
+
+    @Test
     @DisplayName("POST /auth/google - Success returns 200 OK")
     void googleAuthSuccess() throws Exception {
         com.swiftdrop.identity.dto.GoogleAuthRequest req = new com.swiftdrop.identity.dto.GoogleAuthRequest();

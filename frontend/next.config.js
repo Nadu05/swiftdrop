@@ -2,6 +2,19 @@
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+  async headers() {
+    return [
+      {
+        source: '/(login|register)',
+        headers: [
+          {
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const gatewayUrl =
       process.env.API_GATEWAY_INTERNAL_URL ||

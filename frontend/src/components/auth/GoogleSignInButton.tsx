@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useGoogleAuth, getApiErrorMessage } from '@/hooks/api/use-auth';
-import { Info, Sparkles, CheckCircle2 } from 'lucide-react';
+import { getGoogleClientIdConfig } from '@/api/services/auth.api';
+import { Sparkles } from 'lucide-react';
 
 interface GoogleSignInButtonProps {
   mode: 'signin' | 'signup';
@@ -19,8 +20,19 @@ declare global {
 let gsiInitializedClientId: string | null = null;
 let activeGsiCallback: ((response: { credential?: string }) => void) | null = null;
 
+function isValidGoogleClientId(value?: string | null): value is string {
+  return !!value && value.trim().includes('.apps.googleusercontent.com');
+}
+
 export default function GoogleSignInButton({ mode, onError }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const buildTimeClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || '';
+  const hasBuildTimeClientId = isValidGoogleClientId(buildTimeClientId);
+
+  const [resolvedClientId, setResolvedClientId] = useState<string | null>(
+    hasBuildTimeClientId ? buildTimeClientId : null
+  );
+  const [isResolvingConfig, setIsResolvingConfig] = useState(!hasBuildTimeClientId);
   const [isGisLoaded, setIsGisLoaded] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
   const googleMutation = useGoogleAuth();
@@ -31,20 +43,44 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
   mutateAsyncRef.current = googleMutation.mutateAsync;
   onErrorRef.current = onError;
 
-  // Read environment variable; fallback to 'demo-client-id' for local dev
-  const rawClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const isRealGoogleConfigured = !!rawClientId && rawClientId.includes('.apps.googleusercontent.com');
-  const isDemoMode = !isRealGoogleConfigured;
-  const effectiveClientId = isRealGoogleConfigured ? rawClientId : 'demo-client-id';
-
-  // Poll or detect when window.google is ready (only needed when real Google OAuth is configured)
+  // Fetch runtime Google Client ID when not baked into the build bundle
   useEffect(() => {
-    if (!isRealGoogleConfigured) {
+    if (hasBuildTimeClientId) {
+      setResolvedClientId(buildTimeClientId);
+      setIsResolvingConfig(false);
+      return;
+    }
+
+    let cancelled = false;
+    getGoogleClientIdConfig()
+      .then((clientId) => {
+        if (!cancelled && isValidGoogleClientId(clientId)) {
+          setResolvedClientId(clientId.trim());
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsResolvingConfig(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hasBuildTimeClientId, buildTimeClientId]);
+
+  const isRealGoogleConfigured = isValidGoogleClientId(resolvedClientId);
+  const isDemoMode = !isResolvingConfig && !isRealGoogleConfigured;
+  const effectiveClientId = isRealGoogleConfigured ? resolvedClientId : 'demo-client-id';
+
+  // Ensure the Google Identity Services script is loaded and detect when window.google is ready
+  useEffect(() => {
+    if (!isRealGoogleConfigured || typeof window === 'undefined') {
       return;
     }
 
     const checkGis = () => {
-      if (typeof window !== 'undefined' && window.google?.accounts?.id) {
+      if (window.google?.accounts?.id) {
         setIsGisLoaded(true);
         return true;
       }
@@ -52,6 +88,18 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
     };
 
     if (checkGis()) return;
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[src*="accounts.google.com/gsi/client"]'
+    );
+    if (!existingScript) {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => checkGis();
+      document.head.appendChild(script);
+    }
 
     const interval = setInterval(() => {
       if (checkGis()) {
@@ -97,6 +145,9 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
         gsiInitializedClientId = effectiveClientId;
       }
 
+      const parentWidth = containerRef.current.parentElement?.offsetWidth || 360;
+      const buttonWidth = Math.min(380, Math.max(240, Math.floor(parentWidth)));
+
       containerRef.current.innerHTML = '';
       window.google.accounts.id.renderButton(containerRef.current, {
         type: 'standard',
@@ -105,7 +156,7 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
         text: mode === 'signup' ? 'signup_with' : 'continue_with',
         shape: 'rectangular',
         logo_alignment: 'left',
-        width: 380,
+        width: buttonWidth,
       });
     } catch (err) {
       console.error('Failed to initialize Google Sign-In:', err);
@@ -124,6 +175,9 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
   };
 
   const handleActionClick = () => {
+    if (isResolvingConfig) {
+      return;
+    }
     if (isDemoMode) {
       handleDemoSignIn();
     } else if (typeof window !== 'undefined' && window.google?.accounts?.id) {
@@ -152,19 +206,21 @@ export default function GoogleSignInButton({ mode, onError }: GoogleSignInButton
         />
       )}
 
-      {/* Button for Demo Mode OR fallback while GIS is loading */}
+      {/* Button for Demo Mode OR fallback while config/GIS is loading */}
       {(!isRealGoogleConfigured || !isGisLoaded) && (
         <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <button
             type="button"
             onClick={handleActionClick}
-            disabled={googleMutation.isPending}
+            disabled={isResolvingConfig || googleMutation.isPending}
             style={googleBtnStyle}
             title={isDemoMode ? 'Click to sign in instantly with Demo Google Customer account' : 'Continue with Google'}
           >
             <GoogleIcon />
             <span style={{ flex: 1, textAlign: 'center' }}>
-              {googleMutation.isPending
+              {isResolvingConfig
+                ? 'Loading Google Sign-In...'
+                : googleMutation.isPending
                 ? 'Authenticating with Google...'
                 : mode === 'signup'
                 ? 'Sign up with Google'

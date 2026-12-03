@@ -264,6 +264,28 @@ class AuthServiceTest {
                 .hasMessageContaining("Google OAuth is not configured");
     }
 
+    @Test
+    @DisplayName("Should return trimmed Google OAuth config when real client ID is configured")
+    void shouldReturnGoogleOAuthConfigWhenConfigured() {
+        ReflectionTestUtils.setField(authService, "googleClientId", "  12345.apps.googleusercontent.com  ");
+
+        var config = authService.getGoogleOAuthConfig();
+
+        assertThat(config.get("configured")).isEqualTo(true);
+        assertThat(config.get("clientId")).isEqualTo("12345.apps.googleusercontent.com");
+    }
+
+    @Test
+    @DisplayName("Should report unconfigured Google OAuth when demo client ID is set")
+    void shouldReportUnconfiguredForDemoGoogleClientId() {
+        ReflectionTestUtils.setField(authService, "googleClientId", "demo-client-id");
+
+        var config = authService.getGoogleOAuthConfig();
+
+        assertThat(config.get("configured")).isEqualTo(false);
+        assertThat(config.get("clientId")).isNull();
+    }
+
     // -----------------------------------------------------------------------
     // Token Refresh Tests
     // -----------------------------------------------------------------------

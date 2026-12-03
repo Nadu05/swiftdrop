@@ -161,12 +161,29 @@ public class AuthService {
     // Google OAuth
     // -----------------------------------------------------------------------
 
+    public java.util.Map<String, Object> getGoogleOAuthConfig() {
+        String trimmed = googleClientId != null ? googleClientId.trim() : "";
+        boolean configured = !trimmed.isEmpty()
+                && !"demo-client-id".equalsIgnoreCase(trimmed)
+                && !"mock-client-id".equalsIgnoreCase(trimmed)
+                && trimmed.contains(".apps.googleusercontent.com");
+
+        java.util.Map<String, Object> config = new java.util.LinkedHashMap<>();
+        config.put("configured", configured);
+        config.put("clientId", configured ? trimmed : null);
+        return config;
+    }
+
     public AuthResponse googleAuth(GoogleAuthRequest request, HttpServletResponse response) {
         GoogleIdToken.Payload payload = verifyGoogleToken(request.getIdToken());
 
         String googleSub = payload.getSubject();
+        if (payload.getEmail() == null || payload.getEmail().isBlank()) {
+            throw new OAuthException("Google account did not provide an email address");
+        }
         String email     = payload.getEmail().trim().toLowerCase();
         String name      = (String) payload.get("name");
+        String displayName = (name != null && !name.isBlank()) ? name.trim() : email;
 
         // Try to find by provider ID first, then by email
         User user = userRepository
@@ -179,7 +196,7 @@ public class AuthService {
                     .orElseThrow(() -> new IllegalStateException("CUSTOMER role not found"));
 
             user = new User();
-            user.setFullName(name != null ? name : email);
+            user.setFullName(displayName);
             user.setEmail(email);
             user.setPasswordHash(null); // OAuth account — no local password
             user.setAccountStatus(AccountStatus.ACTIVE);
@@ -513,9 +530,11 @@ public class AuthService {
     }
 
     private GoogleIdToken.Payload verifyGoogleToken(String idTokenString) {
+        String configuredClientId = googleClientId != null ? googleClientId.trim() : "";
+
         // Support demo/local development bypass for testing without Google Cloud Console setup
-        if ("demo-client-id".equalsIgnoreCase(googleClientId) ||
-            "mock-client-id".equalsIgnoreCase(googleClientId) ||
+        if ("demo-client-id".equalsIgnoreCase(configuredClientId) ||
+            "mock-client-id".equalsIgnoreCase(configuredClientId) ||
             "demo-google-token".equals(idTokenString) ||
             "mock-valid-google-id-token".equals(idTokenString)) {
             log.info("Using local demo Google authentication payload for development/testing");
@@ -527,17 +546,18 @@ public class AuthService {
             return demoPayload;
         }
 
-        if (googleClientId == null || googleClientId.isBlank()) {
+        if (configuredClientId.isEmpty()) {
             throw new OAuthException("Google OAuth is not configured on this server");
         }
         try {
             GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
                     new NetHttpTransport(), GsonFactory.getDefaultInstance())
-                    .setAudience(Collections.singletonList(googleClientId))
+                    .setAudience(Collections.singletonList(configuredClientId))
                     .build();
 
             GoogleIdToken idToken = verifier.verify(idTokenString);
             if (idToken == null) {
+                log.warn("Google ID token verification returned null (audience mismatch, expired token, or invalid signature)");
                 throw new OAuthException("Invalid Google ID token");
             }
             GoogleIdToken.Payload payload = idToken.getPayload();

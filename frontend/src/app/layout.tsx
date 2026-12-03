@@ -19,13 +19,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <head>
+      <body>
         <Script
           src="https://accounts.google.com/gsi/client"
           strategy="afterInteractive"
         />
-      </head>
-      <body>
         <Providers>
           {children}
         </Providers>

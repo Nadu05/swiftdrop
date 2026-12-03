@@ -21,7 +21,7 @@ export const axiosClient = axios.create({
     'Content-Type': 'application/json',
     Accept: 'application/json',
   },
-  timeout: 15000,
+  timeout: 30000,
 });
 
 // Clean up any legacy insecure mock tokens from browser storage on client initialization
@@ -94,14 +94,18 @@ axiosClient.interceptors.response.use(
           {
             withCredentials: true,
             headers: { 'Content-Type': 'application/json' },
-            timeout: 10000,
+            timeout: 45000,
           }
         );
         processQueue(null);
         return axiosClient(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError);
-        if (typeof window !== 'undefined') {
+        const refreshStatus = axios.isAxiosError(refreshError)
+          ? refreshError.response?.status
+          : undefined;
+        const isSessionInvalid = refreshStatus === 401 || refreshStatus === 403;
+        if (typeof window !== 'undefined' && isSessionInvalid) {
           const currentPath = window.location.pathname;
           // Only redirect to /login if the user is on a protected route and this wasn't a silent /auth/me check on a public page
           if (!isPublicPathname(currentPath) && !originalRequest.url?.includes('/auth/me')) {
