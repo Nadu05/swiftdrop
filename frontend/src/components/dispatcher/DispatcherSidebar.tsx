@@ -266,17 +266,6 @@ function DispatcherSidebar({
               </button>
             </li>
           </ul>
-
-          <div
-            className="dispatcher-sidebar__signed-in"
-            title={`${displayName} (${displayRole})`}
-          >
-            <span className="dispatcher-sidebar__status-dot" aria-hidden="true" />
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">{displayRole}</span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

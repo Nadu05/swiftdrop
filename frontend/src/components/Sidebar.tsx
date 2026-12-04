@@ -235,99 +235,27 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
       {/* User Session / Auth Widget */}
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
         {user ? (
-          <div
+          <button
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
             style={{
-              padding: '0.85rem',
-              background: 'rgba(30, 41, 59, 0.6)',
-              borderRadius: '10px',
-              border: '1px solid rgba(59, 130, 246, 0.2)',
               display: 'flex',
-              flexDirection: 'column',
-              gap: '0.5rem',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.4rem',
+              padding: '0.5rem 0.75rem',
+              background: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
+              borderRadius: '6px',
+              color: '#f87171',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
-            <Link
-              href="/profile"
-              onClick={onCloseMobile}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.6rem',
-                textDecoration: 'none',
-                padding: '0.2rem',
-                borderRadius: '6px',
-              }}
-            >
-              <div
-                style={{
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  background: 'rgba(59, 130, 246, 0.2)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '1px solid rgba(59, 130, 246, 0.4)',
-                  flexShrink: 0,
-                }}
-              >
-                <UserIcon size={16} color="#60a5fa" />
-              </div>
-              <div style={{ overflow: 'hidden' }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f8fafc', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                  {user.fullName}
-                </div>
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-                  {user.email}
-                </div>
-              </div>
-            </Link>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-              {userRoles.map((role) => (
-                <span
-                  key={role}
-                  style={{
-                    fontSize: '0.65rem',
-                    padding: '0.15rem 0.45rem',
-                    background: 'rgba(59, 130, 246, 0.15)',
-                    color: '#60a5fa',
-                    borderRadius: '4px',
-                    fontWeight: 600,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.2rem',
-                  }}
-                >
-                  <ShieldCheck size={10} />
-                  {role}
-                </span>
-              ))}
-            </div>
-
-            <button
-              onClick={() => logoutMutation.mutate()}
-              disabled={logoutMutation.isPending}
-              style={{
-                marginTop: '0.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.4rem',
-                padding: '0.45rem 0.6rem',
-                background: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                borderRadius: '6px',
-                color: '#f87171',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <LogOut size={13} />
-              <span>{logoutMutation.isPending ? 'Logging out...' : 'Sign out'}</span>
-            </button>
-          </div>
+            <LogOut size={13} />
+            <span>{logoutMutation.isPending ? 'Logging out...' : 'Sign out'}</span>
+          </button>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             <Link

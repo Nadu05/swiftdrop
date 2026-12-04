@@ -234,16 +234,6 @@ function MerchantSidebar({
         </nav>
 
         <div className="dispatcher-sidebar__footer">
-          <div className="dispatcher-sidebar__profile">
-            <div className="dispatcher-sidebar__profile-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">Merchant Partner</span>
-            </div>
-          </div>
-
           <button
             type="button"
             className="merchant-sidebar__signout-btn"

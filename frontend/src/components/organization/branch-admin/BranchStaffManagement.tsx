@@ -136,6 +136,25 @@ export default function BranchStaffManagement() {
   const [identityRbacNotice, setIdentityRbacNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const isGlobalAdmin = permissions.canManageAllBranches;
+  const [branchFilter, setBranchFilter] = useState<'ALL' | number>('ALL');
+  const activeBranchId: number | null = isGlobalAdmin
+    ? branchFilter === 'ALL'
+      ? null
+      : branchFilter
+    : effectiveBranchId;
+
+  const branchMap = useMemo(() => {
+    const m = new Map<number, (typeof allBranches)[number]>();
+    for (const b of allBranches) {
+      m.set(Number(b.id), b);
+    }
+    if (branch) {
+      m.set(Number(branch.id), branch);
+    }
+    return m;
+  }, [allBranches, branch]);
+
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [categoryFilter, setCategoryFilter] = useState<
@@ -209,7 +228,7 @@ export default function BranchStaffManagement() {
 
   const loadStaffData = useCallback(
     async (manual = false) => {
-      if (!effectiveBranchId) {
+      if (!isGlobalAdmin && !activeBranchId) {
         setIsLoading(false);
         return;
       }
@@ -224,16 +243,24 @@ export default function BranchStaffManagement() {
 
       try {
         const [couriersRes, usersRes, manifestsRes] = await Promise.allSettled([
-          dispatchApi.getCouriers(effectiveBranchId),
-          getAdminUsers({ page: 0, size: 100, branchId: effectiveBranchId }),
-          dispatchApi.listTransferManifests({ branchId: effectiveBranchId }),
+          dispatchApi.getCouriers(activeBranchId ?? undefined),
+          getAdminUsers({
+            page: 0,
+            size: 200,
+            ...(activeBranchId ? { branchId: activeBranchId } : {}),
+          }),
+          dispatchApi.listTransferManifests(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
         ]);
 
         if (couriersRes.status === 'fulfilled') {
           setCouriers(
-            couriersRes.value.filter(
-              (c) => !c.branchId || Number(c.branchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? couriersRes.value.filter(
+                  (c) => !c.branchId || Number(c.branchId) === Number(activeBranchId)
+                )
+              : couriersRes.value
           );
         } else {
           setCouriers([]);
@@ -246,15 +273,23 @@ export default function BranchStaffManagement() {
         }
 
         if (usersRes.status === 'fulfilled') {
-          // Strictly filter Identity Service users to the assigned branch
-          const branchUsers = (usersRes.value.content || []).filter(
-            (u) => Number(u.branchId) === Number(effectiveBranchId)
-          );
-          setIdentityUsers(branchUsers);
+          const allUsers = usersRes.value.content || [];
+          const scopedUsers = activeBranchId
+            ? allUsers.filter((u) => Number(u.branchId) === Number(activeBranchId))
+            : allUsers.filter((u) => {
+                const roles = (u.roles || []).map((r) =>
+                  r.replace(/^ROLE_/, '').toUpperCase()
+                );
+                const isStaffRole = roles.some((r) =>
+                  ['DISPATCHER', 'COURIER', 'BRANCH_MANAGER', 'BRANCH_ADMIN', 'BRANCH_STAFF'].includes(r)
+                );
+                return isStaffRole;
+              });
+          setIdentityUsers(scopedUsers);
         } else {
           setIdentityUsers([]);
           setIdentityRbacNotice(
-            'Identity Service (/api/v1/admin/users) restricts full user directory & role mutations to HEAD_OFFICE_ADMIN / ADMIN. Showing live branch courier roster from Dispatch Service (/api/v1/dispatch/couriers) and authenticated branch personnel.'
+            'Unable to load full staff directory from Identity Service. Showing live courier roster.'
           );
         }
 
@@ -262,7 +297,7 @@ export default function BranchStaffManagement() {
           setLoadError(
             couriersRes.reason instanceof Error
               ? couriersRes.reason.message
-              : 'Failed to load branch staff records from backend services.'
+              : 'Failed to load staff records from backend services.'
           );
         }
       } finally {
@@ -270,7 +305,7 @@ export default function BranchStaffManagement() {
         setIsRefreshing(false);
       }
     },
-    [effectiveBranchId]
+    [isGlobalAdmin, activeBranchId]
   );
 
   useEffect(() => {
@@ -279,13 +314,13 @@ export default function BranchStaffManagement() {
 
   // Merge Identity Service branch users + Dispatch Service couriers + authenticated branch session
   const staffList = useMemo<UnifiedBranchStaffMember[]>(() => {
-    if (!effectiveBranchId) return [];
+    if (!isGlobalAdmin && !activeBranchId) return [];
 
     const map = new Map<string, UnifiedBranchStaffMember>();
 
-    // 1. Add Identity Service users scoped to effectiveBranchId
+    // 1. Add Identity Service users
     for (const u of identityUsers) {
-      if (Number(u.branchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && Number(u.branchId) !== Number(activeBranchId)) continue;
       const roles = (u.roles || []).map((r) => r.replace(/^ROLE_/, '').toUpperCase());
       const category: UnifiedBranchStaffMember['category'] = roles.includes('COURIER')
         ? 'COURIER'
@@ -304,14 +339,14 @@ export default function BranchStaffManagement() {
         phone: u.phone,
         accountStatus: u.accountStatus || 'ACTIVE',
         availability: null,
-        branchId: Number(effectiveBranchId),
+        branchId: Number(u.branchId ?? activeBranchId ?? 0),
         source: 'IDENTITY_SERVICE',
       });
     }
 
-    // 2. Merge Couriers from Dispatch Service (`GET /api/v1/dispatch/couriers?branchId=...`)
+    // 2. Merge Couriers from Dispatch Service
     for (const c of couriers) {
-      if (c.branchId && Number(c.branchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && c.branchId && Number(c.branchId) !== Number(activeBranchId)) continue;
       const existingByUserId = c.userId ? map.get(c.userId) : undefined;
       const existingByEmail = c.email
         ? Array.from(map.values()).find(
@@ -329,6 +364,9 @@ export default function BranchStaffManagement() {
         existing.phone = existing.phone || c.phone;
         existing.email = existing.email || c.email;
         existing.availability = c.status;
+        if (!existing.branchId && c.branchId) {
+          existing.branchId = Number(c.branchId);
+        }
         existing.vehicleType = c.vehicleType;
         existing.vehiclePlate = c.vehiclePlate;
         existing.activeDeliveries = c.activeDeliveries;
@@ -348,7 +386,7 @@ export default function BranchStaffManagement() {
           phone: c.phone || null,
           accountStatus: 'ACTIVE',
           availability: c.status,
-          branchId: Number(c.branchId || effectiveBranchId),
+          branchId: Number(c.branchId || activeBranchId || 0),
           vehicleType: c.vehicleType,
           vehiclePlate: c.vehiclePlate,
           activeDeliveries: c.activeDeliveries,
@@ -359,10 +397,10 @@ export default function BranchStaffManagement() {
       }
     }
 
-    // 3. Include dispatcher personnel recorded on branch transfer manifests if not already listed
+    // 3. Include dispatcher personnel recorded on transfer manifests if not already listed
     for (const m of manifests) {
       if (
-        Number(m.originBranchId) === Number(effectiveBranchId) &&
+        (!activeBranchId || Number(m.originBranchId) === Number(activeBranchId)) &&
         m.originHandoverById &&
         m.originHandoverByName &&
         !map.has(m.originHandoverById)
@@ -378,7 +416,7 @@ export default function BranchStaffManagement() {
           phone: null,
           accountStatus: 'ACTIVE',
           availability: null,
-          branchId: Number(effectiveBranchId),
+          branchId: Number(m.originBranchId || activeBranchId || 0),
           source: 'DISPATCH_SERVICE',
         });
       }
@@ -386,8 +424,10 @@ export default function BranchStaffManagement() {
 
     // 4. Ensure the currently authenticated branch user is represented if assigned to this branch
     if (
+      !isGlobalAdmin &&
       currentUser &&
-      Number(currentUser.branchId) === Number(effectiveBranchId) &&
+      activeBranchId &&
+      Number(currentUser.branchId) === Number(activeBranchId) &&
       !map.has(currentUser.userId)
     ) {
       const roles = (currentUser.roles || []).map((r) =>
@@ -404,13 +444,13 @@ export default function BranchStaffManagement() {
         phone: currentUser.phone,
         accountStatus: currentUser.accountStatus || 'ACTIVE',
         availability: null,
-        branchId: Number(effectiveBranchId),
+        branchId: Number(activeBranchId),
         source: 'SESSION_CONTEXT',
       });
     }
 
     return Array.from(map.values());
-  }, [effectiveBranchId, identityUsers, couriers, manifests, currentUser]);
+  }, [isGlobalAdmin, activeBranchId, identityUsers, couriers, manifests, currentUser]);
 
   const filteredStaff = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -425,15 +465,19 @@ export default function BranchStaffManagement() {
         return false;
       }
       if (q.length > 0) {
+        const b = branchMap.get(item.branchId);
         const matchesName = item.fullName.toLowerCase().includes(q);
         const matchesCode = item.employeeCode.toLowerCase().includes(q);
         const matchesEmail = (item.email || '').toLowerCase().includes(q);
         const matchesPhone = (item.phone || '').toLowerCase().includes(q);
-        return matchesName || matchesCode || matchesEmail || matchesPhone;
+        const matchesBranch = b
+          ? b.name.toLowerCase().includes(q) || b.code.toLowerCase().includes(q)
+          : false;
+        return matchesName || matchesCode || matchesEmail || matchesPhone || matchesBranch;
       }
       return true;
     });
-  }, [staffList, categoryFilter, statusFilter, searchQuery]);
+  }, [staffList, categoryFilter, statusFilter, searchQuery, branchMap]);
 
   const summaryCounts = useMemo(() => {
     return {
@@ -620,37 +664,32 @@ export default function BranchStaffManagement() {
 
   return (
     <div className="org-page">
-      <BranchScopeBanner
-        branch={branch}
-        effectiveBranchId={effectiveBranchId}
-        permissions={permissions}
-        allBranches={allBranches}
-        onSelectBranch={selectBranchForInspection}
-        isLoading={isLoadingBranch}
-      />
+      {!isGlobalAdmin && (
+        <BranchScopeBanner
+          branch={branch}
+          effectiveBranchId={effectiveBranchId}
+          permissions={permissions}
+          allBranches={allBranches}
+          onSelectBranch={selectBranchForInspection}
+          isLoading={isLoadingBranch}
+        />
+      )}
 
       {/* Page Header */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
           <p className="org-page-header__eyebrow">
-            Branch Administration / Personnel &amp; Access Control
+            {isGlobalAdmin
+              ? 'Head Office / Personnel & Access Control'
+              : 'Branch Administration / Personnel & Access Control'}
           </p>
-          <h1 className="org-page-header__title">Branch Staff Management</h1>
+          <h1 className="org-page-header__title">
+            {isGlobalAdmin ? 'Staff Management' : 'Branch Staff Management'}
+          </h1>
         </div>
 
         <div className="org-page-header__actions">
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadStaffData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
+         
 
           {canManageStaffAccounts && (
             <button
@@ -718,7 +757,9 @@ export default function BranchStaffManagement() {
             {isLoading ? '—' : summaryCounts.total}
           </p>
           <p className="mt-0.5 text-xs text-[#64748B]">
-            Assigned to Branch #{effectiveBranchId}
+            {activeBranchId
+              ? `Assigned to ${branchMap.get(activeBranchId)?.name || `Branch #${activeBranchId}`}`
+              : `Across ${allBranches.length} ${allBranches.length === 1 ? 'branch' : 'branches'}`}
           </p>
         </div>
 
@@ -795,6 +836,26 @@ export default function BranchStaffManagement() {
             </button>
           ))}
 
+          {isGlobalAdmin && (
+            <select
+              aria-label="Filter by branch"
+              value={branchFilter}
+              onChange={(e) =>
+                setBranchFilter(
+                  e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+                )
+              }
+              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+            >
+              <option value="ALL">All Branches</option>
+              {allBranches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             aria-label="Filter by account status"
             value={statusFilter}
@@ -816,7 +877,9 @@ export default function BranchStaffManagement() {
             <span className="org-spinner" aria-hidden="true" />
             <p className="org-state-box__title">Loading branch staff roster...</p>
             <p className="org-state-box__desc">
-              Fetching personnel assigned to Branch #{effectiveBranchId}.
+              {activeBranchId
+                ? `Fetching personnel assigned to ${branchMap.get(activeBranchId)?.name || `Branch #${activeBranchId}`}.`
+                : 'Fetching personnel across all branches.'}
             </p>
           </div>
         ) : loadError ? (
@@ -844,8 +907,7 @@ export default function BranchStaffManagement() {
             </div>
             <h3 className="org-state-box__title">No matching branch personnel</h3>
             <p className="org-state-box__desc">
-              No staff members matched your current filter criteria for Branch #
-              {effectiveBranchId}.
+              No staff members matched your current filter criteria.
             </p>
           </div>
         ) : (
@@ -855,6 +917,7 @@ export default function BranchStaffManagement() {
                 <tr>
                   <th scope="col">Employee / User ID</th>
                   <th scope="col">Staff Name</th>
+                  {isGlobalAdmin && <th scope="col">Branch</th>}
                   <th scope="col">Role</th>
                   <th scope="col">Contact Info</th>
                   <th scope="col">Account Status</th>
@@ -887,6 +950,27 @@ export default function BranchStaffManagement() {
                           </div>
                         )}
                       </td>
+
+                      {isGlobalAdmin && (
+                        <td data-label="Branch">
+                          {branchMap.get(member.branchId) ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-[#111827]">
+                                {branchMap.get(member.branchId)!.name}
+                              </span>
+                              <span className="text-[11px] text-[#64748B]">
+                                {branchMap.get(member.branchId)!.code}
+                              </span>
+                            </div>
+                          ) : member.branchId ? (
+                            <span className="text-xs text-[#64748B]">
+                              Branch #{member.branchId}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-[#94A3B8]">Head Office</span>
+                          )}
+                        </td>
+                      )}
 
                       <td data-label="Role">
                         <div className="flex flex-wrap gap-1">
@@ -948,7 +1032,6 @@ export default function BranchStaffManagement() {
                             onClick={() => setSelectedStaff(member)}
                             title="View staff details"
                           >
-                            <Eye size={14} />
                             <span>Details</span>
                           </button>
 
@@ -960,7 +1043,6 @@ export default function BranchStaffManagement() {
                                 onClick={() => setPermissionsModalStaff(member)}
                                 title="Manage branch-level access permissions"
                               >
-                                <KeyRound size={14} />
                                 <span>Permissions</span>
                               </button>
 
@@ -984,7 +1066,6 @@ export default function BranchStaffManagement() {
                                       : 'Activate account'
                                 }
                               >
-                                <Power size={14} />
                                 <span>{isActive ? 'Deactivate' : 'Activate'}</span>
                               </button>
                             </>
