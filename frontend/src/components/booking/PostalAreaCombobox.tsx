@@ -246,7 +246,7 @@ export default function PostalAreaCombobox({
               >
                 {fetchError instanceof Error
                   ? fetchError.message
-                  : 'Unable to load Postal Areas from Organization Service.'}
+                  : 'Unable to load postal areas. Please try again.'}
               </div>
             ) : isFetching && postalAreas.length === 0 ? (
               <div
@@ -306,17 +306,18 @@ export default function PostalAreaCombobox({
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
-                      gap: '0.5rem',
+                      flexWrap: 'wrap',
+                      gap: '0.35rem 0.5rem',
                     }}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                       <MapPin size={13} color={isSelected ? '#1d4ed8' : '#64748b'} aria-hidden="true" />
                       <strong style={{ fontFamily: 'monospace', fontSize: '0.84rem' }}>
                         {area.postalCode}
                       </strong>
                       <span>{area.areaName}</span>
                     </span>
-                    <span style={{ fontSize: '0.74rem', color: '#64748b', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
                       {area.districtName} · {area.provinceName}
                     </span>
                   </button>

@@ -276,12 +276,14 @@ services:
       api-gateway:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
+      - "${FRONTEND_PORT:-3001}:3001"
 
 volumes:
   rabbitmq-data:
   dispatch-pod-data:
 
+
 networks:
   swiftdrop-network:
-    name: swiftdrop-dev-network
+    external: true
+    name: swiftdrop-network

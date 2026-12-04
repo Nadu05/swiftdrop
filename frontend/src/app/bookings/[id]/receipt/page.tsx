@@ -151,7 +151,7 @@ export default function CustomerReceiptPage() {
                 Loading official receipt...
               </div>
               <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
-                Fetching verified booking #{id} from Order Service
+                Loading receipt for order #{id}
               </p>
             </div>
           )}
@@ -391,22 +391,15 @@ export default function CustomerReceiptPage() {
                   </span>
                 </div>
                 <div className="authoritative-note">
-                  ✓ Authoritative fee calculated and stored by Order Service. No hidden charges.
+                  ✓ Final delivery fee confirmed. No hidden charges.
                 </div>
               </div>
 
-              {/* Simulated Barcode & Verification Footer */}
+              {/* Verification Footer */}
               <div className="receipt-footer">
-                <div className="barcode-box">
-                  <div className="barcode-bars">
-                    ||| | |||| | ||| |||| | || | |||| ||| | |||| | ||| || | ||||
-                  </div>
-                  <div className="barcode-code">{order.trackingNumber}</div>
-                </div>
-
                 <div className="footer-notes">
                   <div className="verification-badge">
-                    <ShieldCheck size={15} color="#16a34a" /> Verified Order Service Record
+                    <ShieldCheck size={15} color="#16a34a" /> Verified SwiftDrop Receipt
                   </div>
                   <p style={{ margin: 0 }}>
                     Thank you for choosing SwiftDrop. Keep this receipt for your records. For public tracking, anyone can
@@ -615,7 +608,7 @@ export default function CustomerReceiptPage() {
         /* Parties Grid */
         .parties-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
           gap: 1.25rem;
         }
 
@@ -807,31 +800,6 @@ export default function CustomerReceiptPage() {
           flex-wrap: wrap;
         }
 
-        .barcode-box {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 0.25rem;
-          padding: 0.6rem 1rem;
-          background: #f8fafc;
-          border-radius: 8px;
-          border: 1px solid #e2e8f0;
-        }
-
-        .barcode-bars {
-          font-family: monospace;
-          letter-spacing: 0.2em;
-          font-weight: 700;
-          font-size: 1.1rem;
-          color: #0f172a;
-        }
-
-        .barcode-code {
-          font-family: monospace;
-          font-size: 0.75rem;
-          color: #475569;
-        }
-
         .footer-notes {
           flex: 1;
           display: flex;
@@ -839,7 +807,6 @@ export default function CustomerReceiptPage() {
           gap: 0.35rem;
           font-size: 0.78rem;
           color: #475569;
-          max-width: 480px;
         }
 
         .verification-badge {
@@ -853,6 +820,23 @@ export default function CustomerReceiptPage() {
 
         .support-line {
           color: #64748b;
+        }
+
+        @media (max-width: 640px) {
+          .receipt-container {
+            padding: 1.15rem;
+            gap: 1.15rem;
+          }
+
+          .receipt-meta {
+            text-align: left;
+            width: 100%;
+          }
+
+          .meta-row {
+            justify-content: flex-start;
+            flex-wrap: wrap;
+          }
         }
 
         @keyframes spin {

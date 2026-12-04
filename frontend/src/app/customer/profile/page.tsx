@@ -168,7 +168,7 @@ export default function CustomerProfilePage() {
             <div className="sd-loading-card">
               <Loader2 size={32} color="#2563eb" className="animate-spin" />
               <div className="sd-loading-title">Loading customer profile...</div>
-              <p className="sd-loading-sub">Retrieving verified records from Identity Service</p>
+              <p className="sd-loading-sub">Loading your account details</p>
             </div>
           )}
 
@@ -278,7 +278,7 @@ export default function CustomerProfilePage() {
                         </span>
                       </div>
                       <span className="sd-field-hint">
-                        Managed by SwiftDrop Identity Service.
+                        Verified account email address.
                       </span>
                     </div>
 
@@ -394,10 +394,6 @@ export default function CustomerProfilePage() {
                         <span className="lbl">Account Status</span>
                         <span className="val status-ok">● Active & Operational</span>
                       </div>
-                    </div>
-
-                    <div className="sd-security-notice">
-                      Your customer account is protected by SwiftDrop Token authentication. Only you can view your personal orders, payment receipts, and delivery history.
                     </div>
                   </div>
                 </div>
@@ -919,17 +915,6 @@ export default function CustomerProfilePage() {
           color: #16a34a;
         }
 
-        .sd-security-notice {
-          background: #f8fafc;
-          border-left: 3px solid #16a34a;
-          padding: 0.65rem 0.85rem;
-          border-radius: 4px;
-          font-size: 0.75rem;
-          color: #475569;
-          line-height: 1.4;
-          margin-top: 0.35rem;
-        }
-
         /* Responsive Breakpoints (< 860px) */
         @media (max-width: 860px) {
           .sd-fullpage-root {
@@ -950,7 +935,48 @@ export default function CustomerProfilePage() {
           }
 
           .sd-stats-grid {
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
+        @media (max-width: 640px) {
+          .sd-fullpage-header {
+            padding: 1rem 1.15rem;
+          }
+
+          .sd-fullpage-body {
+            padding: 1rem 1rem 2.5rem 1rem;
+          }
+
+          .sd-hero-card,
+          .sd-card-panel {
+            padding: 1.25rem;
+          }
+
+          .sd-hero-left {
+            width: 100%;
+            align-items: flex-start;
+          }
+
+          .sd-badges-row,
+          .sd-hero-meta,
+          .sd-hero-actions {
+            flex-wrap: wrap;
+          }
+
+          .sd-hero-actions {
+            width: 100%;
+          }
+
+          .sd-security-row {
+            flex-wrap: wrap;
+            gap: 0.35rem;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .sd-stats-grid {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>
