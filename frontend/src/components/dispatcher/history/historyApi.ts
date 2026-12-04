@@ -1,4 +1,5 @@
 import { dispatchApi, type DeliveryJobDto } from '@/api/services/dispatch.api';
+import { normalizePriority } from '@/components/dispatcher/formatUtils';
 import type {
   DeliveryHistoryRecord,
   DeliveryHistoryStatus,
@@ -25,12 +26,6 @@ function mapHistoryStatus(status?: string): DeliveryHistoryStatus {
 function normalizePodType(type?: string): ProofOfDeliveryType {
   if (type === 'SIGNATURE' || type === 'PHOTO' || type === 'OTP') return type;
   return 'NONE';
-}
-
-function normalizePriority(priority?: string): 'HIGH' | 'NORMAL' | 'URGENT' {
-  if (priority === 'URGENT' || priority === 'EXPRESS') return 'URGENT';
-  if (priority === 'HIGH') return 'HIGH';
-  return 'NORMAL';
 }
 
 export function mapJobToHistoryRecord(job: DeliveryJobDto): DeliveryHistoryRecord {

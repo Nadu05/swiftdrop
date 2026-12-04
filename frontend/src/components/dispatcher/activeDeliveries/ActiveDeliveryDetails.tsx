@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Building, MapPin, Bike, Car, Phone, FileText, CheckCircle2, History, AlertTriangle } from 'lucide-react';
+import { X, Building, MapPin, Bike, Car, Phone, FileText, History } from 'lucide-react';
 import type { ActiveDeliveryRecord } from './types';
 
 interface ActiveDeliveryDetailsProps {
@@ -103,14 +103,18 @@ export default function ActiveDeliveryDetails({
                 </div>
               </div>
 
-              <a
-                href={`tel:${delivery.courier.phone}`}
-                className="dispatcher-btn-call"
-                title={`Call ${delivery.courier.name}`}
-              >
-                <Phone size={13} aria-hidden="true" />
-                <span>Call Courier</span>
-              </a>
+              {delivery.courier.phone && /\d/.test(delivery.courier.phone) ? (
+                <a
+                  href={`tel:${delivery.courier.phone}`}
+                  className="dispatcher-btn-call"
+                  title={`Call ${delivery.courier.name}`}
+                >
+                  <Phone size={13} aria-hidden="true" />
+                  <span>Call Courier</span>
+                </a>
+              ) : (
+                <span className="text-xs text-slate-400">No phone</span>
+              )}
             </div>
           </div>
 

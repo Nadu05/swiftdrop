@@ -47,9 +47,6 @@ export default function BranchTable({
           <h2 id="org-directory-card-heading" className="org-directory-card__title">
             Branch directory
           </h2>
-          <p className="org-directory-card__subtitle">
-            Head Office sees all branches; branch users are restricted to their own branch.
-          </p>
         </div>
       </div>
 
@@ -158,9 +155,6 @@ export default function BranchTable({
                         </Link>
                         <span className="org-branch-coords">
                           ID #{branch.id}
-                          {typeof branch.latitude === 'number' && typeof branch.longitude === 'number'
-                            ? ` · ${branch.latitude.toFixed(4)}, ${branch.longitude.toFixed(4)}`
-                            : ''}
                         </span>
                       </div>
                     </td>

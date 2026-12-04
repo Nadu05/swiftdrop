@@ -482,10 +482,6 @@ export default function BranchAnalyticsView() {
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-50 tracking-tight">
             Branch Reports &amp; Operational Analytics
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl mt-1">
-            Analyze regional delivery throughput, on-time completion rates, and dispatch speed
-            across all registered hubs in Sri Lanka for any selected time window.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -749,9 +745,6 @@ export default function BranchAnalyticsView() {
                 {activePeriodConfig.shortLabel}
               </Badge>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Compares delivery load handled per branch for {activePeriodConfig.label.toLowerCase()}.
-            </p>
           </div>
 
           <div className="h-72 w-full pt-2">
@@ -805,9 +798,6 @@ export default function BranchAnalyticsView() {
                 <span>Volume by District</span>
               </h2>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-              Proportion of total network package intake per administrative district during this period.
-            </p>
           </div>
 
           <div className="h-64 w-full flex items-center justify-center">
@@ -1000,9 +990,6 @@ export default function BranchAnalyticsView() {
             <h2 className="org-directory-card__title">
               Regional Branch Operational Scorecard — {activePeriodConfig.label}
             </h2>
-            <p className="org-directory-card__subtitle">
-              Detailed performance metrics per hub including volume, on-time rate, and active workload.
-            </p>
           </div>
         </div>
 

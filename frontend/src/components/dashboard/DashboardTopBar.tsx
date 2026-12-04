@@ -2,8 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import {
   Bell,
   ChevronRight,
@@ -15,15 +14,16 @@ import {
   ShieldCheck,
   CheckCircle2,
   Menu,
-  Layers,
   ExternalLink,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
-import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
+import {
+  useDispatcherNotifications,
+  useMarkDispatcherNotificationRead,
+} from '@/hooks/api/use-dispatcher-notifications';
 import {
   getDashboardRouteForRole,
-  normalizeRoleName,
   resolvePrimaryRole,
   ROLE_LABELS,
 } from '@/lib/auth/role-resolver';
@@ -32,6 +32,9 @@ interface DashboardTopBarProps {
   portalLabel?: string;
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
+  mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
+  /** When provided, clicking the bell navigates directly to this route instead of opening the dropdown. */
+  notificationsHref?: string;
   profileHref?: string;
   accountSettingsHref?: string;
   securitySettingsHref?: string;
@@ -64,6 +67,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   pickups: 'Pickups',
   deliveries: 'Deliveries',
   history: 'History',
+  'delivery-history': 'Delivery History',
+  'active-deliveries': 'Active Deliveries',
+  assignments: 'Assignments',
+  reports: 'Reports & Analytics',
+  notifications: 'Notifications',
   health: 'Service Health',
   'api-tester': 'API Diagnostics',
   customers: 'Customers',
@@ -73,18 +81,17 @@ export function DashboardTopBar({
   portalLabel,
   theme = 'dark',
   onMobileMenuToggle,
+  mobileMenuButtonRef,
+  notificationsHref,
   profileHref = '/profile',
   accountSettingsHref = '/settings/account',
   securitySettingsHref = '/settings/security',
   trackingHref = '/tracking',
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
-  const router = useRouter();
-  const queryClient = useQueryClient();
 
   const user = useAuthStore((s) => s.user);
   const activeRole = useAuthStore((s) => s.activeRole);
-  const setActiveRole = useAuthStore((s) => s.setActiveRole);
   const logoutMutation = useLogout();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -93,7 +100,6 @@ export function DashboardTopBar({
   const profileRef = useRef<HTMLDivElement>(null);
 
   const currentRole = resolvePrimaryRole(user, activeRole);
-  const userRoles = (user?.roles || []).map(normalizeRoleName);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -109,24 +115,17 @@ export function DashboardTopBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch user notifications
+  // Shared notifications cache hook (Dispatcher polls every 30s; other portals keep polling off)
   const {
-    data: notifications = [],
+    notifications,
     isError: notificationsUnavailable,
-  } = useQuery<NotificationItemDto[]>({
-    queryKey: ['notifications', 'me', user?.userId],
-    queryFn: () => notificationsApi.getMyNotifications(),
-    enabled: !!user?.userId,
-    staleTime: 45_000,
+  } = useDispatcherNotifications({
+    refetchInterval: notificationsHref ? 30_000 : false,
+    staleTime: 20_000,
     retry: false,
   });
 
-  const markReadMutation = useMutation({
-    mutationFn: (id: number | string) => notificationsApi.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'me'] });
-    },
-  });
+  const markReadMutation = useMarkDispatcherNotificationRead();
 
   const unreadNotifications = notifications.filter((n) => !n.readAt);
 
@@ -140,13 +139,6 @@ export function DashboardTopBar({
     return { href, label, isLast: idx === segments.length - 1 };
   });
 
-  const handleRoleSwitch = (newRole: string) => {
-    if (setActiveRole(newRole)) {
-      setProfileOpen(false);
-      router.push(getDashboardRouteForRole(newRole));
-    }
-  };
-
   const isDark = theme === 'dark';
 
   return (
@@ -155,6 +147,7 @@ export function DashboardTopBar({
       <div className="sd-topbar__left">
         {onMobileMenuToggle && (
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             onClick={onMobileMenuToggle}
             aria-label="Toggle navigation menu"
@@ -193,28 +186,28 @@ export function DashboardTopBar({
         </nav>
       </div>
 
-      {/* Right: Role Switcher (if multi-role), Notifications, User Menu */}
+      {/* Right: Notifications, User Menu */}
       <div className="sd-topbar__right">
-        {/* Multi-Role Switcher */}
-        {userRoles.length > 1 && (
-          <div className="hidden md:flex items-center gap-1.5">
-            <Layers className={`h-3.5 w-3.5 ${isDark ? 'text-sky-400' : 'text-blue-600'}`} />
-            <select
-              aria-label="Switch active role"
-              value={currentRole || ''}
-              onChange={(e) => handleRoleSwitch(e.target.value)}
-              className="sd-topbar__role-select"
-            >
-              {userRoles.map((role) => (
-                <option key={role} value={role}>
-                  {ROLE_LABELS[role] || role}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-
-        {/* Notification Dropdown */}
+        {/* Notification Bell: direct link when notificationsHref is provided, otherwise legacy dropdown */}
+        {notificationsHref ? (
+          <Link
+            href={notificationsHref}
+            aria-label={
+              unreadNotifications.length > 0
+                ? `Notifications (${unreadNotifications.length} unread)`
+                : 'Notifications'
+            }
+            title="View Notifications"
+            className="sd-topbar__icon-btn"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotifications.length > 0 && (
+              <span className="sd-topbar__badge-counter">
+                {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+              </span>
+            )}
+          </Link>
+        ) : (
         <div className="relative" ref={notifRef}>
           <button
             type="button"
@@ -306,6 +299,7 @@ export function DashboardTopBar({
             </div>
           )}
         </div>
+        )}
 
         {/* User Profile Dropdown */}
         {user ? (
@@ -343,14 +337,6 @@ export function DashboardTopBar({
                 <div className="sd-topbar__dropdown-header">
                   <div className="sd-topbar__dropdown-name">{user.fullName}</div>
                   <div className="sd-topbar__dropdown-email">{user.email}</div>
-                  <div className="sd-topbar__dropdown-roles">
-                    {userRoles.map((r) => (
-                      <span key={r} className="sd-topbar__role-tag">
-                        <ShieldCheck className="h-2.5 w-2.5" />
-                        {ROLE_LABELS[r] || r}
-                      </span>
-                    ))}
-                  </div>
                 </div>
 
                 <div className="sd-topbar__dropdown-menu">

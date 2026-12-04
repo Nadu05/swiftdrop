@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { ArrowUpDown, Building, CheckCircle2 } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Building, CheckCircle2 } from 'lucide-react';
 import type { BranchPerformanceRecord } from './types';
 
 interface BranchPerformanceProps {
@@ -122,7 +122,7 @@ export default function BranchPerformance({
                   <div
                     className="dispatcher-branch-bar-fill"
                     style={{
-                      width: `${Math.min(100, Math.max(10, b.onTimeRate))}%`,
+                      width: `${Math.min(100, Math.max(0, b.onTimeRate))}%`,
                       backgroundColor: barColor,
                     }}
                   />
@@ -149,8 +149,8 @@ export default function BranchPerformance({
               {sortedBranches.map((b) => (
                 <tr key={b.id}>
                   <td>
-                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{b.branchName}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#64748b' }}>{b.branchCode} • {b.city}</div>
+                    <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{b.branchName}</div>
+                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{b.branchCode} • {b.city}</div>
                   </td>
                   <td style={{ textAlign: 'right', fontWeight: 600 }}>{b.totalDeliveries.toLocaleString()}</td>
                   <td style={{ textAlign: 'right', color: '#0d9488', fontWeight: 600 }}>

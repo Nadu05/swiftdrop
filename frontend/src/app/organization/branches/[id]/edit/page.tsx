@@ -131,8 +131,8 @@ export default function EditBranchPage() {
             {branch ? `Edit Branch: ${branch.name}` : 'Edit Branch'}
           </h1>
           <p className="org-page-header__subtitle">
-            Update branch identity, street address, geographic coordinates, or contact
-            information in the Organization Service.
+            Update branch identity, street address, or contact information in the
+            Organization Service.
           </p>
         </div>
       </header>

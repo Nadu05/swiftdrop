@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, RotateCcw, AlertCircle, ArrowRight, UserCheck, AlertTriangle } from 'lucide-react';
+import { X, RotateCcw, AlertCircle, ArrowRight } from 'lucide-react';
 import type { AssignmentRecord, ReassignCourierPayload } from './types';
 import CourierSelectionCard from '../deliveries/CourierSelectionCard';
 import { getCourierAvailability } from '../deliveries/assignmentService';
@@ -51,7 +51,7 @@ export default function ReassignCourierDialog({
     setError(null);
     setStep('form');
 
-    // Create a mock delivery envelope to fetch availability for the destination
+    // Build delivery lookup envelope from the real assignment record (let backend resolve parcel weight by orderId)
     const deliveryEnvelope: UnassignedDelivery = {
       orderId: assignment.orderId,
       recipientName: assignment.recipient.name,
@@ -61,7 +61,7 @@ export default function ReassignCourierDialog({
       merchantName: assignment.merchantName,
       orderDate: assignment.assignedDate,
       priority: assignment.priority,
-      parcelInfo: { weightKg: 1.5, packageType: 'Parcel' },
+      parcelInfo: { weightKg: 0, packageType: 'Parcel' },
     };
 
     setIsLoadingCouriers(true);
@@ -87,6 +87,15 @@ export default function ReassignCourierDialog({
         setIsLoadingCouriers(false);
       });
   }, [isOpen, assignment]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
 
   if (!isOpen || !assignment) return null;
 
@@ -144,7 +153,12 @@ export default function ReassignCourierDialog({
   };
 
   return (
-    <div className="dispatcher-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div
+      className="dispatcher-modal-overlay"
+      onClick={() => !isSubmitting && onClose()}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
         className="dispatcher-modal-content dispatcher-assign-dialog"
         onClick={(e) => e.stopPropagation()}

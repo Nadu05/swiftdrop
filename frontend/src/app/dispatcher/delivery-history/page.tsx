@@ -15,6 +15,7 @@ import {
 } from '@/components/dispatcher/history/historyApi';
 import type { DeliveryHistoryRecord } from '@/components/dispatcher/history/types';
 import { matchesRelativeDateFilter } from '@/components/dispatcher/dateUtils';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 import { dispatchQueryKeys, useDeliveryExceptions } from '@/hooks/api/use-dispatch';
 
 export default function DeliveryHistoryPage() {
@@ -43,13 +44,7 @@ export default function DeliveryHistoryPage() {
       : 'Unable to load delivery history records. Please check your connection.'
     : null;
 
-  const lastUpdated = historyQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(historyQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(historyQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');
@@ -124,7 +119,7 @@ export default function DeliveryHistoryPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, courierFilter, statusFilter, priorityFilter, dateFilter]);
+  }, [searchTerm, courierFilter, statusFilter, priorityFilter, dateFilter, sortOrder]);
 
   const calculatedMetrics = useMemo(
     () => calculateHistoryMetrics(deliveries),
@@ -133,6 +128,12 @@ export default function DeliveryHistoryPage() {
 
   const totalFilteredCount = filteredDeliveries.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / pageSize));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
   const paginatedDeliveries = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredDeliveries.slice(start, start + pageSize);
@@ -152,16 +153,13 @@ export default function DeliveryHistoryPage() {
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
           <h1 className="dispatcher-overview__title">Delivery History &amp; Exceptions</h1>
-          <p className="dispatcher-overview__subtitle">
-            Investigate completed deliveries, proof of delivery evidence, failed attempts, and 3-attempt escalations.
-          </p>
         </div>
 
         <div className="dispatcher-overview__actions">
           {lastUpdated && (
             <div className="dispatcher-overview__date-badge" title="Live data last sync time">
               <Clock size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
-              <span>Updated at {lastUpdated}</span>
+              <span>Updated {lastUpdated}</span>
             </div>
           )}
 
@@ -173,13 +171,13 @@ export default function DeliveryHistoryPage() {
             aria-label="Refresh delivery history and exceptions"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -225,10 +223,10 @@ export default function DeliveryHistoryPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <AlertTriangle size={20} color="#dc2626" aria-hidden="true" />
               <div>
-                <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#991b1b', margin: 0 }}>
+                <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#991b1b', margin: 0 }}>
                   Action Required: Failed Delivery Escalations ({pendingExceptions.length})
                 </h2>
-                <p style={{ fontSize: '0.78rem', color: '#7f1d1d', margin: 0 }}>
+                <p style={{ fontSize: '0.8125rem', color: '#7f1d1d', margin: 0 }}>
                   Orders below reached 3 failed delivery attempts and require a dispatcher decision.
                 </p>
               </div>
@@ -250,29 +248,29 @@ export default function DeliveryHistoryPage() {
                 {pendingExceptions.map((ex) => (
                   <tr key={ex.id}>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{ex.exceptionCode}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#2563eb', fontWeight: 600 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{ex.exceptionCode}</div>
+                      <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                         {ex.trackingNumber}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                         Order #{ex.orderId}
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>
                         {ex.recipientName || 'Recipient'}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#475569' }}>
                         {ex.deliveryAddress || '—'}
                       </div>
                       {ex.recipientPhone && (
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           {ex.recipientPhone}
                         </div>
                       )}
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 500 }}>
+                      <span style={{ fontSize: '0.8125rem', color: '#334155', fontWeight: 600 }}>
                         {ex.branchName || ex.branchCode || '—'}
                       </span>
                     </td>
@@ -280,7 +278,7 @@ export default function DeliveryHistoryPage() {
                       <span className="dispatcher-status-badge dispatcher-status-badge--danger">
                         {ex.failedAttemptCount} / 3 Failed
                       </span>
-                      <div style={{ fontSize: '0.78rem', color: '#7f1d1d', marginTop: '0.25rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#7f1d1d', marginTop: '0.25rem' }}>
                         {ex.lastFailureReason || 'Maximum attempts exceeded'}
                       </div>
                     </td>
@@ -288,7 +286,6 @@ export default function DeliveryHistoryPage() {
                       <button
                         type="button"
                         className="dispatcher-btn-primary"
-                        style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
                         onClick={() => setSelectedException(ex)}
                       >
                         <Gavel size={14} aria-hidden="true" />

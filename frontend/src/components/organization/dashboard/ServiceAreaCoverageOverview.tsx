@@ -17,15 +17,6 @@ function ServiceAreaCoverageOverview({
   const [statusFilter, setStatusFilter] = useState<BranchStatusFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const totalAssignedAreas = useMemo(
-    () =>
-      branches.reduce(
-        (sum, branch) => sum + (branch.assignedPostalAreas?.length ?? 0),
-        0
-      ),
-    [branches]
-  );
-
   const counts = useMemo(() => {
     const active = branches.filter((b) => b.status === 'ACTIVE').length;
     const inactive = branches.filter((b) => b.status === 'INACTIVE').length;
@@ -85,18 +76,7 @@ function ServiceAreaCoverageOverview({
             >
               Service-Area Coverage Overview
             </h2>
-            {!isLoading && (
-              <span className="org-code-badge">
-                {totalAssignedAreas}{' '}
-                {totalAssignedAreas === 1 ? 'Postal Area' : 'Postal Areas'}
-              </span>
-            )}
           </div>
-          <p className="org-directory-card__subtitle">
-            Assigned Sri Lankan Postal Areas configured per branch in{' '}
-            <code className="org-inline-code">organization-service</code>.
-            Pickup and delivery routing uses these branch assignments.
-          </p>
         </div>
 
         <div className="org-dashboard-card__header-actions">

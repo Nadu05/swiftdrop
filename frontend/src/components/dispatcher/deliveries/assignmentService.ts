@@ -59,7 +59,10 @@ export async function getCourierAvailability(
     const list = await dispatchApi.getCourierAvailability({
       branchId: order.branchId,
       orderId: order.orderId ? Number(order.orderId) || undefined : undefined,
-      weightKg: order.parcelInfo?.weightKg,
+      weightKg:
+        order.parcelInfo?.weightKg && order.parcelInfo.weightKg > 0
+          ? order.parcelInfo.weightKg
+          : undefined,
     });
     return list.map(mapCourierAvailability);
   } catch (error) {

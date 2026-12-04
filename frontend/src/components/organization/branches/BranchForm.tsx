@@ -386,13 +386,8 @@ export default function BranchForm({
         </div>
       )}
 
-      {/* Required Fields Legend */}
-      <div className="org-form__legend">
-        <span>
-          Fields marked with <abbr title="required" className="org-form-required">*</abbr> are
-          required by the Organization Service contract.
-        </span>
-        {mode === 'edit' && branchStatus && (
+      {mode === 'edit' && branchStatus && (
+        <div className="org-form__legend">
           <span className="org-form__status-note">
             <span>Current Status:</span>
             <span
@@ -406,14 +401,13 @@ export default function BranchForm({
               <span>{branchStatus === 'ACTIVE' ? 'Active' : 'Inactive'}</span>
             </span>
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* SECTION 1: Branch Identity */}
       <BranchFormSection
         id="org-section-identity"
         title="Branch Identity"
-        description="Official branch name and unique identifier code used across the SwiftDrop network."
         icon={Building2}
       >
         <div className="org-form-grid org-form-grid--2">
@@ -431,12 +425,9 @@ export default function BranchForm({
               disabled={isDisabled}
               aria-required="true"
               aria-invalid={Boolean(errors.name)}
-              aria-describedby={errors.name ? 'branch-name-error' : 'branch-name-hint'}
+              aria-describedby={errors.name ? 'branch-name-error' : undefined}
               {...register('name')}
             />
-            <span id="branch-name-hint" className="org-form-hint">
-              Human-readable regional hub name displayed to dispatchers and staff (max 255 characters).
-            </span>
             {errors.name && (
               <p id="branch-name-error" className="org-form-error" role="alert">
                 {errors.name.message}
@@ -460,12 +451,9 @@ export default function BranchForm({
               disabled={isDisabled}
               aria-required="true"
               aria-invalid={Boolean(errors.code)}
-              aria-describedby={errors.code ? 'branch-code-error' : 'branch-code-hint'}
+              aria-describedby={errors.code ? 'branch-code-error' : undefined}
               {...register('code')}
             />
-            <span id="branch-code-hint" className="org-form-hint">
-              Unique alphanumeric code (letters, numbers, hyphens, underscores; max 50 characters).
-            </span>
             {errors.code && (
               <p id="branch-code-error" className="org-form-error" role="alert">
                 {errors.code.message}
@@ -479,7 +467,6 @@ export default function BranchForm({
       <BranchFormSection
         id="org-section-location"
         title="Address &amp; Location"
-        description="Physical street address, administrative region, and municipality for this branch."
         icon={MapPin}
       >
         <div className="org-form-grid org-form-grid--2">
@@ -549,7 +536,6 @@ export default function BranchForm({
             onChange={handleProvinceChange}
             disabled={isDisabled}
             loading={loadingProvinces}
-            hint="Select a Sri Lankan province to filter districts."
           />
 
           <SearchableSelect
@@ -563,7 +549,6 @@ export default function BranchForm({
             onChange={handleDistrictChange}
             disabled={isDisabled || selectedProvinceId === null}
             loading={loadingDistricts}
-            hint="Select a district within the chosen province."
           />
 
           <SearchableSelect
@@ -583,7 +568,6 @@ export default function BranchForm({
             onChange={handleDsDivisionChange}
             disabled={isDisabled || selectedDistrictId === null}
             loading={loadingDsDivisions}
-            hint="Optional divisional secretariat division for this branch."
           />
         </div>
 
@@ -608,12 +592,9 @@ export default function BranchForm({
               disabled={isDisabled}
               aria-required="true"
               aria-invalid={Boolean(errors.city)}
-              aria-describedby={errors.city ? 'branch-city-error' : 'branch-city-hint'}
+              aria-describedby={errors.city ? 'branch-city-error' : undefined}
               {...register('city')}
             />
-            <span id="branch-city-hint" className="org-form-hint">
-              Primary city or municipality served by this branch.
-            </span>
             {errors.city && (
               <p id="branch-city-error" className="org-form-error" role="alert">
                 {errors.city.message}
@@ -637,14 +618,9 @@ export default function BranchForm({
               placeholder="e.g. 00100"
               disabled={isDisabled}
               aria-invalid={Boolean(errors.postalCode)}
-              aria-describedby={
-                errors.postalCode ? 'branch-postal-code-error' : 'branch-postal-code-hint'
-              }
+              aria-describedby={errors.postalCode ? 'branch-postal-code-error' : undefined}
               {...register('postalCode')}
             />
-            <span id="branch-postal-code-hint" className="org-form-hint">
-              5-digit Sri Lankan postal code; auto-suggests matching coverage below.
-            </span>
             {errors.postalCode && (
               <p id="branch-postal-code-error" className="org-form-error" role="alert">
                 {errors.postalCode.message}
@@ -658,11 +634,6 @@ export default function BranchForm({
       <BranchFormSection
         id="org-section-postal-areas"
         title="Assigned Postal Areas"
-        description={
-          mode === 'edit' && branchStatus === 'INACTIVE'
-            ? 'Exclusive Branch Coverage: add or remove Sri Lankan Postal Areas served by this branch. Inactive branches may have zero areas, but at least one is required before activating.'
-            : 'Exclusive Branch Coverage: select all Sri Lankan Postal Areas served by this branch. Active branches require at least one Postal Area.'
-        }
         icon={MapPinned}
       >
         <PostalAreaPicker
@@ -680,7 +651,6 @@ export default function BranchForm({
       <BranchFormSection
         id="org-section-contact"
         title="Contact Information"
-        description="Primary telephone and email contact channels for branch coordination."
         icon={Phone}
       >
         <div className="org-form-grid org-form-grid--2">
@@ -700,12 +670,9 @@ export default function BranchForm({
               disabled={isDisabled}
               aria-required="true"
               aria-invalid={Boolean(errors.phone)}
-              aria-describedby={errors.phone ? 'branch-phone-error' : 'branch-phone-hint'}
+              aria-describedby={errors.phone ? 'branch-phone-error' : undefined}
               {...register('phone')}
             />
-            <span id="branch-phone-hint" className="org-form-hint">
-              Include country or area code (7 to 20 digits, e.g. +94 11 234 5601).
-            </span>
             {errors.phone && (
               <p id="branch-phone-error" className="org-form-error" role="alert">
                 {errors.phone.message}
@@ -731,14 +698,9 @@ export default function BranchForm({
               disabled={isDisabled}
               aria-required={mode === 'create'}
               aria-invalid={Boolean(errors.email)}
-              aria-describedby={errors.email ? 'branch-email-error' : 'branch-email-hint'}
+              aria-describedby={errors.email ? 'branch-email-error' : undefined}
               {...register('email')}
             />
-            <span id="branch-email-hint" className="org-form-hint">
-              {mode === 'create'
-                ? "Used as the Branch Manager's login email and destination for initial credentials."
-                : "Branch contact email only. Editing this does not change the Branch Manager's login email."}
-            </span>
             {errors.email && (
               <p id="branch-email-error" className="org-form-error" role="alert">
                 {errors.email.message}

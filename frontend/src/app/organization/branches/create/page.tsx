@@ -56,10 +56,6 @@ export default function CreateBranchPage() {
               Admin / Branch Directory / Create New Branch
             </p>
             <h1 className="org-page-header__title">Create New Branch</h1>
-            <p className="org-page-header__subtitle">
-              Register a new regional branch hub in the SwiftDrop Organization Service. New
-              branches are created with an Active operational status by default.
-            </p>
           </div>
         </header>
 
