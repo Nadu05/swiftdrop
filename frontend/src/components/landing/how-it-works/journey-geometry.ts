@@ -93,8 +93,8 @@ export function buildRoute(m: JourneyMeasurements): RouteModel {
   );
 
   const pickup = senderRoad[stacked ? SENDER_SPEC.stackedPickupIndex : SENDER_SPEC.pickupIndex];
-  const hubPoint = hubRoad[HUB_SPEC.hubIndex];
-  const dropoff = recipientRoad[RECIPIENT_SPEC.dropoffIndex];
+  const hubPoint = hubRoad[stacked ? HUB_SPEC.hubIndex + 1 : HUB_SPEC.hubIndex];
+  const dropoff = recipientRoad[stacked ? RECIPIENT_SPEC.dropoffIndex + 1 : RECIPIENT_SPEC.dropoffIndex];
 
   const points: Pt[] = [];
   let markers: Pt[];
@@ -109,7 +109,7 @@ export function buildRoute(m: JourneyMeasurements): RouteModel {
     const m1: Pt = [GUTTER_X, s1.y + 20];
     const m2: Pt = [GUTTER_X, s2.y + 20];
     const m3: Pt = [GUTTER_X, s3.y + 20];
-    points.push([GUTTER_X, Math.max(0, s0.y - 24)], ...gutter(s0));
+    points.push(...gutter(s0));
     points.push(...senderRoad);
     points.push(...gutter(s1));
     points.push(...hubRoad);
@@ -117,21 +117,7 @@ export function buildRoute(m: JourneyMeasurements): RouteModel {
     points.push(...recipientRoad);
     markers = [m0, m1, m2, m3, dropoff];
   } else {
-    const first = senderRoad[0];
-    if (first[1] > 8) points.push([first[0], 0]);
-    points.push(...senderRoad);
-    const senderExit = senderRoad[senderRoad.length - 1];
-    const hubEntry = hubRoad[0];
-    if (hubEntry[1] - senderExit[1] > 60) {
-      points.push([sender.x + 120 * scale, (senderExit[1] + hubEntry[1]) / 2]);
-    }
-    points.push(...hubRoad);
-    const hubExit = hubRoad[hubRoad.length - 1];
-    const recipientEntry = recipientRoad[0];
-    if (recipientEntry[1] - hubExit[1] > 60) {
-      points.push([hub.x + 320 * scale, (hubExit[1] + recipientEntry[1]) / 2]);
-    }
-    points.push(...recipientRoad);
+    points.push(...senderRoad, ...hubRoad, ...recipientRoad);
     markers = [
       senderRoad[SENDER_SPEC.createdIndex],
       pickup,

@@ -19,7 +19,7 @@ export function JourneyStageItem({ stage, slotClassName, stageRef }: JourneyStag
         <span className={styles.stageNum}>STAGE {stage.number}</span>
         <span className={styles.statusPill}>
           <span className={styles.statusDot} aria-hidden="true" />
-          <span>Status: {stage.status}</span>
+          <span>{stage.status}</span>
         </span>
       </div>
 
@@ -27,14 +27,6 @@ export function JourneyStageItem({ stage, slotClassName, stageRef }: JourneyStag
         {stage.title}
       </h3>
       <p className={styles.stageSummary}>{stage.summary}</p>
-
-      <ul className={styles.stagePoints}>
-        {stage.points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
-
-      {stage.note && <p className={styles.stageNote}>{stage.note}</p>}
     </article>
   );
 }

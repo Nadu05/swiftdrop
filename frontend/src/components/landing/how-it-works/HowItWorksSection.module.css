@@ -75,7 +75,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 420px) minmax(0, 1fr);
   column-gap: 2.25rem;
-  row-gap: 4.5rem;
+  row-gap: 2.25rem;
   align-items: center;
 }
 
@@ -227,48 +227,10 @@
 }
 
 .stageSummary {
-  font-size: 0.94rem;
-  color: #cbd5e1;
-  line-height: 1.5;
-  margin: 0 0 0.75rem;
-}
-
-.stagePoints {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.42rem;
-}
-
-.stagePoints li {
-  position: relative;
-  padding-left: 0.95rem;
-  font-size: 0.855rem;
+  font-size: 0.92rem;
   color: #94a3b8;
-  line-height: 1.48;
-}
-
-.stagePoints li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.56em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background-color: #38bdf8;
-  opacity: 0.75;
-}
-
-.stageNote {
-  margin: 0.75rem 0 0;
-  padding-top: 0.65rem;
-  border-top: 1px dashed rgba(148, 163, 184, 0.18);
-  font-size: 0.8rem;
-  color: #7cc4fa;
-  line-height: 1.45;
+  line-height: 1.55;
+  margin: 0;
 }
 
 /* ─── SVG Markers & Conveyor Animation ───────────────────────────────────── */
@@ -323,81 +285,6 @@
 
 .conveyor > g > g {
   animation: hiwConveyorSlide 3.6s linear infinite;
-}
-
-/* ─── Exception Outcome Callout (Delivery Failed) ────────────────────────── */
-
-.exceptionBox {
-  margin: 4.5rem auto 0;
-  max-width: 820px;
-  background: rgba(15, 28, 52, 0.65);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  border-left: 3px solid #f59e0b;
-  border-radius: 14px;
-  padding: 1.5rem 1.75rem;
-}
-
-.exceptionHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.7rem;
-  margin-bottom: 0.65rem;
-}
-
-.exceptionBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #fde68a;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  padding: 0.2rem 0.65rem;
-  border-radius: 9999px;
-}
-
-.exceptionTitle {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: #f8fafc;
-  margin: 0;
-}
-
-.exceptionBody {
-  font-size: 0.9rem;
-  color: #cbd5e1;
-  line-height: 1.55;
-  margin: 0 0 0.75rem;
-}
-
-.exceptionPoints {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0.6rem 1.25rem;
-}
-
-.exceptionPoints li {
-  position: relative;
-  padding-left: 0.9rem;
-  font-size: 0.83rem;
-  color: #94a3b8;
-  line-height: 1.45;
-}
-
-.exceptionPoints li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0.55em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background-color: #f59e0b;
 }
 
 /* ─── Final CTA ──────────────────────────────────────────────────────────── */
@@ -508,11 +395,6 @@
 
   .stage {
     padding: 0.85rem 0.5rem 0.85rem 1rem;
-  }
-
-  .exceptionBox {
-    margin-top: 3rem;
-    padding: 1.25rem;
   }
 }
 

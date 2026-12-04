@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
-import { FAILED_OUTCOME, JOURNEY_STAGES } from './journey-data';
+import { ArrowRight } from 'lucide-react';
+import { JOURNEY_STAGES } from './journey-data';
 import {
   buildRoute,
   type Box,
@@ -202,23 +202,6 @@ export function HowItWorksSection() {
             />
           </div>
         </div>
-
-        {/* Exception State: Delivery Failed */}
-        <aside className={styles.exceptionBox} aria-label="Failed delivery exception handling">
-          <div className={styles.exceptionHeader}>
-            <span className={styles.exceptionBadge}>
-              <AlertTriangle size={13} aria-hidden="true" />
-              <span>Exception: {FAILED_OUTCOME.status}</span>
-            </span>
-            <h3 className={styles.exceptionTitle}>{FAILED_OUTCOME.title}</h3>
-          </div>
-          <p className={styles.exceptionBody}>{FAILED_OUTCOME.body}</p>
-          <ul className={styles.exceptionPoints}>
-            {FAILED_OUTCOME.points.map((pt) => (
-              <li key={pt}>{pt}</li>
-            ))}
-          </ul>
-        </aside>
 
         {/* Final Call to Action */}
         <div className={styles.ctaWrap}>

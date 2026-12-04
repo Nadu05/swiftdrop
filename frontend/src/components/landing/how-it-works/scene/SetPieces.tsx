@@ -256,8 +256,8 @@ export function BranchHub({
       </g>
 
       {/* inter-branch spur + linehaul van */}
-      <line x1={vx + 40} y1={vy + 16} x2={108} y2={118} stroke="#1a3058" strokeWidth={10} strokeLinecap="round" />
-      <line x1={vx + 40} y1={vy + 16} x2={108} y2={118} stroke="#3b5a8a" strokeWidth={1.2} strokeDasharray="3 4" />
+      <line x1={vx + 40} y1={vy + 16} x2={132} y2={118} stroke="#1a3058" strokeWidth={10} strokeLinecap="round" />
+      <line x1={vx + 40} y1={vy + 16} x2={132} y2={118} stroke="#3b5a8a" strokeWidth={1.2} strokeDasharray="3 4" />
       <g transform={`translate(${vx} ${vy})`}>
         <DeliveryVan />
       </g>

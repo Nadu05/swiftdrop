@@ -24,6 +24,7 @@ import { useCurrentUser } from '@/hooks/api/use-auth';
 import { useAuthStore } from '@/store/auth.store';
 import { resolveDashboardRoute } from '@/lib/auth/role-resolver';
 import { HowItWorksSection } from '@/components/landing/how-it-works/HowItWorksSection';
+import { OurServicesSection } from '@/components/landing/services/OurServicesSection';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -172,47 +173,7 @@ export default function SwiftDropLandingPage() {
       </section>
 
       {/* ─── Services Overview Section ────────────────────────────────────── */}
-      <section id="services" style={sectionContainerStyle}>
-        <div style={{ textAlign: 'center', marginBottom: '3rem' }}>
-          <span style={sectionBadgeStyle}>OUR SERVICES</span>
-          <h2 style={sectionTitleStyle}>Comprehensive Logistics Across the Island</h2>
-          <p style={sectionSubtitleStyle}>From express same-day city delivery to nationwide freight and enterprise merchant distribution.</p>
-        </div>
-
-        <div style={servicesGridStyle}>
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#2563eb')}>
-              <Truck size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>Express &amp; Same-Day</h3>
-            <p style={serviceCardDescStyle}>Fast, high-priority intra-city delivery with real-time GPS tracking and live recipient ETA alerts.</p>
-          </div>
-
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#0284c7')}>
-              <Building2 size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>Inter-Branch Linehaul</h3>
-            <p style={serviceCardDescStyle}>Scheduled nightly manifest transport connecting all 25 districts through centralized sorting hubs.</p>
-          </div>
-
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#10b981')}>
-              <ShieldCheck size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>Verified POD Delivery</h3>
-            <p style={serviceCardDescStyle}>Digital proof-of-delivery with secure recipient PIN verification and immediate electronic receipts.</p>
-          </div>
-
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#8b5cf6')}>
-              <Store size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>Merchant COD Remittance</h3>
-            <p style={serviceCardDescStyle}>Automated Cash-on-Delivery collection, fast bank account remittance, and real-time ledger auditing.</p>
-          </div>
-        </div>
-      </section>
+      <OurServicesSection />
 
       {/* ─── How It Works (Scroll-Driven Delivery Journey) ───────────────── */}
       <HowItWorksSection />

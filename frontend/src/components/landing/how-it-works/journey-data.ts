@@ -1,9 +1,8 @@
 /**
  * Content for the homepage "How It Works" journey.
  *
- * The copy mirrors the confirmed SwiftDrop workflow
- * (agents/SwiftDrop_Business_Process.md §5–6). It is illustrative only:
- * no branch names, addresses, people, times or tracking numbers are shown.
+ * Mirrors the five principal SwiftDrop delivery statuses
+ * (agents/SwiftDrop_Business_Process.md §5). Illustrative only.
  */
 
 export type JourneyStatus =
@@ -19,8 +18,6 @@ export interface JourneyStage {
   status: JourneyStatus;
   title: string;
   summary: string;
-  points: readonly string[];
-  note?: string;
 }
 
 export const JOURNEY_STAGES: readonly JourneyStage[] = [
@@ -29,73 +26,39 @@ export const JOURNEY_STAGES: readonly JourneyStage[] = [
     number: '01',
     status: 'Created',
     title: 'Create a delivery',
-    summary: 'Book online by telling us where the parcel starts and where it needs to go.',
-    points: [
-      'Enter the pickup address and the recipient’s details.',
-      'Add the parcel information, including its weight.',
-      'The details and the supported delivery area are validated.',
-      'The charge is calculated from configured pricing rules — review the estimate and confirm.',
-      'A delivery record and a unique tracking number are generated.',
-    ],
+    summary:
+      'Enter pickup, recipient, and parcel weight details. SwiftDrop validates the delivery area, calculates the charge, and generates your tracking number.',
   },
   {
     id: 'picked-up',
     number: '02',
     status: 'Picked Up',
     title: 'Courier pickup',
-    summary: 'An eligible courier is assigned and collects the parcel from the sender.',
-    points: [
-      'A dispatcher assigns an eligible courier to the delivery.',
-      'The courier receives the assignment and travels to the pickup address.',
-      'The parcel is collected from the sender.',
-    ],
-    note: 'Prefer to hand it in yourself? Choose branch drop-off when booking.',
+    summary:
+      'An assigned courier collects the parcel from the sender, or you can drop it off at a branch.',
   },
   {
     id: 'in-transit',
     number: '03',
     status: 'In Transit',
     title: 'Parcel in transit',
-    summary: 'The parcel moves through the logistics operations its route requires.',
-    points: [
-      'Where applicable, the parcel is handed over to the relevant branch.',
-      'Inter-branch transport takes place only when the delivery route requires it.',
-      'Each status change is recorded in the parcel’s delivery history.',
-    ],
+    summary:
+      'The parcel moves through the relevant branch operations—with inter-branch transport when the route requires it—while status history updates.',
   },
   {
     id: 'out-for-delivery',
     number: '04',
     status: 'Out for Delivery',
     title: 'Out for delivery',
-    summary: 'The parcel reaches the delivery operation serving the recipient.',
-    points: [
-      'A courier carries out the final delivery attempt.',
-      'The courier travels to the recipient’s address with the parcel.',
-    ],
+    summary:
+      'The parcel reaches the destination operation and a courier heads to the recipient’s address for final delivery.',
   },
   {
     id: 'delivered',
     number: '05',
     status: 'Delivered',
     title: 'Delivered',
-    summary: 'The courier hands the parcel to the recipient at the doorstep.',
-    points: [
-      'The delivery status is updated to Delivered.',
-      'The full delivery history is kept on record.',
-      'Proof of delivery is recorded where supported.',
-    ],
+    summary:
+      'The courier hands the parcel to the recipient, updates the delivery status and history, and records proof of delivery where supported.',
   },
 ] as const;
-
-export const FAILED_OUTCOME = {
-  status: 'Delivery Failed',
-  title: 'If a delivery attempt is unsuccessful',
-  body:
-    'A failed attempt is never shown as delivered. The courier records the reason and the attempt time, and the parcel stays in the custody of the courier or branch.',
-  points: [
-    'A dispatcher reviews the failure and decides the next step.',
-    'Another attempt is scheduled, or a return to sender is initiated according to policy.',
-    'Up to three delivery attempts are made before the dispatcher decides on further action.',
-  ],
-} as const;
