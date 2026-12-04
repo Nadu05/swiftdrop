@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   dispatchApi,
+  type AssignBatchCourierRequest,
   type BranchDropoffConfirmRequest,
   type ExceptionDecisionRequest,
   type FailureSubmissionRequest,
@@ -15,6 +16,8 @@ export const dispatchQueryKeys = {
   all: ['dispatch'] as const,
   pickupTasks: (params?: { branchId?: number; status?: string }) =>
     ['dispatch', 'pickup-tasks', params ?? {}] as const,
+  pickupBatches: (params?: { branchId?: number; status?: string }) =>
+    ['dispatch', 'pickup-batches', params ?? {}] as const,
   deliveryJobs: (params?: { branchId?: number; status?: string }) =>
     ['dispatch', 'delivery-jobs', params ?? {}] as const,
   unassignedDeliveries: (branchId?: number) =>
@@ -38,6 +41,30 @@ export function usePickupTasks(
     queryFn: () => dispatchApi.getPickupTasks(params),
     refetchInterval: options?.refetchInterval ?? 15_000,
     enabled: options?.enabled ?? true,
+  });
+}
+
+export function usePickupBatches(
+  params?: { branchId?: number; status?: string },
+  options?: { refetchInterval?: number | false; enabled?: boolean }
+) {
+  return useQuery({
+    queryKey: dispatchQueryKeys.pickupBatches(params),
+    queryFn: () => dispatchApi.getPickupBatches(params),
+    refetchInterval: options?.refetchInterval ?? 15_000,
+    enabled: options?.enabled ?? true,
+  });
+}
+
+export function useAssignBatchCourierMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ batchCode, payload }: { batchCode: string; payload: AssignBatchCourierRequest }) =>
+      dispatchApi.assignCourierToPickupBatch(batchCode, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: ['dispatcher', 'branch-orders'] });
+    },
   });
 }
 
@@ -205,6 +232,26 @@ export function useFailCourierTaskMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string | number; payload: FailureSubmissionRequest }) =>
       dispatchApi.failMyAssignment(id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
+    },
+  });
+}
+
+export function useAcceptCourierBatchMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (batchCode: string) => dispatchApi.acceptMyPickupBatch(batchCode),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
+    },
+  });
+}
+
+export function usePickupCourierBatchMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (batchCode: string) => dispatchApi.pickupMyPickupBatch(batchCode),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
     },

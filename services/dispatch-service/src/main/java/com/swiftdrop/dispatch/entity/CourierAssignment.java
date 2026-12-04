@@ -46,6 +46,9 @@ public class CourierAssignment {
     @Column(name = "tracking_number", nullable = false, length = 32)
     private String trackingNumber;
 
+    @Column(name = "batch_code", length = 40)
+    private String batchCode;
+
     @Column(name = "branch_id", nullable = false)
     private Long branchId;
 
@@ -316,6 +319,14 @@ public class CourierAssignment {
 
     public void setReturnTask(ReturnTask returnTask) {
         this.returnTask = returnTask;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

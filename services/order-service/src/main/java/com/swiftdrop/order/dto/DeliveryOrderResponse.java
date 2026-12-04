@@ -17,6 +17,8 @@ public class DeliveryOrderResponse {
     private String customerUserId;
     private String customerEmail;
     private String merchantOrganizationId;
+    private Long batchId;
+    private String batchCode;
     private String pickupMethod;
 
     // Sender & Pickup Address
@@ -795,5 +797,21 @@ public class DeliveryOrderResponse {
 
     public void setPaymentReferences(List<PaymentReferenceDto> paymentReferences) {
         this.paymentReferences = paymentReferences;
+    }
+
+    public Long getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }

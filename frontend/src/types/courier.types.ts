@@ -53,6 +53,8 @@ export interface CourierJob {
   assignmentId: string;
   jobCode?: string;
   taskType?: 'PICKUP' | 'DELIVERY';
+  batchId?: string;
+  batchCode?: string;
   orderId: string;
   trackingNumber: string;
   status: CourierJobStatus;

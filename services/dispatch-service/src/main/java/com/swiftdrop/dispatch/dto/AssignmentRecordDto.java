@@ -12,6 +12,7 @@ public class AssignmentRecordDto {
     private Long deliveryJobId;
     private String orderId;
     private String trackingNumber;
+    private String batchCode;
     private Long branchId;
     private String branchCode;
     private String branchName;
@@ -347,6 +348,14 @@ public class AssignmentRecordDto {
 
     public void setHistory(List<AssignmentHistoryEntryDto> history) {
         this.history = history;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

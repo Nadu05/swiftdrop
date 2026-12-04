@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Building2,
   Compass,
+  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -44,6 +45,7 @@ export const MERCHANT_NAV_SECTIONS: readonly MerchantNavSection[] = [
     items: [
       { label: 'Dashboard', href: '/merchant/dashboard', icon: LayoutDashboard },
       { label: 'Create Delivery', href: '/merchant/orders/create', icon: PlusCircle },
+      { label: 'Bulk Orders', href: '/merchant/orders/bulk', icon: Layers },
       { label: 'My Orders', href: '/merchant/orders', icon: Package },
       { label: 'Track Parcel', href: '/merchant/tracking', icon: Compass },
     ],

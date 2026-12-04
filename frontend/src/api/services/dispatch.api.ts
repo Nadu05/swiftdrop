@@ -73,6 +73,8 @@ export interface PickupTaskDto {
   taskCode: string;
   orderId: number;
   trackingNumber: string;
+  batchId?: string;
+  batchCode?: string;
   pickupMethod: DispatchPickupMethod;
   status: DispatchPickupTaskStatus;
   priority?: 'NORMAL' | 'URGENT' | string;
@@ -113,12 +115,49 @@ export interface PickupTaskDto {
   createdAt: string;
 }
 
+export interface PickupBatchSummaryDto {
+  batchId?: string;
+  batchCode: string;
+  originBranchId?: number;
+  originBranchCode?: string;
+  originBranchName?: string;
+  pickupMethod: DispatchPickupMethod | string;
+  status: 'PENDING_ASSIGNMENT' | 'ASSIGNED' | 'ACCEPTED' | 'PICKED_UP' | 'PARTIAL' | string;
+  merchantName?: string;
+  senderName?: string;
+  senderPhone?: string;
+  pickupAddress?: string;
+  pickupCity?: string;
+  parcelCount: number;
+  pendingCount: number;
+  assignedCount: number;
+  acceptedCount: number;
+  pickedUpCount: number;
+  totalWeightKg: number;
+  totalDeliveryFee: number;
+  totalCodAmount: number;
+  assignedCourierId?: number | string;
+  assignedCourierCode?: string;
+  assignedCourierName?: string;
+  createdAt?: string;
+  tasks: PickupTaskDto[];
+}
+
+export interface AssignBatchCourierRequest {
+  courierId: string | number;
+  priority?: 'NORMAL' | 'HIGH' | 'URGENT';
+  notes?: string;
+  reason?: string;
+}
+
 export interface DeliveryJobDto {
   id: number | string;
   jobCode?: string;
   assignmentId?: number | string;
   assignmentCode?: string;
   taskType?: 'PICKUP' | 'DELIVERY' | string;
+  batchId?: string;
+  batchCode?: string;
   orderId: number;
   trackingNumber: string;
   status: DispatchJobStatus | string;
@@ -930,6 +969,58 @@ export const dispatchApi = {
       return Array.isArray(data) ? data : [];
     } catch (error) {
       handleDispatchError(error, 'Failed to load parcel custody records');
+    }
+  },
+
+  async getPickupBatches(params?: {
+    branchId?: number;
+    status?: string;
+  }): Promise<PickupBatchSummaryDto[]> {
+    try {
+      const { data } = await axiosClient.get<PickupBatchSummaryDto[]>(
+        '/api/v1/dispatch/pickup-batches',
+        { params }
+      );
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      handleDispatchError(error, 'Failed to load merchant pickup batches');
+    }
+  },
+
+  async assignCourierToPickupBatch(
+    batchCode: string,
+    payload: AssignBatchCourierRequest
+  ): Promise<PickupBatchSummaryDto> {
+    try {
+      const { data } = await axiosClient.post<PickupBatchSummaryDto>(
+        `/api/v1/dispatch/pickup-batches/${encodeURIComponent(batchCode)}/assign`,
+        payload
+      );
+      return data;
+    } catch (error) {
+      handleDispatchError(error, 'Failed to assign courier to merchant pickup batch');
+    }
+  },
+
+  async acceptMyPickupBatch(batchCode: string): Promise<DeliveryJobDto[]> {
+    try {
+      const { data } = await axiosClient.post<DeliveryJobDto[]>(
+        `/api/v1/dispatch/couriers/me/pickup-batches/${encodeURIComponent(batchCode)}/accept`
+      );
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      handleDispatchError(error, 'Failed to accept merchant pickup batch');
+    }
+  },
+
+  async pickupMyPickupBatch(batchCode: string): Promise<DeliveryJobDto[]> {
+    try {
+      const { data } = await axiosClient.post<DeliveryJobDto[]>(
+        `/api/v1/dispatch/couriers/me/pickup-batches/${encodeURIComponent(batchCode)}/pickup`
+      );
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      handleDispatchError(error, 'Failed to confirm merchant batch pickup');
     }
   },
 };
