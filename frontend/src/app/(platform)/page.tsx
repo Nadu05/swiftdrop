@@ -25,6 +25,8 @@ import { useAuthStore } from '@/store/auth.store';
 import { resolveDashboardRoute } from '@/lib/auth/role-resolver';
 import { HowItWorksSection } from '@/components/landing/how-it-works/HowItWorksSection';
 import { OurServicesSection } from '@/components/landing/services/OurServicesSection';
+import { MerchantsSection } from '@/components/landing/merchants/MerchantsSection';
+import { ServiceCoverageSection } from '@/components/landing/coverage/ServiceCoverageSection';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -179,118 +181,10 @@ export default function SwiftDropLandingPage() {
       <HowItWorksSection />
 
       {/* ─── Branches & Coverage Section ─────────────────────────────────── */}
-      <section id="branches" style={{ ...sectionContainerStyle, backgroundColor: '#091426' }}>
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-          <span style={sectionBadgeStyle}>BRANCH COVERAGE</span>
-          <h2 style={sectionTitleStyle}>Nationwide Sorting Hubs &amp; Drop-off Centers</h2>
-          <p style={sectionSubtitleStyle}>Strategically located branches ensuring seamless delivery from Point Pedro to Dondra Head.</p>
-        </div>
-
-        <div style={branchesGridStyle}>
-          {[
-            { name: 'Colombo Central Hub', address: '124 D.R. Wijewardena Mawatha, Colombo 10', code: 'CMB-01' },
-            { name: 'Kandy Regional Hub', address: '45 William Gopallawa Mawatha, Kandy', code: 'KDY-01' },
-            { name: 'Galle Southern Hub', address: '88 Matara Road, Galle', code: 'GAL-01' },
-            { name: 'Negombo Logistics Hub', address: '12 Colombo Road, Negombo', code: 'NEG-01' },
-          ].map((branch) => (
-            <div key={branch.code} style={branchCardStyle}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#ffffff' }}>{branch.name}</div>
-                <span style={branchCodeBadgeStyle}>{branch.code}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.75rem', color: '#94a3b8', fontSize: '0.825rem' }}>
-                <MapPin size={15} color="#38bdf8" />
-                <span>{branch.address}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ServiceCoverageSection />
 
       {/* ─── Merchants & Business Onboarding Section ─────────────────────── */}
-      <section id="merchants" style={{ ...sectionContainerStyle, backgroundColor: '#07101e', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
-        <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
-          <span style={sectionBadgeStyle}>FOR BUSINESSES &amp; MERCHANTS</span>
-          <h2 style={sectionTitleStyle}>Power Your E-Commerce Delivery with SwiftDrop</h2>
-          <p style={sectionSubtitleStyle}>
-            From single-parcel dispatches to high-volume daily pickups, SwiftDrop provides end-to-end logistics with real-time tracking, COD collection, and dedicated merchant support.
-          </p>
-        </div>
-
-        {/* 3 Step Merchant Workflow */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem', marginBottom: '2.5rem' }}>
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#2563eb')}>
-              <Store size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>1. Register &amp; Get Approved</h3>
-            <p style={serviceCardDescStyle}>
-              Submit your business registration details and pickup locations. Our Head Office administration reviews and approves applications within 1–3 business days.
-            </p>
-          </div>
-
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#059669')}>
-              <Truck size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>2. Dispatch &amp; Schedule Pickups</h3>
-            <p style={serviceCardDescStyle}>
-              Create delivery orders directly in your Merchant Portal or connect via API. Dedicated couriers collect parcels directly from your warehouse or store.
-            </p>
-          </div>
-
-          <div style={serviceCardStyle}>
-            <div style={serviceIconCircleStyle('#d97706')}>
-              <ShieldCheck size={24} color="#ffffff" />
-            </div>
-            <h3 style={serviceCardTitleStyle}>3. Live Tracking &amp; COD Payouts</h3>
-            <p style={serviceCardDescStyle}>
-              Monitor hub scans and recipient delivery status in real-time. Automated COD collection and prompt bank account remittance keep your cash flow healthy.
-            </p>
-          </div>
-        </div>
-
-        {/* Merchant CTAs */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1rem', alignItems: 'center' }}>
-          <Link
-            href="/merchant-register"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.85rem 1.75rem',
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              color: '#ffffff',
-              backgroundColor: '#1d68ed',
-              borderRadius: '10px',
-              textDecoration: 'none',
-              boxShadow: '0 4px 14px rgba(29, 104, 237, 0.45)',
-            }}
-          >
-            <span>Register Your Business</span>
-            <ArrowRight size={18} />
-          </Link>
-          <Link
-            href="/login"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              padding: '0.85rem 1.75rem',
-              fontSize: '0.95rem',
-              fontWeight: 600,
-              color: '#e2e8f0',
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-              border: '1.5px solid rgba(255, 255, 255, 0.2)',
-              borderRadius: '10px',
-              textDecoration: 'none',
-            }}
-          >
-            <span>Merchant Login</span>
-          </Link>
-        </div>
-      </section>
+      <MerchantsSection />
 
       {/* ─── Footer ───────────────────────────────────────────────────────── */}
       <footer id="support" style={footerStyle}>

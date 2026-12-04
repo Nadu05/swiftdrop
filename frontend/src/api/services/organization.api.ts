@@ -428,7 +428,7 @@ export async function provisionBranchCredentials(
  *
  * Confirmed Backend Contract (BranchResolutionController):
  * Endpoint: POST /api/v1/organization/branches/resolve
- * Payload:  { latitude: number, longitude: number } (BranchResolutionRequest)
+ * Payload:  { postalCode: string } (BranchResolutionRequest)
  * Success:  HTTP 200 OK -> BranchResolutionResponse ({ branchId, branchCode, branchName, distanceKm, eligible })
  * Failure:  HTTP 422 Unprocessable Entity (UnsupportedServiceAreaException) -> throws OrganizationApiError
  *           with `isUnsupportedServiceArea === true`.
