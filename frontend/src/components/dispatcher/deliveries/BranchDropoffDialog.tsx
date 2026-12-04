@@ -52,19 +52,33 @@ export default function BranchDropoffDialog({
     }
   }, [isOpen, initialTrackingNumber, initialBranchId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !confirmMutation.isPending) onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, confirmMutation.isPending, onClose]);
+
   if (!isOpen) return null;
 
   const onSubmit = handleSubmit(async (values) => {
-    const task = await confirmMutation.mutateAsync({
-      trackingNumber: values.trackingNumber,
-      parcelReference: values.parcelReference || undefined,
-      branchId: values.branchId ? Number(values.branchId) || undefined : undefined,
-      notes: values.notes || undefined,
-    });
-    onConfirmed(
-      `Branch drop-off confirmed for ${task.trackingNumber}. Order handed into dispatch custody.`
-    );
-    onClose();
+    if (confirmMutation.isPending) return;
+    try {
+      const task = await confirmMutation.mutateAsync({
+        trackingNumber: values.trackingNumber,
+        parcelReference: values.parcelReference || undefined,
+        branchId: values.branchId ? Number(values.branchId) || undefined : undefined,
+        notes: values.notes || undefined,
+      });
+      onConfirmed(
+        `Branch drop-off confirmed for ${task.trackingNumber}. Order handed into dispatch custody.`
+      );
+      onClose();
+    } catch {
+      // Handled via confirmMutation.isError inline banner
+    }
   });
 
   return (

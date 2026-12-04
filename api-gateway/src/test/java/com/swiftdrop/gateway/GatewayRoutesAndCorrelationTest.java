@@ -33,6 +33,8 @@ class GatewayRoutesAndCorrelationTest {
     void routeLocatorContainsAllCoreMicroserviceRoutes() {
         List<String> routeIds = routeLocator.getRoutes().map(Route::getId).collectList().block();
         assertThat(routeIds).contains(
+                "identity-oauth2",
+                "identity-merchant-oauth-clients",
                 "identity-auth",
                 "identity-users",
                 "identity-admin",

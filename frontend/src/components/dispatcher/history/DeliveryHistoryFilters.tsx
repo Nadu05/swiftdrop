@@ -111,8 +111,8 @@ export default function DeliveryHistoryFilters({
             aria-label="Filter by delivery date range"
           >
             <option value="ALL">All Recorded Dates</option>
-            <option value="TODAY">Delivered Today (Nov 10)</option>
-            <option value="YESTERDAY">Delivered Yesterday (Nov 09)</option>
+            <option value="TODAY">Delivered Today</option>
+            <option value="YESTERDAY">Delivered Yesterday</option>
             <option value="7_DAYS">Past 7 Days</option>
           </select>
         </div>

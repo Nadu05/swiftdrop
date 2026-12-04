@@ -13,7 +13,6 @@ import {
   Building2,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   Truck,
   CreditCard,
   Banknote,
@@ -398,7 +397,7 @@ export default function RequestDeliveryPage() {
               {step === 1 ? 'Request a delivery' : 'Review & confirm your delivery'}
             </h1>
             <div className="sd-header-sub">
-              New delivery · Step {step} of 2 · Connected to SwiftDrop Order &amp; Organization Services
+              New delivery · Step {step} of 2
             </div>
           </div>
         </div>
@@ -441,34 +440,6 @@ export default function RequestDeliveryPage() {
                       {errors.pickupAddress && (
                         <div className="sd-error-hint">{errors.pickupAddress.message}</div>
                       )}
-                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('pickupAddress', '120 Galle Road, Colombo 03', {
-                              shouldValidate: true,
-                            });
-                            setValue('pickupPostalCode', '00300', { shouldValidate: true });
-                            setSelectedPickupArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Colombo 03 (00300) ↗
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('pickupAddress', '45 Nawala Road, Rajagiriya', {
-                              shouldValidate: true,
-                            });
-                            setValue('pickupPostalCode', '10107', { shouldValidate: true });
-                            setSelectedPickupArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Rajagiriya (10107) ↗
-                        </button>
-                      </div>
                     </div>
 
                     <PostalAreaCombobox
@@ -541,34 +512,6 @@ export default function RequestDeliveryPage() {
                       {errors.dropoffAddress && (
                         <div className="sd-error-hint">{errors.dropoffAddress.message}</div>
                       )}
-                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('dropoffAddress', '45 Peradeniya Road, Kandy', {
-                              shouldValidate: true,
-                            });
-                            setValue('dropoffPostalCode', '20000', { shouldValidate: true });
-                            setSelectedDropoffArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Kandy City (20000) ↗
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('dropoffAddress', '18 Wakwella Road, Galle', {
-                              shouldValidate: true,
-                            });
-                            setValue('dropoffPostalCode', '80000', { shouldValidate: true });
-                            setSelectedDropoffArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Galle Fort (80000) ↗
-                        </button>
-                      </div>
                     </div>
 
                     <PostalAreaCombobox
@@ -829,10 +772,10 @@ export default function RequestDeliveryPage() {
                 <div className="sd-card-panel">
                   <div className="sd-field-group">
                     <div className="sd-branch-header-title">
-                      Authoritative Route &amp; Branch Resolution
+                      Route &amp; Branch Coverage
                     </div>
                     <div className="sd-branch-sub">
-                      Resolved live by postal code from Organization Service (<code>POST /api/v1/orders/quote</code>).
+                      Nearest pickup and destination branches matched by postal code.
                     </div>
 
                     {/* Quotation Error Alert (e.g. 422 Outside Active Branch Coverage) */}
@@ -1042,7 +985,7 @@ export default function RequestDeliveryPage() {
 
                     {quote?.provisionalPricing && (
                       <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        Quote Ref: <code>{quote.quoteReference}</code> · Configurable Order Service rate
+                        Quote Ref: <code>{quote.quoteReference}</code>
                       </div>
                     )}
 
@@ -1064,9 +1007,6 @@ export default function RequestDeliveryPage() {
               <div className="sd-step2-layout">
                 <div className="sd-intro-block" style={{ marginBottom: '1.25rem' }}>
                   <h2 className="sd-section-heading">Review your delivery</h2>
-                  <p className="sd-section-subheading">
-                    Confirm your booking details and submit to the SwiftDrop Order Service (`POST /api/v1/orders`).
-                  </p>
                 </div>
 
                 {/* Submission Error Alert (401, 422, 400, 503) */}
@@ -1192,13 +1132,6 @@ export default function RequestDeliveryPage() {
 
                   {/* Right Column: Actions */}
                   <div className="sd-review-actions-panel">
-                    <div className="sd-verification-note">
-                      <ShieldCheck size={16} color="#16a34a" style={{ flexShrink: 0 }} />
-                      <span>
-                        Authoritative quote &amp; branch route verified by SwiftDrop Order Service.
-                      </span>
-                    </div>
-
                     <button
                       type="submit"
                       disabled={createOrderMutation.isPending || submitError?.status === 422}
@@ -1372,15 +1305,6 @@ export default function RequestDeliveryPage() {
           font-size: 0.75rem;
           color: #dc2626;
           font-weight: 500;
-        }
-        .sd-location-btn {
-          background: transparent;
-          border: none;
-          color: #2563eb;
-          font-size: 0.75rem;
-          font-weight: 600;
-          cursor: pointer;
-          padding: 0.1rem 0;
         }
         .sd-parcel-grid-4 {
           display: grid;
@@ -1575,14 +1499,6 @@ export default function RequestDeliveryPage() {
           flex-direction: column;
           gap: 1rem;
         }
-        .sd-verification-note {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 0.8rem;
-          color: #16a34a;
-          font-weight: 600;
-        }
         .sd-secondary-btn {
           width: 100%;
           background: #f1f5f9;
@@ -1595,11 +1511,70 @@ export default function RequestDeliveryPage() {
           cursor: pointer;
         }
         @media (max-width: 992px) {
+          .sd-fullpage-header {
+            padding: 1.15rem 1.5rem;
+          }
+
+          .sd-fullpage-body {
+            padding: 1.5rem 1.5rem 3rem 1.5rem;
+          }
+
           .sd-step1-grid,
           .sd-review-grid,
           .sd-two-col-fields,
           .sd-parcel-grid-4 {
             grid-template-columns: 1fr;
+          }
+        }
+
+        @media (max-width: 640px) {
+          .sd-fullpage-header {
+            padding: 1rem 1.15rem;
+          }
+
+          .sd-fullpage-body {
+            padding: 1rem 1rem 2.5rem 1rem;
+          }
+
+          .sd-card-panel,
+          .sd-review-summary-card {
+            padding: 1.15rem;
+            border-radius: 14px;
+          }
+
+          .sd-subsection-box {
+            padding: 0.9rem;
+          }
+
+          .sd-branch-card {
+            padding: 0.85rem;
+            gap: 0.65rem;
+          }
+
+          .sd-branch-left {
+            min-width: 0;
+            flex: 1;
+          }
+
+          .sd-branch-name,
+          .sd-branch-addr {
+            word-break: break-word;
+          }
+
+          .sd-quote-meta-row,
+          .sd-fee-row {
+            flex-wrap: wrap;
+            gap: 0.35rem;
+          }
+
+          .sd-review-row {
+            flex-direction: column;
+            gap: 0.2rem;
+          }
+
+          .sd-review-value {
+            text-align: left;
+            word-break: break-word;
           }
         }
       `}</style>

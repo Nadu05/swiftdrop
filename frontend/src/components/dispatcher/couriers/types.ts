@@ -26,9 +26,9 @@ export interface CourierProfile {
   maxCapacity: number;
   completedToday: number;
   totalCompletedLifetime: number;
-  rating: number; // e.g. 4.9
-  shiftStart: string;
-  lastActive: string;
+  rating: number | null;
+  shiftStart: string | null;
+  lastActive: string | null;
   assignedOrders?: CourierAssignmentRecord[];
 }
 
@@ -38,6 +38,3 @@ export interface CourierSummaryMetrics {
   couriersOnDelivery: number;
   unavailableCouriers: number;
 }
-
-// Backward-compatibility alias
-export type CourierFleetSummaryMetrics = CourierSummaryMetrics;

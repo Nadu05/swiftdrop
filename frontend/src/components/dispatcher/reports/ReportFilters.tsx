@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Calendar, Building2, Layers, RotateCcw, Filter } from 'lucide-react';
 import type { ReportFilterState, DateRangePreset, ServiceTypeFilter } from './types';
 
@@ -171,7 +170,6 @@ export default function ReportFilters({
               <option value="ALL">All Services</option>
               <option value="STANDARD">Standard Delivery</option>
               <option value="EXPRESS">Express Delivery</option>
-              <option value="SAME_DAY">Same-Day Delivery</option>
             </select>
           </div>
         </div>

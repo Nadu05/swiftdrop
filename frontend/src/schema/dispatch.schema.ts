@@ -5,14 +5,6 @@ import { z } from 'zod';
  * Uses React Hook Form + zodResolver across dialogs and field submission flows.
  */
 
-export const assignCourierSchema = z.object({
-  courierId: z.string().trim().min(1, 'Please select an available courier.'),
-  priority: z.enum(['NORMAL', 'URGENT']).optional(),
-  notes: z.string().trim().max(500, 'Notes must be 500 characters or fewer.').optional(),
-});
-
-export type AssignCourierFormValues = z.infer<typeof assignCourierSchema>;
-
 export const reassignCourierSchema = z.object({
   newCourierId: z.string().trim().min(1, 'Please select the new courier.'),
   reason: z
@@ -21,8 +13,6 @@ export const reassignCourierSchema = z.object({
     .min(5, 'Reassignment reason must be at least 5 characters.')
     .max(500, 'Reassignment reason must be 500 characters or fewer.'),
 });
-
-export type ReassignCourierFormValues = z.infer<typeof reassignCourierSchema>;
 
 export const branchDropoffSchema = z.object({
   trackingNumber: z

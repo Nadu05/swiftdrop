@@ -1,20 +1,6 @@
-import {
-  dispatchApi,
-  type DeliveryJobDto,
-  type PickupTaskDto,
-} from '@/api/services/dispatch.api';
-import { isSameLocalDay } from '@/components/dispatcher/dateUtils';
-import type {
-  DeliveryPriority,
-  DeliverySummaryMetrics,
-  UnassignedDelivery,
-} from './types';
-
-function normalizePriority(value?: string): DeliveryPriority {
-  if (value === 'URGENT' || value === 'EXPRESS') return 'URGENT';
-  if (value === 'HIGH') return 'HIGH';
-  return 'NORMAL';
-}
+import type { DeliveryJobDto, PickupTaskDto } from '@/api/services/dispatch.api';
+import { normalizePriority } from '@/components/dispatcher/formatUtils';
+import type { UnassignedDelivery } from './types';
 
 export function mapDeliveryJobToUnassigned(dto: DeliveryJobDto): UnassignedDelivery {
   const recipientName = dto.recipient?.name || dto.recipientName || 'Recipient';
@@ -77,45 +63,5 @@ export function mapPickupTaskToQueueItem(dto: PickupTaskDto): UnassignedDelivery
       dimensions: dto.parcelSize,
       handlingNotes: dto.handlingNotes,
     },
-  };
-}
-
-export async function getUnassignedDeliveries(): Promise<UnassignedDelivery[]> {
-  const list = await dispatchApi.getUnassignedDeliveries();
-  return list.map(mapDeliveryJobToUnassigned);
-}
-
-export async function getPendingPickupTasks(): Promise<PickupTaskDto[]> {
-  return dispatchApi.getPickupTasks();
-}
-
-export async function getDeliverySummaryMetrics(): Promise<DeliverySummaryMetrics> {
-  const [unassigned, pickupTasks, couriers, assignments] = await Promise.all([
-    dispatchApi.getUnassignedDeliveries(),
-    dispatchApi.getPickupTasks(),
-    dispatchApi.getCouriers(),
-    dispatchApi.getAssignments(),
-  ]);
-
-  const now = new Date();
-  const pendingPickups = pickupTasks.filter(
-    (t) => t.status === 'PENDING_ASSIGNMENT'
-  ).length;
-  const availableCouriers = couriers.filter(
-    (c) => c.status !== 'OFFLINE' && c.status !== 'ON_BREAK' && c.activeDeliveries < c.maxCapacity
-  ).length;
-  const highPriorityDeliveries = unassigned.filter(
-    (item) => item.priority === 'URGENT' || item.priority === 'HIGH'
-  ).length;
-  const assignedToday = assignments.filter((a) =>
-    isSameLocalDay(a.assignedAt || a.assignedDate, now)
-  ).length;
-
-  return {
-    totalUnassigned: unassigned.length,
-    availableCouriers,
-    highPriorityDeliveries,
-    assignedToday,
-    pendingPickups,
   };
 }

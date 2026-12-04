@@ -110,6 +110,14 @@ function getAvailabilityBadge(status?: string | null) {
 
 export default function BranchStaffManagement() {
   const currentUser = useAuthStore((s) => s.user);
+  const canManageStaffAccounts = useMemo(() => {
+    const roles = (currentUser?.roles || []).map((r) =>
+      String(r).trim().toUpperCase().replace(/^ROLE_/, '')
+    );
+    return roles.some((r) =>
+      ['ADMIN', 'SYSTEM_ADMIN', 'HEAD_OFFICE_ADMIN', 'BRANCH_MANAGER'].includes(r)
+    );
+  }, [currentUser?.roles]);
   const {
     permissions,
     effectiveBranchId,
@@ -484,6 +492,15 @@ export default function BranchStaffManagement() {
 
   // ── Authorized Actions (Subject to Backend RBAC) ─────────────────────────
   const handleToggleAccountStatus = async (member: UnifiedBranchStaffMember) => {
+    if (!canManageStaffAccounts) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          'You do not have permission to change account status. Requires Branch Manager or Head Office Admin role.',
+      });
+      return;
+    }
+
     if (!member.userId) {
       setFeedbackBanner({
         type: 'error',
@@ -514,10 +531,10 @@ export default function BranchStaffManagement() {
     } catch (err: unknown) {
       setFeedbackBanner({
         type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Backend rejected account status update (403 Forbidden: requires HEAD_OFFICE_ADMIN / ADMIN role in Identity Service).',
+        message: extractAdminApiErrorMessage(
+          err,
+          'Unable to update account status. Requires Branch Manager or Head Office Admin authorization.'
+        ),
       });
     } finally {
       setIsSubmittingAction(false);
@@ -528,6 +545,15 @@ export default function BranchStaffManagement() {
     member: UnifiedBranchStaffMember,
     roleName: BranchAssignableRole
   ) => {
+    if (!canManageStaffAccounts) {
+      setFeedbackBanner({
+        type: 'error',
+        message:
+          'You do not have permission to modify staff roles. Requires Branch Manager or Head Office Admin role.',
+      });
+      return;
+    }
+
     if (!member.userId) {
       setFeedbackBanner({
         type: 'error',
@@ -561,10 +587,10 @@ export default function BranchStaffManagement() {
     } catch (err: unknown) {
       setFeedbackBanner({
         type: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Backend rejected role update (requires Identity Service authorization).',
+        message: extractAdminApiErrorMessage(
+          err,
+          'Unable to update staff role. Requires Branch Manager or Head Office Admin authorization.'
+        ),
       });
     } finally {
       setIsSubmittingAction(false);
@@ -572,6 +598,7 @@ export default function BranchStaffManagement() {
   };
 
   const handleOpenCreateModal = () => {
+    if (!canManageStaffAccounts) return;
     setCreateModalError(null);
     setCreateForm((prev) => ({
       ...prev,
@@ -662,15 +689,19 @@ export default function BranchStaffManagement() {
         </div>
 
         <div className="org-page-header__actions">
-          <button
-            type="button"
-            className="org-btn org-btn--primary"
-            onClick={handleOpenCreateModal}
-            disabled={!effectiveBranchId && selectableBranches.length === 0}
-          >
-            <UserPlus size={15} />
-            <span>Register Branch Staff</span>
-          </button>
+         
+
+          {canManageStaffAccounts && (
+            <button
+              type="button"
+              className="org-btn org-btn--primary"
+              onClick={handleOpenCreateModal}
+              disabled={!effectiveBranchId && selectableBranches.length === 0}
+            >
+              <UserPlus size={15} />
+              <span>Register Branch Staff</span>
+            </button>
+          )}
         </div>
       </header>
 
@@ -1004,7 +1035,7 @@ export default function BranchStaffManagement() {
                             <span>Details</span>
                           </button>
 
-                          {member.userId && (
+                          {canManageStaffAccounts && member.userId && (
                             <>
                               <button
                                 type="button"

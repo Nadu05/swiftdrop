@@ -3,7 +3,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   dispatchApi,
-  type AssignCourierRequest,
   type BranchDropoffConfirmRequest,
   type ExceptionDecisionRequest,
   type FailureSubmissionRequest,
@@ -21,11 +20,8 @@ export const dispatchQueryKeys = {
   unassignedDeliveries: (branchId?: number) =>
     ['dispatch', 'unassigned-deliveries', branchId ?? 'all'] as const,
   couriers: (branchId?: number) => ['dispatch', 'couriers', branchId ?? 'all'] as const,
-  courierAvailability: (params?: { branchId?: number; orderId?: number | string; weightKg?: number }) =>
-    ['dispatch', 'courier-availability', params ?? {}] as const,
   assignments: (params?: { branchId?: number; status?: string }) =>
     ['dispatch', 'assignments', params ?? {}] as const,
-  assignmentDetail: (id: string | number) => ['dispatch', 'assignment', String(id)] as const,
   exceptions: (params?: { branchId?: number; status?: string }) =>
     ['dispatch', 'exceptions', params ?? {}] as const,
   branches: ['organization', 'branches', 'dispatch'] as const,
@@ -81,17 +77,6 @@ export function useDispatchCouriers(
   });
 }
 
-export function useCourierAvailability(
-  params?: { branchId?: number; orderId?: number | string; weightKg?: number },
-  enabled = true
-) {
-  return useQuery({
-    queryKey: dispatchQueryKeys.courierAvailability(params),
-    queryFn: () => dispatchApi.getCourierAvailability(params),
-    enabled,
-  });
-}
-
 export function useAssignments(
   params?: { branchId?: number; status?: string },
   options?: { refetchInterval?: number | false; enabled?: boolean }
@@ -101,14 +86,6 @@ export function useAssignments(
     queryFn: () => dispatchApi.getAssignments(params),
     refetchInterval: options?.refetchInterval ?? 15_000,
     enabled: options?.enabled ?? true,
-  });
-}
-
-export function useAssignmentDetail(id: string | number | null, enabled = true) {
-  return useQuery({
-    queryKey: dispatchQueryKeys.assignmentDetail(id ?? ''),
-    queryFn: () => dispatchApi.getAssignmentById(id!),
-    enabled: enabled && Boolean(id),
   });
 }
 
@@ -129,16 +106,6 @@ export function useDispatchBranches() {
     queryKey: dispatchQueryKeys.branches,
     queryFn: () => getBranches(),
     staleTime: 60_000,
-  });
-}
-
-export function useAssignCourier() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: AssignCourierRequest) => dispatchApi.createAssignment(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
-    },
   });
 }
 

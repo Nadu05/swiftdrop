@@ -175,7 +175,7 @@ export default function UnassignedDeliveriesPage() {
                 ? 'ASSIGNED'
                 : 'PICKED_UP',
           priority: 'NORMAL',
-          originBranchId: order.originBranchId || effectiveBranchId || 1,
+          originBranchId: order.originBranchId ?? effectiveBranchId ?? undefined,
           originBranchName: order.originBranchName,
           destinationBranchId: order.destinationBranchId,
           destinationBranchName: order.destinationBranchName,
@@ -256,6 +256,7 @@ export default function UnassignedDeliveriesPage() {
       `${label} for ${order.trackingNumber || `Order #${order.orderId}`} assigned to ${courier.name} (${courier.courierCode}).`
     );
     queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['dispatcher', 'branch-orders'] });
   };
 
   const handleOpenDropoffDialog = (trackingNumber = '', branchId?: number) => {
@@ -269,10 +270,7 @@ export default function UnassignedDeliveriesPage() {
       {/* Page Header */}
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">Dispatch Queue &amp; Pickups</h1>
-          <p className="dispatcher-overview__subtitle">
-            Assign couriers to pending pickup requests and unassigned last-mile deliveries, or confirm branch drop-offs.
-          </p>
+          <h1 className="dispatcher-overview__title">Unassigned Deliveries &amp; Pickups</h1>
         </div>
 
         <div className="dispatcher-overview__actions">
@@ -281,7 +279,7 @@ export default function UnassignedDeliveriesPage() {
             className="dispatcher-btn-primary"
             onClick={() => handleOpenDropoffDialog()}
           >
-            <PackageCheck size={15} aria-hidden="true" />
+            <PackageCheck size={14} aria-hidden="true" />
             <span>Confirm Branch Drop-Off</span>
           </button>
 
@@ -293,13 +291,13 @@ export default function UnassignedDeliveriesPage() {
             aria-label="Refresh dispatch queues"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -338,24 +336,17 @@ export default function UnassignedDeliveriesPage() {
       <DeliverySummaryCards metrics={metrics} />
 
       {/* Queue Mode Tabs */}
-      <div
-        role="tablist"
-        aria-label="Dispatch Queue Sections"
-        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}
-      >
+      <div className="dp-tabs" role="tablist" aria-label="Dispatch Queue Sections">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'deliveries'}
           onClick={() => setActiveTab('deliveries')}
-          className={
-            activeTab === 'deliveries'
-              ? 'dispatcher-btn-primary'
-              : 'dispatcher-action-btn-secondary'
-          }
+          className={`dp-tab${activeTab === 'deliveries' ? ' dp-tab--active' : ''}`}
         >
-          <Truck size={15} aria-hidden="true" />
-          <span>Last-Mile Unassigned ({unassignedDeliveries.length})</span>
+          <Truck size={14} aria-hidden="true" />
+          <span>Unassigned Deliveries</span>
+          <span className="dp-tab__count">{unassignedDeliveries.length}</span>
         </button>
 
         <button
@@ -363,16 +354,11 @@ export default function UnassignedDeliveriesPage() {
           role="tab"
           aria-selected={activeTab === 'pickups'}
           onClick={() => setActiveTab('pickups')}
-          className={
-            activeTab === 'pickups'
-              ? 'dispatcher-btn-primary'
-              : 'dispatcher-action-btn-secondary'
-          }
+          className={`dp-tab${activeTab === 'pickups' ? ' dp-tab--active' : ''}`}
         >
-          <Warehouse size={15} aria-hidden="true" />
-          <span>
-            Courier Pickups &amp; Branch Drop-Offs ({openPickupTasks.length})
-          </span>
+          <Warehouse size={14} aria-hidden="true" />
+          <span>Pickups &amp; Drop-Offs</span>
+          <span className="dp-tab__count">{openPickupTasks.length}</span>
         </button>
       </div>
 
@@ -421,11 +407,11 @@ export default function UnassignedDeliveriesPage() {
                     return (
                       <tr key={task.id}>
                         <td>
-                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{task.taskCode}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#2563eb', fontWeight: 600 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{task.taskCode}</div>
+                          <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                             {task.trackingNumber}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                             Order #{task.orderId}
                           </div>
                         </td>
@@ -439,20 +425,20 @@ export default function UnassignedDeliveriesPage() {
                           >
                             {isDropoff ? 'Branch Drop-Off' : 'Courier Pickup'}
                           </span>
-                          <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem' }}>
                             {task.originBranchName || 'Origin Branch'} ({task.originBranchCode || '—'})
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>
                             {task.senderName || task.merchantName || 'Customer'}
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#475569' }}>
                             {task.pickupAddress || 'Walk-in drop-off'}
                             {task.pickupCity ? `, ${task.pickupCity}` : ''}
                           </div>
                           {task.senderPhone && (
-                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                               {task.senderPhone}
                             </div>
                           )}
@@ -461,11 +447,11 @@ export default function UnassignedDeliveriesPage() {
                           <span className="dispatcher-status-badge dispatcher-status-badge--neutral">
                             {task.status.replace(/_/g, ' ')}
                           </span>
-                          <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
                             {task.parcelCategory || 'Parcel'} · {task.weightKg ?? 0} kg
                           </div>
                           {task.assignedCourierName && (
-                            <div style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: 600 }}>
+                            <div style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>
                               Courier: {task.assignedCourierName}
                             </div>
                           )}
@@ -484,7 +470,6 @@ export default function UnassignedDeliveriesPage() {
                               <button
                                 type="button"
                                 className="dispatcher-btn-primary"
-                                style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
                                 onClick={() =>
                                   setSelectedAssignDelivery(mapPickupTaskToQueueItem(task))
                                 }
@@ -506,7 +491,6 @@ export default function UnassignedDeliveriesPage() {
                             <button
                               type="button"
                               className="dispatcher-action-btn-secondary"
-                              style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
                               onClick={() =>
                                 setSelectedActionModalOrderId(
                                   task.orderId ?? task.trackingNumber

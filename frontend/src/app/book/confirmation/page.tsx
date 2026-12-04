@@ -54,7 +54,7 @@ function ConfirmationContent() {
             <div>
               <h1 className="sd-header-title">Booking Confirmation</h1>
               <div className="sd-header-sub">
-                Order #{orderId} · Registered with SwiftDrop Order Service
+                Order #{orderId}
               </div>
             </div>
           </div>
@@ -132,7 +132,7 @@ function ConfirmationContent() {
                   borderRadius: '9999px',
                 }}
               >
-                Order Service Registered
+                Ready for Dispatch
               </span>
             </div>
 
@@ -140,11 +140,11 @@ function ConfirmationContent() {
               Booking Confirmed!
             </h2>
             <p style={{ color: '#475569', fontSize: '0.92rem', maxWidth: '580px', margin: 0, lineHeight: 1.5 }}>
-              Your delivery booking has been successfully recorded in the Order database. Our dispatch team will assign a courier shortly.
+              Your delivery booking has been confirmed. Our dispatch team will assign a courier shortly.
             </p>
           </div>
 
-          {/* Authoritative Tracking Number Card */}
+          {/* Tracking Number Card */}
           <div
             className="sd-card"
             style={{
@@ -157,7 +157,7 @@ function ConfirmationContent() {
             }}
           >
             <div style={{ fontSize: '0.78rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
-              Authoritative Tracking Number
+              Tracking Number
             </div>
 
             <div
@@ -173,7 +173,7 @@ function ConfirmationContent() {
                 justifyContent: 'center',
               }}
             >
-              <code style={{ fontSize: '1.6rem', fontWeight: 800, color: '#1d4ed8', letterSpacing: '0.04em' }}>
+              <code style={{ fontSize: 'clamp(1.15rem, 4.5vw, 1.6rem)', fontWeight: 800, color: '#1d4ed8', letterSpacing: '0.04em', wordBreak: 'break-all' }}>
                 {trackingNumber}
               </code>
               <button
@@ -212,13 +212,13 @@ function ConfirmationContent() {
           </div>
 
           {/* Order Summary Details Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.15rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '1.15rem' }}>
             <div className="sd-card" style={{ padding: '1.35rem' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
                 Order ID
               </div>
               <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>#{orderId}</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Database Record ID</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Booking Reference</div>
             </div>
 
             <div className="sd-card" style={{ padding: '1.35rem' }}>
@@ -229,7 +229,7 @@ function ConfirmationContent() {
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
                 {status}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Initial Authoritative State</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Current Status</div>
             </div>
 
             <div className="sd-card" style={{ padding: '1.35rem' }}>
@@ -239,7 +239,7 @@ function ConfirmationContent() {
               <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#2563eb' }}>
                 {currency} {fee !== '—' && !isNaN(Number(fee)) ? Number(fee).toFixed(2) : fee}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Order Service Calculation</div>
+              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Estimated Total</div>
             </div>
           </div>
 
@@ -249,9 +249,9 @@ function ConfirmationContent() {
               className="sd-card"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
                 gap: '1.5rem',
-                padding: '1.5rem',
+                padding: '1.25rem',
               }}
             >
               <div>

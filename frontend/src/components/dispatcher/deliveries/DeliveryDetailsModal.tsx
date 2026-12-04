@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Package, MapPin, Building, Calendar, AlertTriangle, Phone, ShieldCheck } from 'lucide-react';
+import { X, Package, MapPin, Building, AlertTriangle, Phone } from 'lucide-react';
 import type { UnassignedDelivery } from './types';
 
 interface DeliveryDetailsModalProps {

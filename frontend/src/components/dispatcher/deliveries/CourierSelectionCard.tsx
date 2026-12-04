@@ -167,20 +167,11 @@ export default function CourierSelectionCard({
       )}
 
       <div className="dispatcher-courier-card__footer">
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={!selectable}
+        <span
+          aria-hidden="true"
           className={`dispatcher-courier-card__select-btn${
             isSelected ? ' dispatcher-courier-card__select-btn--selected' : ''
           }`}
-          aria-label={
-            isSelected
-              ? `${courier.name} selected`
-              : selectable
-              ? `Select ${courier.name}`
-              : `${courier.name} unavailable`
-          }
         >
           {isSelected ? (
             <>
@@ -190,7 +181,7 @@ export default function CourierSelectionCard({
           ) : (
             <span>{selectable ? 'Select Courier' : 'Unavailable'}</span>
           )}
-        </button>
+        </span>
       </div>
     </div>
   );
