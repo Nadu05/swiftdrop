@@ -218,7 +218,6 @@ function BranchStatusOverview({
                           className="org-action-btn"
                           title={`View details for ${branch.name}`}
                         >
-                          <Eye size={13} aria-hidden="true" />
                           <span>View Details</span>
                         </Link>
                         <Link
@@ -226,7 +225,6 @@ function BranchStatusOverview({
                           className="org-action-btn"
                           title={`Edit ${branch.name}`}
                         >
-                          <Pencil size={13} aria-hidden="true" />
                           <span>Edit</span>
                         </Link>
                       </div>

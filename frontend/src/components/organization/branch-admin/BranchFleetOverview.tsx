@@ -28,6 +28,7 @@ interface ReadOnlyDispatcherRow {
   name: string;
   emailOrRole: string;
   recentActivityLabel: string;
+  branchId?: number | null;
 }
 
 export default function BranchFleetOverview() {
@@ -39,6 +40,25 @@ export default function BranchFleetOverview() {
     isLoadingBranch,
     selectBranchForInspection,
   } = useBranchAdminContext();
+
+  const isGlobalAdmin = permissions.canManageAllBranches;
+  const [branchFilter, setBranchFilter] = useState<'ALL' | number>('ALL');
+  const activeBranchId: number | null = isGlobalAdmin
+    ? branchFilter === 'ALL'
+      ? null
+      : branchFilter
+    : effectiveBranchId;
+
+  const branchMap = useMemo(() => {
+    const m = new Map<number, (typeof allBranches)[number]>();
+    for (const b of allBranches) {
+      m.set(Number(b.id), b);
+    }
+    if (branch) {
+      m.set(Number(branch.id), branch);
+    }
+    return m;
+  }, [allBranches, branch]);
 
   const [couriers, setCouriers] = useState<CourierProfileDto[]>([]);
   const [assignments, setAssignments] = useState<AssignmentRecordDto[]>([]);
@@ -56,7 +76,7 @@ export default function BranchFleetOverview() {
 
   const loadFleetData = useCallback(
     async (manual = false) => {
-      if (!effectiveBranchId) {
+      if (!isGlobalAdmin && !activeBranchId) {
         setIsLoading(false);
         return;
       }
@@ -71,32 +91,44 @@ export default function BranchFleetOverview() {
       try {
         const [couriersRes, assignmentsRes, manifestsRes, usersRes] =
           await Promise.allSettled([
-            dispatchApi.getCouriers(effectiveBranchId),
-            dispatchApi.getAssignments({ branchId: effectiveBranchId }),
-            dispatchApi.listTransferManifests({ branchId: effectiveBranchId }),
-            getAdminUsers({ page: 0, size: 100 }),
+            dispatchApi.getCouriers(activeBranchId ?? undefined),
+            dispatchApi.getAssignments(
+              activeBranchId ? { branchId: activeBranchId } : undefined
+            ),
+            dispatchApi.listTransferManifests(
+              activeBranchId ? { branchId: activeBranchId } : undefined
+            ),
+            getAdminUsers({
+              page: 0,
+              size: 200,
+              ...(activeBranchId ? { branchId: activeBranchId } : {}),
+            }),
           ]);
 
         if (couriersRes.status === 'fulfilled') {
           setCouriers(
-            couriersRes.value.filter(
-              (c) => !c.branchId || Number(c.branchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? couriersRes.value.filter(
+                  (c) => !c.branchId || Number(c.branchId) === Number(activeBranchId)
+                )
+              : couriersRes.value
           );
         } else {
           setCouriers([]);
           setError(
             couriersRes.reason instanceof Error
               ? couriersRes.reason.message
-              : 'Unable to load branch courier fleet from Dispatch Service.'
+              : 'Unable to load courier fleet from Dispatch Service.'
           );
         }
 
         if (assignmentsRes.status === 'fulfilled') {
           setAssignments(
-            assignmentsRes.value.filter(
-              (a) => !a.branchId || Number(a.branchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? assignmentsRes.value.filter(
+                  (a) => !a.branchId || Number(a.branchId) === Number(activeBranchId)
+                )
+              : assignmentsRes.value
           );
         } else {
           setAssignments([]);
@@ -112,7 +144,7 @@ export default function BranchFleetOverview() {
           const branchDispatchers = (usersRes.value.content || [])
             .filter(
               (u) =>
-                Number(u.branchId) === Number(effectiveBranchId) &&
+                (!activeBranchId || Number(u.branchId) === Number(activeBranchId)) &&
                 (u.roles || []).some((r) =>
                   r.toUpperCase().includes('DISPATCHER')
                 )
@@ -122,6 +154,7 @@ export default function BranchFleetOverview() {
               name: u.fullName,
               emailOrRole: u.email,
               recentActivityLabel: `Account status: ${u.accountStatus}`,
+              branchId: u.branchId ?? null,
             }));
           setIdentityDispatchers(branchDispatchers);
         } else {
@@ -132,7 +165,7 @@ export default function BranchFleetOverview() {
         setIsRefreshing(false);
       }
     },
-    [effectiveBranchId]
+    [isGlobalAdmin, activeBranchId]
   );
 
   useEffect(() => {
@@ -148,7 +181,7 @@ export default function BranchFleetOverview() {
 
     for (const m of manifests) {
       if (
-        Number(m.originBranchId) === Number(effectiveBranchId) &&
+        (!activeBranchId || Number(m.originBranchId) === Number(activeBranchId)) &&
         m.originHandoverByName
       ) {
         const key = m.originHandoverByName.toLowerCase();
@@ -158,11 +191,12 @@ export default function BranchFleetOverview() {
             name: m.originHandoverByName,
             emailOrRole: 'Branch Dispatcher (Manifest Handover)',
             recentActivityLabel: `Manifest ${m.manifestCode}`,
+            branchId: m.originBranchId ?? null,
           });
         }
       }
       if (
-        Number(m.destinationBranchId) === Number(effectiveBranchId) &&
+        (!activeBranchId || Number(m.destinationBranchId) === Number(activeBranchId)) &&
         m.destinationReceivedByName
       ) {
         const key = m.destinationReceivedByName.toLowerCase();
@@ -172,6 +206,7 @@ export default function BranchFleetOverview() {
             name: m.destinationReceivedByName,
             emailOrRole: 'Branch Dispatcher (Manifest Receipt)',
             recentActivityLabel: `Received ${m.manifestCode}`,
+            branchId: m.destinationBranchId ?? null,
           });
         }
       }
@@ -187,6 +222,7 @@ export default function BranchFleetOverview() {
               name: h.assignedBy,
               emailOrRole: 'Branch Dispatcher',
               recentActivityLabel: `Assignment ${a.assignmentCode || a.assignmentId}`,
+              branchId: a.branchId ?? null,
             });
           }
         }
@@ -194,7 +230,7 @@ export default function BranchFleetOverview() {
     }
 
     return Array.from(map.values());
-  }, [identityDispatchers, manifests, assignments, effectiveBranchId]);
+  }, [identityDispatchers, manifests, assignments, activeBranchId]);
 
   const summary = useMemo(() => {
     const total = couriers.length;
@@ -220,53 +256,44 @@ export default function BranchFleetOverview() {
         return false;
       }
       if (q.length > 0) {
+        const b = c.branchId ? branchMap.get(Number(c.branchId)) : undefined;
         return (
           c.name.toLowerCase().includes(q) ||
           c.courierCode.toLowerCase().includes(q) ||
           (c.phone || '').toLowerCase().includes(q) ||
           (c.vehicleType || '').toLowerCase().includes(q) ||
-          (c.vehiclePlate || '').toLowerCase().includes(q)
+          (c.vehiclePlate || '').toLowerCase().includes(q) ||
+          (b ? b.name.toLowerCase().includes(q) || b.code.toLowerCase().includes(q) : false)
         );
       }
       return true;
     });
-  }, [couriers, statusFilter, searchQuery]);
+  }, [couriers, statusFilter, searchQuery, branchMap]);
 
   return (
     <div className="org-page">
-      <BranchScopeBanner
-        branch={branch}
-        effectiveBranchId={effectiveBranchId}
-        permissions={permissions}
-        allBranches={allBranches}
-        onSelectBranch={selectBranchForInspection}
-        isLoading={isLoadingBranch}
-      />
+      {!isGlobalAdmin && (
+        <BranchScopeBanner
+          branch={branch}
+          effectiveBranchId={effectiveBranchId}
+          permissions={permissions}
+          allBranches={allBranches}
+          onSelectBranch={selectBranchForInspection}
+          isLoading={isLoadingBranch}
+        />
+      )}
 
       {/* Page Heading */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
           <p className="org-page-header__eyebrow">
-            Branch Administration / Read-Only Operational Workforce
+            {isGlobalAdmin
+              ? 'Head Office / Operational Workforce'
+              : 'Branch Administration / Read-Only Operational Workforce'}
           </p>
           <h1 className="org-page-header__title">
             Courier &amp; Dispatcher Overview
           </h1>
-        </div>
-
-        <div className="org-page-header__actions">
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadFleetData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Telemetry'}</span>
-          </button>
         </div>
       </header>
 
@@ -279,7 +306,9 @@ export default function BranchFleetOverview() {
           <p className="mt-2 text-2xl font-bold text-[#111827]">
             {isLoading ? '—' : summary.totalCouriers}
           </p>
-          <p className="mt-0.5 text-xs text-[#64748B]">Assigned to this hub</p>
+          <p className="mt-0.5 text-xs text-[#64748B]">
+            {activeBranchId ? 'Assigned to this hub' : 'Across all branches'}
+          </p>
         </div>
 
         <div className="rounded-xl border border-[#E5EAF0] bg-white p-4 shadow-sm">
@@ -337,6 +366,26 @@ export default function BranchFleetOverview() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isGlobalAdmin && (
+            <select
+              aria-label="Filter by branch"
+              value={branchFilter}
+              onChange={(e) =>
+                setBranchFilter(
+                  e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+                )
+              }
+              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+            >
+              <option value="ALL">All Branches</option>
+              {allBranches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
+          )}
+
           {(['ALL', 'AVAILABLE', 'BUSY', 'ON_BREAK', 'OFFLINE'] as const).map(
             (st) => (
               <button
@@ -396,6 +445,7 @@ export default function BranchFleetOverview() {
                 <tr>
                   <th scope="col">Courier Code</th>
                   <th scope="col">Courier Name</th>
+                  {isGlobalAdmin && <th scope="col">Branch</th>}
                   <th scope="col">Contact</th>
                   <th scope="col">Vehicle</th>
                   <th scope="col">Operational Status</th>
@@ -433,6 +483,27 @@ export default function BranchFleetOverview() {
                           </div>
                         )}
                       </td>
+
+                      {isGlobalAdmin && (
+                        <td data-label="Branch">
+                          {courier.branchId && branchMap.get(Number(courier.branchId)) ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-xs font-semibold text-[#111827]">
+                                {branchMap.get(Number(courier.branchId))!.name}
+                              </span>
+                              <span className="text-[11px] text-[#64748B]">
+                                {branchMap.get(Number(courier.branchId))!.code}
+                              </span>
+                            </div>
+                          ) : courier.branchId ? (
+                            <span className="text-xs text-[#64748B]">
+                              Branch #{courier.branchId}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-[#94A3B8]">—</span>
+                          )}
+                        </td>
+                      )}
 
                       <td data-label="Contact">
                         <span className="inline-flex items-center gap-1.5 text-xs text-[#475569]">
@@ -506,9 +577,7 @@ export default function BranchFleetOverview() {
 
         {registeredDispatchers.length === 0 ? (
           <div className="p-6 text-xs text-[#64748B]">
-            No dispatcher records currently surfaced for Branch #{effectiveBranchId}.
-            Dispatchers who execute assignments or manifest handovers at this hub
-            will be listed here automatically.
+            No dispatcher records currently surfaced for the selected scope.
           </div>
         ) : (
           <div className="org-table-wrapper">
@@ -517,8 +586,9 @@ export default function BranchFleetOverview() {
                 <tr>
                   <th scope="col">Dispatcher ID</th>
                   <th scope="col">Name</th>
+                  {isGlobalAdmin && <th scope="col">Branch</th>}
                   <th scope="col">Contact / Role Context</th>
-                  <th scope="col">Recent Branch Activity</th>
+                  <th scope="col">Recent Activity</th>
                 </tr>
               </thead>
               <tbody>
@@ -534,8 +604,28 @@ export default function BranchFleetOverview() {
                         {d.name}
                       </span>
                     </td>
+                    {isGlobalAdmin && (
+                      <td data-label="Branch">
+                        {d.branchId && branchMap.get(Number(d.branchId)) ? (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs font-semibold text-[#111827]">
+                              {branchMap.get(Number(d.branchId))!.name}
+                            </span>
+                            <span className="text-[11px] text-[#64748B]">
+                              {branchMap.get(Number(d.branchId))!.code}
+                            </span>
+                          </div>
+                        ) : d.branchId ? (
+                          <span className="text-xs text-[#64748B]">
+                            Branch #{d.branchId}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[#94A3B8]">—</span>
+                        )}
+                      </td>
+                    )}
                     <td data-label="Contact / Role Context">{d.emailOrRole}</td>
-                    <td data-label="Recent Branch Activity">
+                    <td data-label="Recent Activity">
                       <span className="text-xs text-[#64748B]">
                         {d.recentActivityLabel}
                       </span>

@@ -16,12 +16,12 @@
   --ds-border: #e5e9f0;
   --ds-text: #0f172a;
   --ds-text-muted: #64748b;
-  --ds-sb-bg: #0b1329;
+  --ds-sb-bg: var(--sd-brand-navy);
   --ds-sb-border: rgba(255, 255, 255, 0.08);
   --ds-sb-text: #94a3b8;
   --ds-sb-text-dim: #6b7f9e;
   --ds-sb-hover-bg: rgba(255, 255, 255, 0.06);
-  --ds-sb-active-bg: #1d68f2;
+  --ds-sb-active-bg: var(--sd-brand-primary);
   --ds-sb-active-border: transparent;
   background: #f1f4f9;
 }
@@ -199,7 +199,7 @@
    ========================================================================== */
 
 .merchant-sidebar {
-  background: #0b1329;
+  background: var(--sd-brand-navy);
   border-right: 1px solid rgba(255, 255, 255, 0.07);
 }
 
@@ -279,11 +279,11 @@
 
 .merchant-sidebar .dispatcher-sidebar__link--active,
 .merchant-sidebar .dispatcher-sidebar__link--active:hover {
-  background: #1d68f2;
+  background: var(--sd-brand-primary);
   border-color: transparent;
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(29, 104, 242, 0.35);
+  box-shadow: 0 4px 12px var(--sd-brand-glow);
 }
 
 .merchant-sidebar .dispatcher-sidebar__link--active .dispatcher-sidebar__icon,

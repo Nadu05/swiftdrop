@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useLogout } from '@/hooks/api/use-auth';
 
 interface NavItem {
@@ -137,22 +138,7 @@ function CourierSidebar({
             aria-label="SwiftDrop Courier Field Portal – go to overview"
             onClick={onNavigate}
           >
-            <span
-              className="dispatcher-sidebar__logo"
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-                boxShadow: '0 0 16px rgba(2, 132, 199, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-hidden="true"
-            >
-              <Bike size={20} color="#ffffff" strokeWidth={2.4} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">
                 Swift<span style={{ color: '#38bdf8' }}>Drop</span>
@@ -219,28 +205,6 @@ function CourierSidebar({
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__profile">
-            <div
-              className="dispatcher-sidebar__profile-avatar"
-              style={{
-                background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-              }}
-              aria-hidden="true"
-            >
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">
-                {user?.fullName || 'Active Courier'}
-              </span>
-              <span className="dispatcher-sidebar__profile-role">
-                FIELD COURIER
-              </span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

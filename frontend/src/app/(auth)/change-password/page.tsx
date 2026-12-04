@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { changePasswordSchema, type ChangePasswordFormValues } from '@/schema/user.schema';
 import { useCurrentUser, useLogout, getApiErrorMessage } from '@/hooks/api/use-auth';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useChangePassword } from '@/hooks/api/use-password';
 import { useAuthStore } from '@/store/auth.store';
 import { resolvePostAuthRedirect } from '@/lib/auth/role-resolver';
@@ -117,9 +118,7 @@ function ChangePasswordCard() {
       {/* Brand + Sign Out */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.35rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div style={logoIconBoxStyle}>
-            <Box size={22} color="#ffffff" strokeWidth={2.4} />
-          </div>
+          <SwiftDropLogo size={40} borderRadius={10} />
           <div>
             <div style={brandNameStyle}>
               Swift<span style={{ color: '#2563eb' }}>Drop</span>

@@ -38,12 +38,6 @@ export default function OrganizationMerchantApplicationReviewPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-  const [provisionedCreds, setProvisionedCreds] = useState<{
-    clientId: string;
-    clientSecret: string;
-    tokenEndpoint: string;
-    scopes: string[];
-  } | null>(null);
   const [infoMessage, setInfoMessage] = useState('');
   const [suspendReason, setSuspendReason] = useState('');
 
@@ -74,11 +68,8 @@ export default function OrganizationMerchantApplicationReviewPage() {
         reviewNotes: reviewNotes.trim() || 'Approved by Head Office Administration.',
       });
       setApplication(updated as unknown as MerchantApplication);
-      if (updated?.provisionedCredentials?.clientSecret) {
-        setProvisionedCreds(updated.provisionedCredentials);
-      }
       setActionSuccess(
-        `Merchant application ${application.id} has been APPROVED and OAuth 2.0 credentials were provisioned.`
+        `Merchant application ${application.id} has been approved.`
       );
       setReviewNotes('');
     } catch (err: any) {
@@ -202,30 +193,6 @@ export default function OrganizationMerchantApplicationReviewPage() {
         </div>
       )}
 
-      {provisionedCreds && (
-        <div
-          style={{
-            padding: '1.15rem 1.25rem',
-            marginBottom: '1.25rem',
-            borderRadius: '12px',
-            background: '#0b1528',
-            border: '1px solid #10b981',
-            color: '#e2e8f0',
-            fontSize: '0.82rem',
-          }}
-        >
-          <div style={{ fontWeight: 800, color: '#34d399', marginBottom: '0.4rem' }}>
-            OAuth 2.0 Merchant Credentials Provisioned (Copy Client Secret Now — Shown Once)
-          </div>
-          <div style={{ display: 'grid', gap: '0.35rem', fontFamily: 'monospace' }}>
-            <div><strong>Client ID:</strong> {provisionedCreds.clientId}</div>
-            <div style={{ color: '#6ee7b7' }}><strong>Client Secret:</strong> {provisionedCreds.clientSecret}</div>
-            <div><strong>Token Endpoint:</strong> {provisionedCreds.tokenEndpoint}</div>
-            <div><strong>Scopes:</strong> {provisionedCreds.scopes?.join(', ')}</div>
-          </div>
-        </div>
-      )}
-
       {application && (application.status === 'PENDING' || application.status === 'APPROVED' || (application.status as string) === 'SUSPENDED') && (
         <article className="dispatcher-card" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
@@ -266,7 +233,7 @@ export default function OrganizationMerchantApplicationReviewPage() {
                 <input
                   value={suspendReason}
                   onChange={(e) => setSuspendReason(e.target.value)}
-                  placeholder="Suspension reason (revokes active OAuth credentials)..."
+                  placeholder="Suspension reason..."
                   style={{ flex: '1 1 240px', padding: '0.45rem 0.75rem', borderRadius: '8px', border: '1px solid #fca5a5', fontSize: '0.82rem' }}
                 />
                 <button
