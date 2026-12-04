@@ -194,7 +194,7 @@ function DeliveryTrackingContent() {
             <div className="sd-loading-card">
               <Loader2 size={32} color="#2563eb" className="animate-spin" />
               <div className="sd-loading-title">Looking up parcel {currentTrackingNumber}...</div>
-              <p className="sd-loading-sub">Querying SwiftDrop Order Service public tracking endpoint</p>
+              <p className="sd-loading-sub">Fetching live parcel status and delivery milestones</p>
             </div>
           )}
 
@@ -1034,16 +1034,57 @@ function DeliveryTrackingContent() {
         }
 
         @media (max-width: 640px) {
+          .sd-header-inner {
+            gap: 0.85rem;
+          }
+
           .sd-header-search-wrap {
-            display: none;
+            width: 100%;
+          }
+
+          .sd-hdr-search-form {
+            width: 100%;
+          }
+
+          .sd-hdr-search-inp {
+            flex: 1;
+            min-width: 0;
+            width: auto;
           }
 
           .sd-fullpage-header {
-            padding: 1rem 1.25rem;
+            padding: 1rem 1.15rem;
           }
 
           .sd-fullpage-body {
-            padding: 1.25rem 1rem 3rem 1rem;
+            padding: 1.15rem 1rem 2.5rem 1rem;
+          }
+
+          .sd-map-card {
+            height: 185px;
+          }
+
+          .sd-courier-top-row {
+            flex-wrap: wrap;
+            gap: 0.75rem;
+          }
+
+          .sd-step-content {
+            flex-wrap: wrap;
+            gap: 0.25rem;
+          }
+
+          .sd-step-time {
+            margin-left: 0;
+            white-space: normal;
+          }
+
+          .sd-shipment-row {
+            gap: 0.75rem;
+          }
+
+          .sd-shipment-row .val {
+            word-break: break-word;
           }
         }
       `}</style>
