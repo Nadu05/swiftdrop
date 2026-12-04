@@ -17,7 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
-import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useCurrentUser, useLogout } from '@/hooks/api/use-auth';
 import { getDashboardRouteForRole, resolvePrimaryRole } from '@/lib/auth/role-resolver';
 
@@ -156,127 +155,29 @@ function CustomerSidebar({
   const handleNavigate = onNavigate ?? (() => {});
   const handleLogout = onLogout ?? (() => logoutMutation.mutate());
 
-  const NavContent = (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', flex: 1 }}>
-      <div>
-        {/* Brand Header matching Screenshot */}
-        <div style={{ padding: '0 0.5rem 2rem 0.5rem' }}>
-          <Link href={dashboardHref} style={{ textDecoration: 'none' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-              }}
-            >
-              <SwiftDropLogo size={28} borderRadius={7} />
-              <span
-                style={{
-                  fontSize: '1.35rem',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.2,
-                }}
-              >
-                SwiftDrop
-              </span>
-            </div>
-          </Link>
-        </div>
   const navSections = user ? CUSTOMER_NAV_SECTIONS : GUEST_NAV_SECTIONS;
 
   const renderLink = ({ label, href, icon: Icon, badge }: NavItem) => {
     const isActive = href === activeHref;
     const targetHref = href === '/customer/dashboard' ? dashboardHref : href;
 
-              return (
-                <Link
-                  key={item.name}
-                  href={targetHref}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.7rem 0.95rem',
-                    borderRadius: '10px',
-                    fontSize: '0.875rem',
-                    fontWeight: active ? 600 : 500,
-                    color: active ? '#ffffff' : '#94a3b8',
-                    background: active ? 'var(--sd-brand-primary)' : 'transparent',
-                    textDecoration: 'none',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <Icon
-                      size={18}
-                      color={active ? '#ffffff' : '#6b7f9e'}
-                      style={{ flexShrink: 0 }}
-                    />
-                    <span>{item.name}</span>
-                  </div>
-                  {isBookingAction && (
-                    <span
-                      style={{
-                        fontSize: '0.65rem',
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        color: '#10b981',
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        fontWeight: 700,
-                        letterSpacing: '0.02em',
-                      }}
-                    >
-                      New
-                    </span>
-                  )}
-                </Link>
-              );
-            })
-          ) : (
-            <>
-              <Link
-                href="/"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.85rem',
-                  padding: '0.7rem 0.95rem',
-                  borderRadius: '10px',
-                  fontSize: '0.875rem',
-                  fontWeight: 500,
-                  color: '#8fa0be',
-                  textDecoration: 'none',
-                }}
-              >
-                <Home size={18} color="#6b7f9e" />
-                <span>Landing Page</span>
-              </Link>
-              <Link
-                href="/tracking"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.85rem',
-                  padding: '0.7rem 0.95rem',
-                  borderRadius: '10px',
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
-                  color: '#ffffff',
-                  background: 'var(--sd-brand-primary)',
-                  textDecoration: 'none',
-                }}
-              >
-                <Compass size={18} color="#ffffff" />
-                <span>Track Parcel</span>
-              </Link>
-            </>
-          )}
-        </nav>
-      </div>
+    return (
+      <Link
+        href={targetHref}
+        className={`dispatcher-sidebar__link${isActive ? ' dispatcher-sidebar__link--active' : ''}`}
+        aria-current={isActive ? 'page' : undefined}
+        title={label}
+        onClick={handleNavigate}
+      >
+        <Icon className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
+        <span className="dispatcher-sidebar__label">{label}</span>
+        {badge && <span className="customer-sidebar__badge">{badge}</span>}
+      </Link>
+    );
+  };
 
-      {/* Customer Account / Footer Section */}
+  return (
+    <>
       <div
         className={`dispatcher-sidebar__overlay${isOpen ? ' dispatcher-sidebar__overlay--visible' : ''}`}
         onClick={handleClose}
@@ -306,42 +207,22 @@ function CustomerSidebar({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.75rem',
-                borderRadius: '6px',
-                background: 'transparent',
-                border: '1px solid var(--sd-brand-border-blue)',
-                color: 'var(--sd-brand-accent)',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'background 0.15s ease',
               }}
               aria-hidden="true"
             >
-              <LogOut size={14} />
-              <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}</span>
-            </button>
-          </>
-        ) : (
-          <Link
-            href="/login"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem',
-              padding: '0.6rem',
-              borderRadius: '8px',
-              background: 'var(--sd-brand-primary)',
-              color: '#ffffff',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            <LogIn size={15} />
-            <span>Sign In</span>
+              <Box size={20} color="#ffffff" strokeWidth={2.4} />
+            </span>
+            <span className="dispatcher-sidebar__brand-text">
+              <span className="dispatcher-sidebar__brand-name">
+                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
+              </span>
+              <span
+                className="dispatcher-sidebar__brand-subtitle"
+                style={{ color: '#38bdf8', fontWeight: 700 }}
+              >
+                CUSTOMER PORTAL
+              </span>
+            </span>
           </Link>
 
           <button
