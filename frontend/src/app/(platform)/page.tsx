@@ -29,6 +29,7 @@ import { MerchantsSection } from '@/components/landing/merchants/MerchantsSectio
 import { ServiceCoverageSection } from '@/components/landing/coverage/ServiceCoverageSection';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { LandingFooter } from '@/components/landing/footer/LandingFooter';
+import { HeroSection } from '@/components/landing/hero/HeroSection';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -39,7 +40,6 @@ export default function SwiftDropLandingPage() {
 
   const activeUser = currentUser || storedUser;
 
-  const [trackingNumber, setTrackingNumber] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Auto-redirect authenticated users to their authoritative dashboard
@@ -49,16 +49,6 @@ export default function SwiftDropLandingPage() {
       router.replace(targetDashboard);
     }
   }, [isInitialized, isLoading, activeUser, activeRole, router]);
-
-  const handleTrackingSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const query = trackingNumber.trim();
-    if (query) {
-      router.push(`/tracking?trackingNumber=${encodeURIComponent(query)}`);
-    } else {
-      router.push('/tracking');
-    }
-  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#07101e', color: '#f8fafc', fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>
@@ -120,57 +110,7 @@ export default function SwiftDropLandingPage() {
       </header>
 
       {/* ─── Hero Section with Doorstep Delivery Background ───────────────── */}
-      <section style={heroSectionStyle}>
-        <div style={heroOverlayStyle} />
-
-        <div style={heroContentContainerStyle}>
-          {/* Centered Headline */}
-          <h1 style={heroHeadlineStyle}>
-            Reliable Delivery<br />Across Sri Lanka
-          </h1>
-
-          {/* 3 Action Shortcut Cards */}
-          <div style={cardsRowStyle}>
-            {/* Card 1: Our Services */}
-            <a href="#services" style={cardDarkStyle}>
-              <div style={cardIconWrapperStyle}>
-                <Truck size={30} color="#ffffff" strokeWidth={2} />
-              </div>
-              <span style={cardTextWhiteStyle}>Our<br />Services</span>
-            </a>
-
-            {/* Card 2: Schedule Pickup */}
-            <Link href="/book" style={cardBlueStyle}>
-              <div style={cardIconWrapperStyle}>
-                <Clock size={30} color="#ffffff" strokeWidth={2} />
-              </div>
-              <span style={cardTextWhiteStyle}>Schedule<br />Pickup</span>
-            </Link>
-
-            {/* Card 3: Branch Network */}
-            <a href="#branches" style={cardWhiteStyle}>
-              <div style={cardIconWrapperStyle}>
-                <Building2 size={30} color="#1d68ed" strokeWidth={2} />
-              </div>
-              <span style={cardTextDarkStyle}>Branch<br />Network</span>
-            </a>
-          </div>
-
-          {/* Quick Tracking Search Bar */}
-          <form onSubmit={handleTrackingSubmit} style={trackingFormStyle}>
-            <input
-              type="text"
-              value={trackingNumber}
-              onChange={(e) => setTrackingNumber(e.target.value)}
-              placeholder="Enter Tracking ID (e.g., SD-884920)"
-              style={trackingInputStyle}
-            />
-            <button type="submit" style={trackingSubmitBtnStyle}>
-              TRACK PARCEL
-            </button>
-          </form>
-        </div>
-      </section>
+      <HeroSection />
 
       {/* ─── Services Overview Section ────────────────────────────────────── */}
       <OurServicesSection />

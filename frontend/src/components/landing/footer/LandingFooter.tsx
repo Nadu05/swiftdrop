@@ -39,7 +39,7 @@ export function LandingFooter() {
               <p className={styles.tagline}>Delivering with confidence.</p>
               <p className={styles.brandDesc}>
                 A unified parcel delivery and courier management platform for personal bookings,
-                merchant shipments, and parcel tracking.
+                merchant shipments and parcel tracking.
               </p>
             </div>
 

@@ -27,7 +27,7 @@ export const JOURNEY_STAGES: readonly JourneyStage[] = [
     status: 'Created',
     title: 'Create a delivery',
     summary:
-      'Enter pickup, recipient, and parcel weight details. SwiftDrop validates the delivery area, calculates the charge, and generates your tracking number.',
+      'Enter pickup, recipient and parcel weight details. SwiftDrop validates the delivery area, calculates the charge and generates your tracking number.',
   },
   {
     id: 'picked-up',
@@ -43,7 +43,7 @@ export const JOURNEY_STAGES: readonly JourneyStage[] = [
     status: 'In Transit',
     title: 'Parcel in transit',
     summary:
-      'The parcel moves through the relevant branch operations—with inter-branch transport when the route requires it—while status history updates.',
+      'The parcel moves through the relevant branch operations, with inter-branch transport when the route requires it, while status history updates.',
   },
   {
     id: 'out-for-delivery',
@@ -59,6 +59,6 @@ export const JOURNEY_STAGES: readonly JourneyStage[] = [
     status: 'Delivered',
     title: 'Delivered',
     summary:
-      'The courier hands the parcel to the recipient, updates the delivery status and history, and records proof of delivery where supported.',
+      'The courier hands the parcel to the recipient, updates the delivery status and history and records proof of delivery where supported.',
   },
 ] as const;

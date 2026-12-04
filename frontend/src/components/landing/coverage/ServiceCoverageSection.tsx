@@ -237,7 +237,7 @@ export function ServiceCoverageSection() {
                     <CheckCircle2 size={18} aria-hidden="true" />
                     <div>
                       <span className={styles.resultTitle}>
-                        Serviceable — {checkerState.postalCode}
+                        Serviceable: {checkerState.postalCode}
                       </span>
                       <span className={styles.resultMeta}>
                         Covered by {checkerState.result.branchName} ({checkerState.result.branchCode}).
@@ -254,7 +254,7 @@ export function ServiceCoverageSection() {
                     <XCircle size={18} aria-hidden="true" />
                     <div>
                       <span className={styles.resultTitle}>
-                        Not currently serviceable — {checkerState.postalCode}
+                        Not currently serviceable: {checkerState.postalCode}
                       </span>
                       <span className={styles.resultMeta}>{checkerState.message}</span>
                     </div>
