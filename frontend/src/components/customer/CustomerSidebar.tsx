@@ -223,80 +223,29 @@ export default function CustomerSidebar() {
         }}
       >
         {user ? (
-          <>
-            <Link
-              href="/customer/profile"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                padding: '0.65rem',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                textDecoration: 'none',
-              }}
-            >
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '6px',
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.8rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                {initials}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    color: '#ffffff',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {user.fullName || 'Nimal Perera (Custo...'}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                  Role: {primaryRole || 'UNRESOLVED'}
-                </div>
-              </div>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => logoutMutation.mutate()}
-              disabled={logoutMutation.isPending}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.75rem',
-                borderRadius: '6px',
-                background: 'transparent',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                color: '#38bdf8',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'background 0.15s ease',
-              }}
-            >
-              <LogOut size={14} />
-              <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}</span>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.45rem',
+              padding: '0.45rem 0.75rem',
+              borderRadius: '6px',
+              background: 'transparent',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              color: '#38bdf8',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              transition: 'background 0.15s ease',
+            }}
+          >
+            <LogOut size={14} />
+            <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}</span>
+          </button>
         ) : (
           <Link
             href="/login"

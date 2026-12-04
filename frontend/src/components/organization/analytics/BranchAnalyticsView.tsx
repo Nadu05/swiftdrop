@@ -1097,7 +1097,6 @@ export default function BranchAnalyticsView() {
                             href={`/organization/branches/${b.id}`}
                             className="org-action-btn"
                           >
-                            <Eye size={13} aria-hidden="true" />
                             <span>Inspect</span>
                           </Link>
                         </div>

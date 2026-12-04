@@ -219,28 +219,6 @@ function CourierSidebar({
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__profile">
-            <div
-              className="dispatcher-sidebar__profile-avatar"
-              style={{
-                background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-              }}
-              aria-hidden="true"
-            >
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">
-                {user?.fullName || 'Active Courier'}
-              </span>
-              <span className="dispatcher-sidebar__profile-role">
-                FIELD COURIER
-              </span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

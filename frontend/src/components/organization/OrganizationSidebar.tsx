@@ -320,27 +320,6 @@ function OrganizationSidebar({
               {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
             </span>
           </button>
-
-          <div className="org-sidebar__signed-in">
-            <span className="org-sidebar__status-dot" aria-hidden="true" />
-            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.25 }}>
-              {user?.fullName && (
-                <span
-                  style={{
-                    color: '#e2e8f0',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {user.fullName}
-                </span>
-              )}
-              <span style={{ fontSize: '0.72rem', color: '#64748b' }}>{footerLabel}</span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

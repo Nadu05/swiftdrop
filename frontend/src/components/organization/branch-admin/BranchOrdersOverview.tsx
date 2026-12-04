@@ -118,6 +118,25 @@ export default function BranchOrdersOverview() {
     null
   );
 
+  const isGlobalAdmin = permissions.canManageAllBranches;
+  const [branchFilter, setBranchFilter] = useState<'ALL' | number>('ALL');
+  const activeBranchId: number | null = isGlobalAdmin
+    ? branchFilter === 'ALL'
+      ? null
+      : branchFilter
+    : effectiveBranchId;
+
+  const branchMap = useMemo(() => {
+    const m = new Map<number, (typeof allBranches)[number]>();
+    for (const b of allBranches) {
+      m.set(Number(b.id), b);
+    }
+    if (branch) {
+      m.set(Number(branch.id), branch);
+    }
+    return m;
+  }, [allBranches, branch]);
+
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -131,7 +150,7 @@ export default function BranchOrdersOverview() {
 
   const loadOrdersData = useCallback(
     async (manual = false) => {
-      if (!effectiveBranchId) {
+      if (!isGlobalAdmin && !activeBranchId) {
         setIsLoading(false);
         return;
       }
@@ -146,14 +165,20 @@ export default function BranchOrdersOverview() {
       try {
         const [ordersRes, jobsRes, pickupsRes] = await Promise.allSettled([
           getCustomerOrders(),
-          dispatchApi.getDeliveryJobs({ branchId: effectiveBranchId }),
-          dispatchApi.getPickupTasks({ branchId: effectiveBranchId }),
+          dispatchApi.getDeliveryJobs(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
+          dispatchApi.getPickupTasks(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
         ]);
 
         if (ordersRes.status === 'fulfilled') {
-          const scopedOrders = ordersRes.value.filter((o) =>
-            isOrderAuthorizedForBranch(o, effectiveBranchId)
-          );
+          const scopedOrders = activeBranchId
+            ? ordersRes.value.filter((o) =>
+                isOrderAuthorizedForBranch(o, activeBranchId)
+              )
+            : ordersRes.value;
           setOrders(scopedOrders);
         } else {
           setOrders([]);
@@ -161,9 +186,11 @@ export default function BranchOrdersOverview() {
 
         if (jobsRes.status === 'fulfilled') {
           setDeliveryJobs(
-            jobsRes.value.filter(
-              (j) => !j.branchId || Number(j.branchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? jobsRes.value.filter(
+                  (j) => !j.branchId || Number(j.branchId) === Number(activeBranchId)
+                )
+              : jobsRes.value
           );
         } else {
           setDeliveryJobs([]);
@@ -171,11 +198,13 @@ export default function BranchOrdersOverview() {
 
         if (pickupsRes.status === 'fulfilled') {
           setPickupTasks(
-            pickupsRes.value.filter(
-              (p) =>
-                !p.originBranchId ||
-                Number(p.originBranchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? pickupsRes.value.filter(
+                  (p) =>
+                    !p.originBranchId ||
+                    Number(p.originBranchId) === Number(activeBranchId)
+                )
+              : pickupsRes.value
           );
         } else {
           setPickupTasks([]);
@@ -189,7 +218,7 @@ export default function BranchOrdersOverview() {
           setError(
             ordersRes.reason instanceof Error
               ? ordersRes.reason.message
-              : 'Unable to load branch orders from Order Service.'
+              : 'Unable to load orders from Order Service.'
           );
         }
       } finally {
@@ -197,16 +226,16 @@ export default function BranchOrdersOverview() {
         setIsRefreshing(false);
       }
     },
-    [effectiveBranchId]
+    [isGlobalAdmin, activeBranchId]
   );
 
   useEffect(() => {
     loadOrdersData(false);
   }, [loadOrdersData]);
 
-  // Build unified, branch-scoped order rows enriched with assigned courier info
+  // Build unified order rows enriched with assigned courier info
   const branchOrderRows = useMemo<BranchOrderRow[]>(() => {
-    if (!effectiveBranchId) return [];
+    if (!isGlobalAdmin && !activeBranchId) return [];
 
     const courierMap = new Map<string, string>();
     for (const job of deliveryJobs) {
@@ -227,14 +256,21 @@ export default function BranchOrdersOverview() {
     }
 
     const rows: BranchOrderRow[] = orders.map((o) => {
-      const isOrigin = Number(o.originBranchId) === Number(effectiveBranchId);
-      const isDest = Number(o.destinationBranchId) === Number(effectiveBranchId);
-      const direction: BranchOrderRow['direction'] =
-        isOrigin && isDest
-          ? 'INTRA_BRANCH'
-          : isDest
-            ? 'INCOMING'
-            : 'OUTGOING';
+      const originId = Number(o.originBranchId ?? activeBranchId ?? 0);
+      const destId = Number(o.destinationBranchId ?? activeBranchId ?? 0);
+      let direction: BranchOrderRow['direction'];
+      if (activeBranchId) {
+        const isOrigin = originId === Number(activeBranchId);
+        const isDest = destId === Number(activeBranchId);
+        direction =
+          isOrigin && isDest
+            ? 'INTRA_BRANCH'
+            : isDest
+              ? 'INCOMING'
+              : 'OUTGOING';
+      } else {
+        direction = originId === destId ? 'INTRA_BRANCH' : 'OUTGOING';
+      }
 
       return {
         id: o.id,
@@ -243,8 +279,8 @@ export default function BranchOrdersOverview() {
         customerContact: o.customerEmail || o.dropoffContactPhone || o.pickupContactPhone || '',
         pickupLocation: o.pickupAddress || '',
         destinationLocation: o.dropoffAddress || '',
-        originBranchId: Number(o.originBranchId ?? effectiveBranchId),
-        destinationBranchId: Number(o.destinationBranchId ?? effectiveBranchId),
+        originBranchId: originId,
+        destinationBranchId: destId,
         direction,
         status: o.status,
         createdAt: o.createdAt,
@@ -256,7 +292,7 @@ export default function BranchOrdersOverview() {
       };
     });
 
-    // Also include any branch delivery jobs whose order was not already in `orders`
+    // Also include any delivery jobs whose order was not already in `orders`
     const existingTracking = new Set(rows.map((r) => r.trackingNumber));
     for (const job of deliveryJobs) {
       if (job.trackingNumber && !existingTracking.has(job.trackingNumber)) {
@@ -272,8 +308,8 @@ export default function BranchOrdersOverview() {
             job.recipient?.address ||
             job.dropoffCity ||
             'Destination',
-          originBranchId: Number(job.branchId || effectiveBranchId),
-          destinationBranchId: Number(job.branchId || effectiveBranchId),
+          originBranchId: Number(job.branchId || activeBranchId || 0),
+          destinationBranchId: Number(job.branchId || activeBranchId || 0),
           direction: 'INCOMING',
           status: job.status,
           createdAt: job.createdAt || '',
@@ -287,7 +323,7 @@ export default function BranchOrdersOverview() {
       const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
       return tB - tA;
     });
-  }, [orders, deliveryJobs, pickupTasks, effectiveBranchId]);
+  }, [isGlobalAdmin, activeBranchId, orders, deliveryJobs, pickupTasks]);
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -394,27 +430,34 @@ export default function BranchOrdersOverview() {
     setDatePreset('ALL');
     setCustomStartDate('');
     setCustomEndDate('');
+    setBranchFilter('ALL');
     setCurrentPage(1);
   };
 
   return (
     <div className="org-page">
-      <BranchScopeBanner
-        branch={branch}
-        effectiveBranchId={effectiveBranchId}
-        permissions={permissions}
-        allBranches={allBranches}
-        onSelectBranch={selectBranchForInspection}
-        isLoading={isLoadingBranch}
-      />
+      {!isGlobalAdmin && (
+        <BranchScopeBanner
+          branch={branch}
+          effectiveBranchId={effectiveBranchId}
+          permissions={permissions}
+          allBranches={allBranches}
+          onSelectBranch={selectBranchForInspection}
+          isLoading={isLoadingBranch}
+        />
+      )}
 
       {/* Page Heading */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
           <p className="org-page-header__eyebrow">
-            Branch Administration / Order Operations
+            {isGlobalAdmin
+              ? 'Head Office / Order Operations'
+              : 'Branch Administration / Order Operations'}
           </p>
-          <h1 className="org-page-header__title">Branch Order Overview</h1>
+          <h1 className="org-page-header__title">
+            {isGlobalAdmin ? 'Order Overview' : 'Branch Order Overview'}
+          </h1>
         </div>
 
         <div className="org-page-header__actions">
@@ -446,6 +489,27 @@ export default function BranchOrdersOverview() {
               className="w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-2 pl-9 pr-3 text-xs text-[#111827] placeholder-[#64748B] focus:border-[#1677E8] focus:bg-white focus:outline-none"
             />
           </div>
+
+          {isGlobalAdmin && (
+            <select
+              aria-label="Filter by branch"
+              value={branchFilter}
+              onChange={(e) => {
+                setBranchFilter(
+                  e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+                );
+                setCurrentPage(1);
+              }}
+              className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+            >
+              <option value="ALL">All Branches</option>
+              {allBranches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
+          )}
 
           <select
             aria-label="Filter by parcel status"
@@ -632,7 +696,9 @@ export default function BranchOrdersOverview() {
                           {row.pickupLocation}
                         </div>
                         <div className="text-[11px] text-[#64748B]">
-                          Origin Hub #{row.originBranchId}
+                          {branchMap.get(row.originBranchId)
+                            ? `${branchMap.get(row.originBranchId)!.name} (${branchMap.get(row.originBranchId)!.code})`
+                            : `Origin Hub #${row.originBranchId}`}
                         </div>
                       </td>
 
@@ -641,7 +707,9 @@ export default function BranchOrdersOverview() {
                           {row.destinationLocation}
                         </div>
                         <div className="text-[11px] text-[#64748B]">
-                          Dest Hub #{row.destinationBranchId}
+                          {branchMap.get(row.destinationBranchId)
+                            ? `${branchMap.get(row.destinationBranchId)!.name} (${branchMap.get(row.destinationBranchId)!.code})`
+                            : `Dest Hub #${row.destinationBranchId}`}
                         </div>
                       </td>
 
@@ -684,7 +752,6 @@ export default function BranchOrdersOverview() {
                           onClick={() => setSelectedOrderId(row.id)}
                           className="org-action-btn"
                         >
-                          <Truck size={14} />
                           <span>Manage Order</span>
                         </button>
                       </td>

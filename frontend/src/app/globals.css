@@ -4055,7 +4055,8 @@ body.org-scroll-lock {
 .org-summary-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 0.85rem;
   padding: 1.15rem 1.25rem;
   background: var(--org-surface);
@@ -4069,6 +4070,7 @@ body.org-scroll-lock {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+  width: 100%;
 }
 
 .org-summary-card__info {
@@ -4122,6 +4124,7 @@ body.org-scroll-lock {
 }
 
 .org-summary-card__bottom {
+  width: 100%;
   padding-top: 0.65rem;
   border-top: 1px solid #f1f5f9;
 }
@@ -4540,8 +4543,11 @@ body.org-scroll-lock {
 .org-action-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
-  padding: 0.35rem 0.62rem;
+  min-width: 92px;
+  height: 32px;
+  padding: 0 0.75rem;
   border-radius: 7px;
   border: 1px solid var(--org-border);
   background: #ffffff;

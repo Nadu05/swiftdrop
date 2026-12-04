@@ -248,16 +248,6 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__profile">
-            <div className="dispatcher-sidebar__profile-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">{displayRole}</span>
-            </div>
-          </div>
         </div>
       </aside>
     </>
