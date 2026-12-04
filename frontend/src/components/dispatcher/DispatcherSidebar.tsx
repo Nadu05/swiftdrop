@@ -8,7 +8,6 @@ import { useAuthStore } from '@/store/auth.store';
 import {
   ArrowLeftRight,
   Bike,
-  Box,
   ChartColumn,
   ClipboardList,
   History,
@@ -18,7 +17,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  Store,
   Truck,
   UserCog,
   X,
@@ -139,12 +137,6 @@ function DispatcherSidebar({
   const user = useAuthStore((s) => s.user);
   const displayName = user?.fullName || 'Dispatch Operations';
   const displayRole = user?.roles?.join(', ') || 'DISPATCHER';
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('') || 'DP';
 
   // Move focus into the drawer when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -163,7 +155,7 @@ function DispatcherSidebar({
         title={label}
         onClick={onNavigate}
       >
-        <Icon className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
+        <Icon className="dispatcher-sidebar__icon" size={17} aria-hidden="true" />
         <span className="dispatcher-sidebar__label">{label}</span>
       </Link>
     );
@@ -186,35 +178,15 @@ function DispatcherSidebar({
           <Link
             href="/dispatcher/dashboard"
             className="dispatcher-sidebar__brand"
-            aria-label="SwiftDrop Dispatch Management – go to overview"
+            aria-label="SwiftDrop Dispatch Portal – go to overview"
             onClick={onNavigate}
           >
-            <span
-              className="dispatcher-sidebar__logo"
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)',
-                boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-hidden="true"
-            >
-              <Box size={20} color="#ffffff" strokeWidth={2.4} />
+            <span className="dispatcher-sidebar__logo-rail" aria-hidden="true">
+              SD
             </span>
             <span className="dispatcher-sidebar__brand-text">
-              <span className="dispatcher-sidebar__brand-name">
-                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
-              </span>
-              <span
-                className="dispatcher-sidebar__brand-subtitle"
-                style={{ color: '#38bdf8', fontWeight: 700 }}
-              >
-                DISPATCH PORTAL
-              </span>
+              <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
+              <span className="dispatcher-sidebar__brand-subtitle">DISPATCH PORTAL</span>
             </span>
           </Link>
 
@@ -228,9 +200,9 @@ function DispatcherSidebar({
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isCollapsed ? (
-                <PanelLeftOpen size={17} aria-hidden="true" />
+                <PanelLeftOpen size={16} aria-hidden="true" />
               ) : (
-                <PanelLeftClose size={17} aria-hidden="true" />
+                <PanelLeftClose size={16} aria-hidden="true" />
               )}
             </button>
           )}
@@ -242,7 +214,7 @@ function DispatcherSidebar({
             onClick={onClose}
             aria-label="Close navigation menu"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -273,17 +245,19 @@ function DispatcherSidebar({
                 className="dispatcher-sidebar__link dispatcher-sidebar__link--logout"
                 onClick={onLogout}
                 title="Logout"
+                aria-label="Logout"
               >
-                <LogOut className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
+                <LogOut className="dispatcher-sidebar__icon" size={17} aria-hidden="true" />
                 <span className="dispatcher-sidebar__label">Logout</span>
               </button>
             </li>
           </ul>
 
-          <div className="dispatcher-sidebar__profile">
-            <div className="dispatcher-sidebar__profile-avatar" aria-hidden="true">
-              {initials}
-            </div>
+          <div
+            className="dispatcher-sidebar__signed-in"
+            title={`${displayName} (${displayRole})`}
+          >
+            <span className="dispatcher-sidebar__status-dot" aria-hidden="true" />
             <div className="dispatcher-sidebar__profile-info">
               <span className="dispatcher-sidebar__profile-name">{displayName}</span>
               <span className="dispatcher-sidebar__profile-role">{displayRole}</span>
