@@ -23,6 +23,7 @@ import {
 import { useCurrentUser } from '@/hooks/api/use-auth';
 import { useAuthStore } from '@/store/auth.store';
 import { resolveDashboardRoute } from '@/lib/auth/role-resolver';
+import { HowItWorksSection } from '@/components/landing/how-it-works/HowItWorksSection';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -212,6 +213,9 @@ export default function SwiftDropLandingPage() {
           </div>
         </div>
       </section>
+
+      {/* ─── How It Works (Scroll-Driven Delivery Journey) ───────────────── */}
+      <HowItWorksSection />
 
       {/* ─── Branches & Coverage Section ─────────────────────────────────── */}
       <section id="branches" style={{ ...sectionContainerStyle, backgroundColor: '#091426' }}>
