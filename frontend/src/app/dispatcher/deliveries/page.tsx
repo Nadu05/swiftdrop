@@ -5,6 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Layers,
   PackageCheck,
   RefreshCw,
   Truck,
@@ -14,6 +17,7 @@ import DeliverySummaryCards from '@/components/dispatcher/deliveries/DeliverySum
 import UnassignedDeliveryTable from '@/components/dispatcher/deliveries/UnassignedDeliveryTable';
 import DeliveryDetailsModal from '@/components/dispatcher/deliveries/DeliveryDetailsModal';
 import AssignCourierDialog from '@/components/dispatcher/deliveries/AssignCourierDialog';
+import AssignBatchCourierDialog from '@/components/dispatcher/deliveries/AssignBatchCourierDialog';
 import BranchDropoffDialog from '@/components/dispatcher/deliveries/BranchDropoffDialog';
 import OrderDispatchActionModal from '@/components/organization/branch-admin/OrderDispatchActionModal';
 import {
@@ -22,7 +26,7 @@ import {
   shouldIncludeOrderInOriginPickupQueue,
 } from '@/components/organization/branch-admin/parcel-dispatch-workflow';
 import { getCustomerOrders } from '@/api/services/orders.api';
-import type { PickupTaskDto } from '@/api/services/dispatch.api';
+import type { PickupBatchSummaryDto, PickupTaskDto } from '@/api/services/dispatch.api';
 import { useAuthStore } from '@/store/auth.store';
 import {
   mapDeliveryJobToUnassigned,
@@ -79,6 +83,9 @@ export default function UnassignedDeliveriesPage() {
     useState<UnassignedDelivery | null>(null);
   const [selectedAssignDelivery, setSelectedAssignDelivery] =
     useState<UnassignedDelivery | null>(null);
+  const [selectedAssignBatch, setSelectedAssignBatch] =
+    useState<PickupBatchSummaryDto | null>(null);
+  const [expandedBatchCodes, setExpandedBatchCodes] = useState<Record<string, boolean>>({});
   const [selectedActionModalOrderId, setSelectedActionModalOrderId] =
     useState<string | number | null>(null);
   const [branchDropoffOpen, setBranchDropoffOpen] = useState(false);
@@ -167,6 +174,8 @@ export default function UnassignedDeliveriesPage() {
           taskCode: `ORD-${order.id}`,
           orderId: Number(order.id),
           trackingNumber: order.trackingNumber,
+          batchId: order.batchId ? String(order.batchId) : undefined,
+          batchCode: order.batchCode || undefined,
           pickupMethod: isDropoff ? 'BRANCH_DROP_OFF' : 'COURIER_PICKUP',
           status:
             s === 'CONFIRMED' || s === 'CREATED'
@@ -214,6 +223,89 @@ export default function UnassignedDeliveriesPage() {
     () => openPickupTasks.filter((t) => t.status === 'PENDING_ASSIGNMENT').length,
     [openPickupTasks]
   );
+
+  const { pickupBatchGroups, individualPickupTasks } = useMemo(() => {
+    const grouped = new Map<string, PickupTaskDto[]>();
+    const singles: PickupTaskDto[] = [];
+
+    for (const task of openPickupTasks) {
+      const code = task.batchCode?.trim();
+      if (code) {
+        const list = grouped.get(code) ?? [];
+        list.push(task);
+        grouped.set(code, list);
+      } else {
+        singles.push(task);
+      }
+    }
+
+    const batches: PickupBatchSummaryDto[] = Array.from(grouped.entries()).map(([batchCode, tasks]) => {
+      const first = tasks[0];
+      let pendingCount = 0;
+      let assignedCount = 0;
+      let acceptedCount = 0;
+      let pickedUpCount = 0;
+      let totalWeightKg = 0;
+      let totalDeliveryFee = 0;
+      let totalCodAmount = 0;
+      let assignedCourierCode: string | undefined;
+      let assignedCourierName: string | undefined;
+
+      for (const t of tasks) {
+        if (t.status === 'PENDING_ASSIGNMENT') pendingCount++;
+        else if (t.status === 'ASSIGNED') assignedCount++;
+        else if (t.status === 'ACCEPTED') acceptedCount++;
+        else if (t.status === 'PICKED_UP' || t.status === 'BRANCH_RECEIVED') pickedUpCount++;
+        totalWeightKg += Number(t.weightKg ?? 0);
+        totalDeliveryFee += Number(t.deliveryFee ?? 0);
+        totalCodAmount += Number(t.codAmount ?? 0);
+        if (!assignedCourierName && t.assignedCourierName) {
+          assignedCourierCode = t.assignedCourierCode;
+          assignedCourierName = t.assignedCourierName;
+        }
+      }
+
+      const status =
+        pickedUpCount === tasks.length
+          ? 'PICKED_UP'
+          : pendingCount === tasks.length
+            ? 'PENDING_ASSIGNMENT'
+            : acceptedCount > 0 && pendingCount === 0 && assignedCount === 0
+              ? 'ACCEPTED'
+              : assignedCount > 0 && pendingCount === 0
+                ? 'ASSIGNED'
+                : 'PARTIAL';
+
+      return {
+        batchId: first.batchId,
+        batchCode,
+        originBranchId: first.originBranchId,
+        originBranchCode: first.originBranchCode,
+        originBranchName: first.originBranchName,
+        pickupMethod: first.pickupMethod,
+        status,
+        merchantName: first.merchantName,
+        senderName: first.senderName,
+        senderPhone: first.senderPhone,
+        pickupAddress: first.pickupAddress,
+        pickupCity: first.pickupCity,
+        parcelCount: tasks.length,
+        pendingCount,
+        assignedCount,
+        acceptedCount,
+        pickedUpCount,
+        totalWeightKg: Number(totalWeightKg.toFixed(2)),
+        totalDeliveryFee: Number(totalDeliveryFee.toFixed(2)),
+        totalCodAmount: Number(totalCodAmount.toFixed(2)),
+        assignedCourierCode,
+        assignedCourierName,
+        createdAt: first.createdAt,
+        tasks,
+      };
+    });
+
+    return { pickupBatchGroups: batches, individualPickupTasks: singles };
+  }, [openPickupTasks]);
 
   const metrics: DeliverySummaryMetrics = useMemo(() => {
     const couriers = couriersQuery.data || [];
@@ -371,7 +463,175 @@ export default function UnassignedDeliveriesPage() {
           onAssignCourier={(d) => setSelectedAssignDelivery(d)}
         />
       ) : (
-        <section className="dispatcher-table-card" aria-label="Pickup tasks and branch drop-offs">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+          {/* Merchant Bulk Pickup Batches (Single-Courier Assignment) */}
+          {pickupBatchGroups.length > 0 && (
+            <section className="dispatcher-table-card" aria-label="Merchant bulk pickup batches" style={{ padding: '1.1rem 1.25rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Layers size={17} style={{ color: '#2563eb' }} />
+                  <h2 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#0f172a' }}>
+                    Merchant Bulk Pickup Batches ({pickupBatchGroups.length})
+                  </h2>
+                </div>
+                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Assign 1 courier to collect all parcels in a merchant batch in a single stop
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {pickupBatchGroups.map((batch) => {
+                  const isDropoff =
+                    batch.pickupMethod === 'BRANCH_DROP_OFF' ||
+                    String(batch.pickupMethod) === 'BRANCH_DROPOFF';
+                  const canAssignBatch = !isDropoff && batch.pendingCount > 0;
+                  const isExpanded = Boolean(expandedBatchCodes[batch.batchCode]);
+
+                  return (
+                    <div
+                      key={batch.batchCode}
+                      style={{
+                        border: '1.5px solid #bfdbfe',
+                        borderRadius: '12px',
+                        background: '#f8fafc',
+                        padding: '0.95rem 1.05rem',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.85rem',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            <strong style={{ fontFamily: 'monospace', fontSize: '0.9rem', color: '#1d4ed8' }}>
+                              {batch.batchCode}
+                            </strong>
+                            <span className="dispatcher-status-badge dispatcher-status-badge--info">
+                              {batch.parcelCount} Parcel{batch.parcelCount === 1 ? '' : 's'}
+                            </span>
+                            <span className="dispatcher-status-badge dispatcher-status-badge--neutral">
+                              {Number(batch.totalWeightKg).toFixed(2)} kg total
+                            </span>
+                            <span
+                              className={`dispatcher-status-badge ${
+                                batch.status === 'PENDING_ASSIGNMENT'
+                                  ? 'dispatcher-status-badge--warning'
+                                  : 'dispatcher-status-badge--success'
+                              }`}
+                            >
+                              {batch.status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#0f172a' }}>
+                            {batch.merchantName || batch.senderName || 'Merchant Partner'} ·{' '}
+                            <span style={{ fontWeight: 500, color: '#475569' }}>
+                              {batch.pickupAddress}
+                              {batch.pickupCity ? `, ${batch.pickupCity}` : ''}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
+                            Origin: {batch.originBranchName || 'Origin Branch'}
+                            {batch.senderPhone ? ` · ${batch.senderPhone}` : ''}
+                            {batch.assignedCourierName ? (
+                              <span style={{ color: '#16a34a', fontWeight: 700 }}>
+                                {' '}· Assigned Courier: {batch.assignedCourierName}
+                                {batch.assignedCourierCode ? ` (${batch.assignedCourierCode})` : ''}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="dispatcher-action-btn-secondary"
+                            onClick={() =>
+                              setExpandedBatchCodes((prev) => ({
+                                ...prev,
+                                [batch.batchCode]: !prev[batch.batchCode],
+                              }))
+                            }
+                          >
+                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                            <span>{isExpanded ? 'Hide Parcels' : `View ${batch.parcelCount} Parcels`}</span>
+                          </button>
+
+                          {canAssignBatch && (
+                            <button
+                              type="button"
+                              className="dispatcher-btn-primary"
+                              onClick={() => setSelectedAssignBatch(batch)}
+                            >
+                              <Layers size={14} />
+                              <span>Assign 1 Courier ({batch.pendingCount} Parcels)</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isExpanded && (
+                        <div style={{ marginTop: '0.8rem', borderTop: '1px solid #e2e8f0', paddingTop: '0.7rem', overflowX: 'auto' }}>
+                          <table className="dispatcher-table" style={{ fontSize: '0.8rem' }}>
+                            <thead>
+                              <tr>
+                                <th>Tracking</th>
+                                <th>Recipient &amp; Destination</th>
+                                <th>Parcel</th>
+                                <th>Status</th>
+                                <th style={{ textAlign: 'right' }}>Manage</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {batch.tasks.map((t) => (
+                                <tr key={t.id}>
+                                  <td>
+                                    <span className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
+                                      {t.trackingNumber}
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <div style={{ fontWeight: 600, color: '#0f172a' }}>{t.recipientName || 'Recipient'}</div>
+                                    <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                                      {t.dropoffCity || t.dropoffAddress} ({t.destinationBranchName || 'Dest'})
+                                    </div>
+                                  </td>
+                                  <td>
+                                    {t.parcelCategory || 'Parcel'} · {t.weightKg ?? 0} kg
+                                  </td>
+                                  <td>
+                                    <span className="dispatcher-status-badge dispatcher-status-badge--neutral">
+                                      {t.status.replace(/_/g, ' ')}
+                                    </span>
+                                  </td>
+                                  <td style={{ textAlign: 'right' }}>
+                                    <button
+                                      type="button"
+                                      className="dispatcher-action-btn-secondary"
+                                      onClick={() => setSelectedActionModalOrderId(t.orderId ?? t.trackingNumber)}
+                                    >
+                                      Details
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Individual Pickup Tasks & Branch Drop-Offs */}
+          <section className="dispatcher-table-card" aria-label="Pickup tasks and branch drop-offs">
           <div className="dispatcher-table-wrapper">
             <table className="dispatcher-table">
               <thead>
@@ -390,14 +650,16 @@ export default function UnassignedDeliveriesPage() {
                       Loading pickup tasks...
                     </td>
                   </tr>
-                ) : openPickupTasks.length === 0 ? (
+                ) : individualPickupTasks.length === 0 ? (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', padding: '2.5rem', color: '#64748b' }}>
-                      No pending courier pickup tasks or awaiting branch drop-offs.
+                      {pickupBatchGroups.length > 0
+                        ? 'No individual pickup tasks — all open pickups are grouped in Merchant Bulk Batches above.'
+                        : 'No pending courier pickup tasks or awaiting branch drop-offs.'}
                     </td>
                   </tr>
                 ) : (
-                  openPickupTasks.map((task) => {
+                  individualPickupTasks.map((task) => {
                     const isDropoff =
                       task.pickupMethod === 'BRANCH_DROP_OFF' ||
                       String(task.pickupMethod) === 'BRANCH_DROPOFF';
@@ -509,7 +771,21 @@ export default function UnassignedDeliveriesPage() {
             </table>
           </div>
         </section>
+        </div>
       )}
+
+      {/* Single-Courier Batch Assignment Dialog */}
+      <AssignBatchCourierDialog
+        isOpen={selectedAssignBatch !== null}
+        batch={selectedAssignBatch}
+        onClose={() => setSelectedAssignBatch(null)}
+        onSuccess={(summary) => {
+          showToast(
+            `Batch ${summary.batchCode} (${summary.parcelCount} parcels) assigned to ${summary.assignedCourierName || 'courier'}.`
+          );
+          handleRefresh();
+        }}
+      />
 
       {/* Delivery Details Modal */}
       <DeliveryDetailsModal

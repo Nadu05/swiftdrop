@@ -202,6 +202,7 @@ export default function MerchantOrdersPage() {
       if (!q) return true;
       return Boolean(
         order.trackingNumber?.toLowerCase().includes(q) ||
+          order.batchCode?.toLowerCase().includes(q) ||
           order.dropoffContactName?.toLowerCase().includes(q) ||
           order.dropoffContactPhone?.toLowerCase().includes(q) ||
           order.dropoffCity?.toLowerCase().includes(q) ||
@@ -723,6 +724,11 @@ export default function MerchantOrdersPage() {
                               )}
                             </button>
                           </div>
+                          {order.batchCode && (
+                            <div className="merchant-bulk-order-badge" title="Merchant single-courier pickup batch">
+                              Batch: {order.batchCode}
+                            </div>
+                          )}
                         </td>
 
                         <td>

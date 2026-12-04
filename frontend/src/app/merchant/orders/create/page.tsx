@@ -20,6 +20,7 @@ import {
   Copy,
   CreditCard,
   Info,
+  Layers,
   MapPin,
   Package,
   PlusCircle,
@@ -641,12 +642,18 @@ export default function MerchantCreateOrderPage() {
           </div>
         </div>
 
-        {approvedApp && (
-          <div className="merchant-create-header__badge">
-            <span className="merchant-create-header__badge-dot" aria-hidden="true" />
-            <span>{approvedApp.businessName}</span>
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          <Link href="/merchant/orders/bulk" className="merchant-bulk-btn merchant-bulk-btn--secondary">
+            <Layers className="h-4 w-4" />
+            <span>Bulk Orders</span>
+          </Link>
+          {approvedApp && (
+            <div className="merchant-create-header__badge">
+              <span className="merchant-create-header__badge-dot" aria-hidden="true" />
+              <span>{approvedApp.businessName}</span>
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Server Error Alert */}

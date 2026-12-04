@@ -40,6 +40,37 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @PostMapping({"/api/v1/orders/bulk/quote", "/orders/bulk/quote", "/bulk/quote"})
+    @Operation(summary = "Generate authoritative delivery pricing quotes for a merchant bulk order batch")
+    public ResponseEntity<BulkOrderQuoteResponse> generateBulkQuote(
+            @Valid @RequestBody CreateBulkOrderRequest request) {
+        return ResponseEntity.ok(orderService.generateBulkQuote(request));
+    }
+
+    @PostMapping({"/api/v1/orders/bulk", "/orders/bulk", "/bulk"})
+    @Operation(summary = "Create multiple merchant delivery orders atomically in a single pickup batch")
+    public ResponseEntity<BulkOrderResponse> createBulkOrders(
+            @Valid @RequestBody CreateBulkOrderRequest request,
+            @AuthenticationPrincipal OrderUserPrincipal principal) {
+        BulkOrderResponse created = orderService.createBulkOrders(request, principal);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping({"/api/v1/orders/batches", "/orders/batches", "/batches"})
+    @Operation(summary = "List merchant bulk order batches for the authenticated merchant or admin")
+    public ResponseEntity<List<BulkOrderResponse>> listMerchantBatches(
+            @AuthenticationPrincipal OrderUserPrincipal principal) {
+        return ResponseEntity.ok(orderService.listMerchantBatches(principal));
+    }
+
+    @GetMapping({"/api/v1/orders/batches/{batchCode}", "/orders/batches/{batchCode}", "/batches/{batchCode}"})
+    @Operation(summary = "Retrieve details and individual orders for a specific merchant bulk order batch")
+    public ResponseEntity<BulkOrderResponse> getMerchantBatch(
+            @PathVariable String batchCode,
+            @AuthenticationPrincipal OrderUserPrincipal principal) {
+        return ResponseEntity.ok(orderService.getMerchantBatch(batchCode, principal));
+    }
+
     @GetMapping({"/api/v1/orders", "/orders", "/", ""})
     @Operation(summary = "List delivery orders scoped by caller role (CUSTOMER, MERCHANT, DISPATCHER, ADMIN)")
     public ResponseEntity<List<DeliveryOrderResponse>> listOrders(

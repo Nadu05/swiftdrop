@@ -7,6 +7,8 @@ public class PickupTaskDto {
     private String taskCode;
     private String orderId;
     private String trackingNumber;
+    private String batchId;
+    private String batchCode;
     private String pickupMethod;
     private String status;
     private String priority;
@@ -383,6 +385,22 @@ public class PickupTaskDto {
 
     public void setCreatedAt(String createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(String batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

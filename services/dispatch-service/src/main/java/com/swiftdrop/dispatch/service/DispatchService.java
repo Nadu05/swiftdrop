@@ -305,17 +305,26 @@ public class DispatchService {
                         pickupTaskRepository.save(task);
                     } else if (existingTaskOpt.isPresent()) {
                         PickupTask existingTask = existingTaskOpt.get();
+                        boolean changed = false;
+                        if (existingTask.getBatchCode() == null && orderInfo.getBatchCode() != null && !orderInfo.getBatchCode().isBlank()) {
+                            existingTask.setBatchCode(orderInfo.getBatchCode().trim());
+                            existingTask.setBatchId(orderInfo.getBatchId());
+                            changed = true;
+                        }
                         if ("AT_ORIGIN_BRANCH".equals(status)
                                 && existingTask.getStatus() != PickupTaskStatus.PICKED_UP
                                 && existingTask.getStatus() != PickupTaskStatus.BRANCH_RECEIVED) {
                             existingTask.setStatus(method == PickupMethod.BRANCH_DROPOFF
                                     ? PickupTaskStatus.BRANCH_RECEIVED
                                     : PickupTaskStatus.PICKED_UP);
-                            pickupTaskRepository.save(existingTask);
+                            changed = true;
                         } else if ("PICKED_UP".equals(status)
                                 && existingTask.getStatus() != PickupTaskStatus.PICKED_UP
                                 && existingTask.getStatus() != PickupTaskStatus.BRANCH_RECEIVED) {
                             existingTask.setStatus(PickupTaskStatus.PICKED_UP);
+                            changed = true;
+                        }
+                        if (changed) {
                             pickupTaskRepository.save(existingTask);
                         }
                     }
@@ -545,6 +554,7 @@ public class DispatchService {
         assignment.setAssignmentCode(generateUniqueCode("ASN-", assignmentRepository::existsByAssignmentCodeIgnoreCase));
         assignment.setTaskType(AssignmentTaskType.PICKUP);
         assignment.setPickupTask(pickupTask);
+        assignment.setBatchCode(pickupTask.getBatchCode());
         assignment.setOrderId(pickupTask.getOrderId());
         assignment.setTrackingNumber(pickupTask.getTrackingNumber());
         assignment.setBranchId(pickupTask.getOriginBranchId());
@@ -611,6 +621,417 @@ public class DispatchService {
         );
 
         return toAssignmentRecordDto(savedAssignment);
+    }
+
+    // =========================================================================
+    // 3B. MERCHANT BULK PICKUP BATCHES (SINGLE-COURIER BATCH ASSIGNMENT & PICKUP)
+    // =========================================================================
+
+    @Transactional
+    public List<PickupBatchSummaryDto> listPickupBatches(
+            Long branchIdFilter,
+            String statusFilter,
+            DispatchUserPrincipal principal) {
+        requireDispatcherOrAdmin(principal, "Only DISPATCHER or ADMIN can list merchant pickup batches");
+        Long effectiveBranchId = resolveScopedBranchId(principal, branchIdFilter);
+        reconcileBranchOrdersFromOrderService(effectiveBranchId);
+
+        List<PickupTask> batchTasks = effectiveBranchId != null
+                ? pickupTaskRepository.findByOriginBranchIdAndBatchCodeIsNotNullOrderByCreatedAtDesc(effectiveBranchId)
+                : pickupTaskRepository.findByBatchCodeIsNotNullOrderByCreatedAtDesc();
+
+        Map<String, List<PickupTask>> grouped = new LinkedHashMap<>();
+        for (PickupTask task : batchTasks) {
+            if (task.getBatchCode() == null || task.getBatchCode().isBlank()) {
+                continue;
+            }
+            if (task.getStatus() == PickupTaskStatus.CANCELLED) {
+                continue;
+            }
+            grouped.computeIfAbsent(task.getBatchCode().trim().toUpperCase(), k -> new ArrayList<>()).add(task);
+        }
+
+        List<PickupBatchSummaryDto> result = new ArrayList<>();
+        for (List<PickupTask> tasksInBatch : grouped.values()) {
+            PickupBatchSummaryDto summary = toPickupBatchSummaryDto(tasksInBatch);
+            if (statusFilter == null || statusFilter.isBlank() || "ALL".equalsIgnoreCase(statusFilter)
+                    || summary.getStatus().equalsIgnoreCase(statusFilter.trim())) {
+                result.add(summary);
+            }
+        }
+        return result;
+    }
+
+    @Transactional
+    public PickupBatchSummaryDto assignCourierToPickupBatch(
+            String batchCode,
+            AssignBatchCourierRequest request,
+            DispatchUserPrincipal principal) {
+        requireDispatcherOrAdmin(principal, "Only DISPATCHER or ADMIN roles can assign couriers to pickup batches");
+
+        if (batchCode == null || batchCode.isBlank()) {
+            throw new IllegalArgumentException("batchCode is required");
+        }
+        String normalizedBatchCode = batchCode.trim();
+        Long scopedBranch = resolveScopedBranchId(principal, null);
+        reconcileBranchOrdersFromOrderService(scopedBranch);
+
+        List<PickupTask> allBatchTasks = pickupTaskRepository.findByBatchCodeIgnoreCaseOrderByIdAsc(normalizedBatchCode);
+        if (allBatchTasks.isEmpty()) {
+            throw new ResourceNotFoundException("Pickup batch not found: " + normalizedBatchCode);
+        }
+
+        List<PickupTask> pendingTasks = allBatchTasks.stream()
+                .filter(t -> t.getStatus() == PickupTaskStatus.PENDING_ASSIGNMENT)
+                .toList();
+        if (pendingTasks.isEmpty()) {
+            throw new DispatchValidationException(
+                    "INVALID_BATCH_STATE",
+                    "Pickup batch " + normalizedBatchCode + " has no pending pickup tasks left to assign"
+            );
+        }
+
+        boolean hasBranchDropoff = pendingTasks.stream()
+                .anyMatch(t -> t.getPickupMethod() == PickupMethod.BRANCH_DROPOFF);
+        if (hasBranchDropoff) {
+            throw new DispatchValidationException(
+                    "BRANCH_DROPOFF_NO_PICKUP_TASK",
+                    "Cannot assign a pickup courier to a branch drop-off batch"
+            );
+        }
+
+        Long originBranchId = pendingTasks.get(0).getOriginBranchId();
+        enforceBranchAccess(principal, originBranchId, "assign pickup batch in branch " + originBranchId);
+
+        CourierProfileEntity courier = resolveCourier(request.getCourierId());
+        BigDecimal totalBatchWeight = pendingTasks.stream()
+                .map(t -> t.getWeightKg() != null ? t.getWeightKg() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        // Validate single courier eligibility against origin branch, capacity (1 batch = 1 pickup stop),
+        // and TOTAL weight of all parcels in the batch.
+        validateCourierEligibilityForTask(courier, originBranchId, totalBatchWeight, principal);
+
+        LocalDateTime now = LocalDateTime.now();
+        String assignedByName = principal.email() != null ? principal.email() : "Branch Dispatcher";
+        String reason = request.getReason() != null && !request.getReason().isBlank()
+                ? request.getReason().trim()
+                : "Single-courier batch pickup assignment (" + pendingTasks.size() + " parcels, " + totalBatchWeight + " kg)";
+        String actorRole = principal.isAdmin() ? "ADMIN" : "DISPATCHER";
+
+        for (PickupTask pickupTask : pendingTasks) {
+            CourierAssignment assignment = new CourierAssignment();
+            assignment.setAssignmentCode(generateUniqueCode("ASN-", assignmentRepository::existsByAssignmentCodeIgnoreCase));
+            assignment.setTaskType(AssignmentTaskType.PICKUP);
+            assignment.setPickupTask(pickupTask);
+            assignment.setBatchCode(pickupTask.getBatchCode());
+            assignment.setOrderId(pickupTask.getOrderId());
+            assignment.setTrackingNumber(pickupTask.getTrackingNumber());
+            assignment.setBranchId(pickupTask.getOriginBranchId());
+            assignment.setBranchCode(pickupTask.getOriginBranchCode());
+            assignment.setBranchName(pickupTask.getOriginBranchName());
+            assignment.setCourier(courier);
+            assignment.setStatus(AssignmentStatus.ASSIGNED);
+            assignment.setPriority(request.getPriority() != null
+                    ? DeliveryPriority.fromValue(request.getPriority())
+                    : pickupTask.getPriority());
+            assignment.setNotes(request.getNotes() != null && !request.getNotes().isBlank()
+                    ? request.getNotes().trim()
+                    : pickupTask.getHandlingNotes());
+            assignment.setAssignedByUserId(principal.userId());
+            assignment.setAssignedByName(assignedByName);
+            assignment.setAssignedAt(now);
+
+            AssignmentHistoryRecord historyEntry = new AssignmentHistoryRecord();
+            historyEntry.setToCourierId(courier.getId());
+            historyEntry.setToCourierName(courier.getName());
+            historyEntry.setReason(reason);
+            historyEntry.setAssignedBy(assignedByName);
+            historyEntry.setRecordedAt(now);
+            assignment.addHistoryEntry(historyEntry);
+
+            pickupTask.setStatus(PickupTaskStatus.ASSIGNED);
+            pickupTask.setAssignedCourierId(courier.getId());
+            pickupTask.setAssignedCourierCode(courier.getCourierCode());
+            pickupTask.setAssignedCourierName(courier.getName());
+            pickupTaskRepository.save(pickupTask);
+
+            CourierAssignment savedAssignment = assignmentRepository.save(assignment);
+
+            OrderStatusTransitionPayload statusPayload = new OrderStatusTransitionPayload(
+                    "PICKUP_ASSIGNED",
+                    pickupTask.getOriginBranchName(),
+                    "Courier " + courier.getName() + " (" + courier.getCourierCode()
+                            + ") assigned for merchant batch pickup (" + pickupTask.getBatchCode() + ")"
+            );
+            statusPayload.setCourierId(courier.getCourierCode());
+            statusPayload.setCourierName(courier.getName());
+            statusPayload.setCourierPhone(courier.getPhone());
+            statusPayload.setCourierVehicle(courier.getVehicleType().getDisplayName());
+            orderServiceClient.notifyStatusTransition(
+                    pickupTask.getOrderId(),
+                    statusPayload,
+                    principal.userId(),
+                    actorRole
+            );
+
+            eventPublisher.publishEvent(
+                    "dispatch.courier.assigned",
+                    "CourierAssigned",
+                    Map.of(
+                            "assignmentType", "PICKUP",
+                            "batchCode", pickupTask.getBatchCode(),
+                            "assignmentCode", savedAssignment.getAssignmentCode(),
+                            "taskCode", pickupTask.getTaskCode(),
+                            "orderId", pickupTask.getOrderId(),
+                            "trackingNumber", pickupTask.getTrackingNumber(),
+                            "courierCode", courier.getCourierCode(),
+                            "courierName", courier.getName()
+                    )
+            );
+        }
+
+        refreshCourierAvailabilityStatus(courier);
+
+        List<PickupTask> updatedTasks = pickupTaskRepository.findByBatchCodeIgnoreCaseOrderByIdAsc(normalizedBatchCode);
+        return toPickupBatchSummaryDto(updatedTasks);
+    }
+
+    @Transactional
+    public List<DeliveryJobDto> acceptPickupBatch(String batchCode, DispatchUserPrincipal principal) {
+        if (principal == null || (!principal.isCourier() && !principal.isAdmin())) {
+            throw new AccessDeniedException("Only the assigned courier may accept a pickup batch");
+        }
+        if (batchCode == null || batchCode.isBlank()) {
+            throw new IllegalArgumentException("batchCode is required");
+        }
+        String normalizedBatchCode = batchCode.trim();
+
+        List<CourierAssignment> assignments;
+        if (principal.isCourier() && !principal.isAdmin()) {
+            CourierProfileEntity courier = resolveOrProvisionCurrentCourier(principal);
+            assignments = assignmentRepository.findByCourierIdAndBatchCodeIgnoreCaseOrderByIdAsc(
+                    courier.getId(), normalizedBatchCode
+            );
+        } else {
+            assignments = assignmentRepository.findByBatchCodeIgnoreCaseOrderByIdAsc(normalizedBatchCode);
+        }
+
+        List<CourierAssignment> acceptable = assignments.stream()
+                .filter(a -> a.getTaskType() == AssignmentTaskType.PICKUP)
+                .filter(a -> a.getStatus() == AssignmentStatus.ASSIGNED || a.getStatus() == AssignmentStatus.REASSIGNED)
+                .toList();
+
+        if (acceptable.isEmpty()) {
+            throw new DispatchValidationException(
+                    "INVALID_BATCH_STATE",
+                    "No assigned pickup tasks in batch " + normalizedBatchCode + " are awaiting acceptance"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<DeliveryJobDto> results = new ArrayList<>();
+        for (CourierAssignment assignment : acceptable) {
+            verifyCourierOrDispatcherAccess(assignment, principal);
+            assignment.setStatus(AssignmentStatus.ACCEPTED);
+            assignment.setAcceptedAt(now);
+            if (assignment.getPickupTask() != null) {
+                PickupTask pt = assignment.getPickupTask();
+                pt.setStatus(PickupTaskStatus.ACCEPTED);
+                pickupTaskRepository.save(pt);
+            }
+            CourierAssignment saved = assignmentRepository.save(assignment);
+            results.add(toCourierJobDtoFromAssignment(saved));
+        }
+        return results;
+    }
+
+    @Transactional
+    public List<DeliveryJobDto> markPickupBatchPickedUp(String batchCode, DispatchUserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication is required to confirm batch pickup");
+        }
+        if (batchCode == null || batchCode.isBlank()) {
+            throw new IllegalArgumentException("batchCode is required");
+        }
+        String normalizedBatchCode = batchCode.trim();
+
+        List<CourierAssignment> assignments;
+        if (principal.isCourier() && !principal.isAdmin() && !principal.isDispatcher()) {
+            CourierProfileEntity courier = resolveOrProvisionCurrentCourier(principal);
+            assignments = assignmentRepository.findByCourierIdAndBatchCodeIgnoreCaseOrderByIdAsc(
+                    courier.getId(), normalizedBatchCode
+            );
+        } else {
+            assignments = assignmentRepository.findByBatchCodeIgnoreCaseOrderByIdAsc(normalizedBatchCode);
+        }
+
+        List<CourierAssignment> openPickups = assignments.stream()
+                .filter(a -> a.getTaskType() == AssignmentTaskType.PICKUP && a.getPickupTask() != null)
+                .filter(a -> a.getStatus() == AssignmentStatus.ACCEPTED
+                        || a.getStatus() == AssignmentStatus.ASSIGNED
+                        || a.getStatus() == AssignmentStatus.REASSIGNED)
+                .toList();
+
+        if (openPickups.isEmpty()) {
+            throw new DispatchValidationException(
+                    "INVALID_BATCH_STATE",
+                    "No open pickup tasks found in batch " + normalizedBatchCode + " to mark as picked up"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        String actorRole = principal.isAdmin() ? "ADMIN" : (principal.isDispatcher() ? "DISPATCHER" : "COURIER");
+        CourierProfileEntity courier = openPickups.get(0).getCourier();
+        List<DeliveryJobDto> results = new ArrayList<>();
+
+        for (CourierAssignment assignment : openPickups) {
+            verifyCourierOrDispatcherAccess(assignment, principal);
+            PickupTask pickupTask = assignment.getPickupTask();
+            pickupTask.setStatus(PickupTaskStatus.PICKED_UP);
+            pickupTask.setPickedUpAt(now);
+            pickupTask.setCompletedAt(now);
+            pickupTaskRepository.save(pickupTask);
+
+            assignment.setStatus(AssignmentStatus.DELIVERED);
+            if (assignment.getAcceptedAt() == null) {
+                assignment.setAcceptedAt(now);
+            }
+            assignment.setPickedUpAt(now);
+            assignment.setCompletedAt(now);
+            CourierAssignment saved = assignmentRepository.save(assignment);
+
+            OrderStatusTransitionPayload pickedUpPayload = new OrderStatusTransitionPayload(
+                    "PICKED_UP",
+                    pickupTask.getPickupAddress(),
+                    "Parcel collected in merchant batch pickup (" + normalizedBatchCode + ") by courier "
+                            + courier.getName() + " (" + courier.getCourierCode() + ")"
+            );
+            pickedUpPayload.setCourierId(courier.getCourierCode());
+            pickedUpPayload.setCourierName(courier.getName());
+            orderServiceClient.notifyStatusTransition(pickupTask.getOrderId(), pickedUpPayload, principal.userId(), actorRole);
+
+            eventPublisher.publishEvent(
+                    "dispatch.parcel.picked_up",
+                    "ParcelPickedUp",
+                    Map.of(
+                            "batchCode", normalizedBatchCode,
+                            "assignmentCode", saved.getAssignmentCode(),
+                            "taskCode", pickupTask.getTaskCode(),
+                            "orderId", pickupTask.getOrderId(),
+                            "trackingNumber", pickupTask.getTrackingNumber(),
+                            "courierCode", courier.getCourierCode(),
+                            "courierName", courier.getName()
+                    )
+            );
+
+            if (pickupTask.isSameBranch()) {
+                if (!deliveryJobRepository.existsByOrderId(pickupTask.getOrderId())) {
+                    DeliveryJob sameBranchJob = buildDeliveryJobFromPickupTask(pickupTask);
+                    deliveryJobRepository.save(sameBranchJob);
+                }
+            } else {
+                OrderStatusTransitionPayload originBranchPayload = new OrderStatusTransitionPayload(
+                        "AT_ORIGIN_BRANCH",
+                        pickupTask.getOriginBranchName(),
+                        "Parcel from batch " + normalizedBatchCode + " handed over to origin branch (" + pickupTask.getOriginBranchName() + ")"
+                );
+                orderServiceClient.notifyStatusTransition(pickupTask.getOrderId(), originBranchPayload, principal.userId(), actorRole);
+
+                eventPublisher.publishEvent(
+                        "dispatch.parcel.received_at_branch",
+                        "ParcelReceivedAtBranch",
+                        Map.of(
+                                "batchCode", normalizedBatchCode,
+                                "taskCode", pickupTask.getTaskCode(),
+                                "orderId", pickupTask.getOrderId(),
+                                "trackingNumber", pickupTask.getTrackingNumber(),
+                                "branchId", pickupTask.getOriginBranchId(),
+                                "branchName", pickupTask.getOriginBranchName() != null ? pickupTask.getOriginBranchName() : "",
+                                "pickupMethod", "COURIER_PICKUP",
+                                "courierCode", courier.getCourierCode()
+                        )
+                );
+            }
+
+            results.add(toCourierJobDtoFromAssignment(saved));
+        }
+
+        courier.setCompletedToday(courier.getCompletedToday() + openPickups.size());
+        courier.setTotalCompletedLifetime(courier.getTotalCompletedLifetime() + openPickups.size());
+        courier.setLastActiveAt(now);
+        courierRepository.save(courier);
+        refreshCourierAvailabilityStatus(courier);
+
+        return results;
+    }
+
+    private PickupBatchSummaryDto toPickupBatchSummaryDto(List<PickupTask> tasksInBatch) {
+        PickupTask first = tasksInBatch.get(0);
+        PickupBatchSummaryDto dto = new PickupBatchSummaryDto();
+        dto.setBatchId(first.getBatchId());
+        dto.setBatchCode(first.getBatchCode());
+        dto.setOriginBranchId(first.getOriginBranchId());
+        dto.setOriginBranchCode(first.getOriginBranchCode());
+        dto.setOriginBranchName(first.getOriginBranchName());
+        dto.setPickupMethod(first.getPickupMethod().name());
+        dto.setMerchantName(first.getMerchantName());
+        dto.setSenderName(first.getSenderName());
+        dto.setSenderPhone(first.getSenderPhone());
+        dto.setPickupAddress(first.getPickupAddress());
+        dto.setPickupCity(first.getPickupCity());
+        dto.setCreatedAt(first.getCreatedAt() != null ? first.getCreatedAt().toString() : null);
+
+        int pending = 0;
+        int assigned = 0;
+        int accepted = 0;
+        int pickedUp = 0;
+        BigDecimal totalWeight = BigDecimal.ZERO;
+        BigDecimal totalFee = BigDecimal.ZERO;
+        BigDecimal totalCod = BigDecimal.ZERO;
+
+        for (PickupTask t : tasksInBatch) {
+            switch (t.getStatus()) {
+                case PENDING_ASSIGNMENT -> pending++;
+                case ASSIGNED -> assigned++;
+                case ACCEPTED -> accepted++;
+                case PICKED_UP, BRANCH_RECEIVED -> pickedUp++;
+                default -> { }
+            }
+            if (t.getWeightKg() != null) totalWeight = totalWeight.add(t.getWeightKg());
+            if (t.getDeliveryFee() != null) totalFee = totalFee.add(t.getDeliveryFee());
+            if (t.getCodAmount() != null) totalCod = totalCod.add(t.getCodAmount());
+            if (dto.getAssignedCourierId() == null && t.getAssignedCourierId() != null) {
+                dto.setAssignedCourierId(t.getAssignedCourierId());
+                dto.setAssignedCourierCode(t.getAssignedCourierCode());
+                dto.setAssignedCourierName(t.getAssignedCourierName());
+            }
+        }
+
+        dto.setParcelCount(tasksInBatch.size());
+        dto.setPendingCount(pending);
+        dto.setAssignedCount(assigned);
+        dto.setAcceptedCount(accepted);
+        dto.setPickedUpCount(pickedUp);
+        dto.setTotalWeightKg(totalWeight.setScale(2, RoundingMode.HALF_UP));
+        dto.setTotalDeliveryFee(totalFee.setScale(2, RoundingMode.HALF_UP));
+        dto.setTotalCodAmount(totalCod.setScale(2, RoundingMode.HALF_UP));
+
+        if (pickedUp == tasksInBatch.size()) {
+            dto.setStatus("PICKED_UP");
+        } else if (pending == tasksInBatch.size()) {
+            dto.setStatus("PENDING_ASSIGNMENT");
+        } else if (accepted > 0 && pending == 0 && assigned == 0) {
+            dto.setStatus("ACCEPTED");
+        } else if (assigned > 0 && pending == 0) {
+            dto.setStatus("ASSIGNED");
+        } else {
+            dto.setStatus("PARTIAL");
+        }
+
+        dto.setTasks(tasksInBatch.stream().map(this::toPickupTaskDto).toList());
+        return dto;
     }
 
     private AssignmentRecordDto assignCourierToDeliveryJob(
@@ -1930,6 +2351,8 @@ public class DispatchService {
         task.setTaskCode("PKP-" + (10000 + random.nextInt(90000)));
         task.setOrderId(order.resolvedOrderId());
         task.setTrackingNumber(order.getTrackingNumber() != null ? order.getTrackingNumber() : "SD-" + (10000 + random.nextInt(90000)));
+        task.setBatchId(order.getBatchId());
+        task.setBatchCode(order.getBatchCode());
         task.setPickupMethod(method);
         task.setStatus(PickupTaskStatus.PENDING_ASSIGNMENT);
         task.setPriority(DeliveryPriority.fromValue(priorityRaw));
@@ -2171,6 +2594,8 @@ public class DispatchService {
         dto.setTaskCode(t.getTaskCode());
         dto.setOrderId(t.getOrderId());
         dto.setTrackingNumber(t.getTrackingNumber());
+        dto.setBatchId(t.getBatchId());
+        dto.setBatchCode(t.getBatchCode());
         dto.setPickupMethod(t.getPickupMethod().name());
         dto.setStatus(t.getStatus().name());
         dto.setPriority(t.getPriority().name());
@@ -2309,6 +2734,7 @@ public class DispatchService {
     private DeliveryJobDto toCourierJobDtoFromAssignment(CourierAssignment a) {
         if (a.getDeliveryJob() != null) {
             DeliveryJobDto dto = toDeliveryJobDto(a.getDeliveryJob(), a);
+            dto.setTaskType(AssignmentTaskType.DELIVERY.name());
             String courierStatus = a.getStatus() == AssignmentStatus.REASSIGNED
                     ? AssignmentStatus.ASSIGNED.name()
                     : a.getStatus().name();
@@ -2327,6 +2753,9 @@ public class DispatchService {
         dto.setAssignmentId(a.getAssignmentCode());
         dto.setOrderId(a.getOrderId());
         dto.setTrackingNumber(a.getTrackingNumber());
+        dto.setTaskType(AssignmentTaskType.PICKUP.name());
+        dto.setBatchId(pt != null ? pt.getBatchId() : null);
+        dto.setBatchCode(a.getBatchCode() != null ? a.getBatchCode() : (pt != null ? pt.getBatchCode() : null));
         dto.setStatus(a.getStatus() == AssignmentStatus.REASSIGNED ? "ASSIGNED" : a.getStatus().name());
         dto.setPriority(a.getPriority().name());
         dto.setBranchId(a.getBranchId());
@@ -2369,6 +2798,7 @@ public class DispatchService {
         dto.setDeliveryJobId(a.getDeliveryJob() != null ? a.getDeliveryJob().getId() : null);
         dto.setOrderId(a.getOrderId());
         dto.setTrackingNumber(a.getTrackingNumber());
+        dto.setBatchCode(a.getBatchCode());
         dto.setBranchId(a.getBranchId());
         dto.setBranchCode(a.getBranchCode());
         dto.setBranchName(a.getBranchName());

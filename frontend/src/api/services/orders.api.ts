@@ -4,6 +4,9 @@ import type {
   OrderQuoteResponse,
   CreateOrderRequest,
   CreateOrderResponse,
+  CreateBulkOrderRequest,
+  BulkOrderQuoteResponse,
+  BulkOrderResponse,
   DeliveryOrder,
   PublicTrackingResponse,
 } from '@/types/order.types';
@@ -134,6 +137,64 @@ export async function createOrder(
       error,
       'Failed to create delivery order. Please verify your booking details and try again.'
     );
+  }
+}
+
+/**
+ * Fetch authoritative batch delivery quotes for multiple customer orders from a single merchant pickup location.
+ * Endpoint: POST /api/v1/orders/bulk/quote
+ */
+export async function getBulkOrderQuote(
+  bulkRequest: CreateBulkOrderRequest
+): Promise<BulkOrderQuoteResponse> {
+  try {
+    const response = await apiClient.post<BulkOrderQuoteResponse>(
+      '/api/v1/orders/bulk/quote',
+      bulkRequest
+    );
+    return response.data;
+  } catch (error: any) {
+    throw normalizeOrderApiError(
+      error,
+      'Failed to calculate bulk delivery quotation. Please check the postal codes and weights.'
+    );
+  }
+}
+
+/**
+ * Submit multiple merchant delivery orders atomically under a shared pickup batch code.
+ * Endpoint: POST /api/v1/orders/bulk
+ */
+export async function createBulkOrders(
+  bulkRequest: CreateBulkOrderRequest
+): Promise<BulkOrderResponse> {
+  try {
+    const response = await apiClient.post<BulkOrderResponse>(
+      '/api/v1/orders/bulk',
+      bulkRequest
+    );
+    return response.data;
+  } catch (error: any) {
+    throw normalizeOrderApiError(
+      error,
+      'Failed to create bulk delivery orders. Please check every order row and try again.'
+    );
+  }
+}
+
+/**
+ * Fetch merchant bulk order batches for the authenticated merchant.
+ * Endpoint: GET /api/v1/orders/batches
+ */
+export async function getMerchantBatches(): Promise<BulkOrderResponse[]> {
+  try {
+    const response = await apiClient.get<BulkOrderResponse[]>('/api/v1/orders/batches');
+    return Array.isArray(response.data) ? response.data : [];
+  } catch (error: any) {
+    if (error?.response?.status === 401 || error?.response?.status === 403 || error?.response?.status === 404) {
+      return [];
+    }
+    throw normalizeOrderApiError(error, 'Failed to load merchant bulk batches.');
   }
 }
 

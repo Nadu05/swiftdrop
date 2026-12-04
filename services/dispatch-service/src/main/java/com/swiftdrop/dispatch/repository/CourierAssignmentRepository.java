@@ -30,7 +30,11 @@ public interface CourierAssignmentRepository extends JpaRepository<CourierAssign
 
     List<CourierAssignment> findByReturnTaskIdOrderByAssignedAtDesc(Long returnTaskId);
 
-    @Query("SELECT COUNT(a) FROM CourierAssignment a WHERE a.courier.id = :courierId AND a.status IN :activeStatuses")
+    List<CourierAssignment> findByBatchCodeIgnoreCaseOrderByIdAsc(String batchCode);
+
+    List<CourierAssignment> findByCourierIdAndBatchCodeIgnoreCaseOrderByIdAsc(Long courierId, String batchCode);
+
+    @Query("SELECT COUNT(DISTINCT COALESCE(a.batchCode, a.assignmentCode)) FROM CourierAssignment a WHERE a.courier.id = :courierId AND a.status IN :activeStatuses")
     long countByCourierIdAndStatusIn(
             @Param("courierId") Long courierId,
             @Param("activeStatuses") Collection<AssignmentStatus> activeStatuses

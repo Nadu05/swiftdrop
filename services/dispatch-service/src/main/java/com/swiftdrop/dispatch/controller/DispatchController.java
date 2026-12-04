@@ -46,6 +46,28 @@ public class DispatchController {
         return ResponseEntity.ok(dispatchService.listPickupTasks(branchId, status, principal));
     }
 
+    @GetMapping({"/api/v1/dispatch/pickup-batches", "/pickup-batches"})
+    @Operation(summary = "List merchant bulk pickup batches within the dispatcher's branch scope")
+    public ResponseEntity<List<PickupBatchSummaryDto>> listPickupBatches(
+            @RequestParam(required = false) Long branchId,
+            @RequestParam(required = false) String status,
+            @AuthenticationPrincipal DispatchUserPrincipal principal) {
+        return ResponseEntity.ok(dispatchService.listPickupBatches(branchId, status, principal));
+    }
+
+    @PostMapping({
+            "/api/v1/dispatch/pickup-batches/{batchCode}/assign",
+            "/pickup-batches/{batchCode}/assign"
+    })
+    @Operation(summary = "Assign a single eligible courier to pick up all pending orders in a merchant bulk batch")
+    public ResponseEntity<PickupBatchSummaryDto> assignCourierToPickupBatch(
+            @PathVariable String batchCode,
+            @Valid @RequestBody AssignBatchCourierRequest request,
+            @AuthenticationPrincipal DispatchUserPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(dispatchService.assignCourierToPickupBatch(batchCode, request, principal));
+    }
+
     @PostMapping({"/api/v1/dispatch/branch-dropoff", "/branch-dropoff"})
     @Operation(summary = "Confirm direct branch drop-off parcel receipt without creating a courier pickup task")
     public ResponseEntity<PickupTaskDto> confirmBranchDropoff(
@@ -168,6 +190,28 @@ public class DispatchController {
             @PathVariable String id,
             @AuthenticationPrincipal DispatchUserPrincipal principal) {
         return ResponseEntity.ok(dispatchService.markPickedUp(id, principal));
+    }
+
+    @PostMapping({
+            "/api/v1/dispatch/couriers/me/pickup-batches/{batchCode}/accept",
+            "/couriers/me/pickup-batches/{batchCode}/accept"
+    })
+    @Operation(summary = "Courier accepts all assigned pickup parcels in a merchant bulk batch at once")
+    public ResponseEntity<List<DeliveryJobDto>> acceptMyPickupBatch(
+            @PathVariable String batchCode,
+            @AuthenticationPrincipal DispatchUserPrincipal principal) {
+        return ResponseEntity.ok(dispatchService.acceptPickupBatch(batchCode, principal));
+    }
+
+    @PostMapping({
+            "/api/v1/dispatch/couriers/me/pickup-batches/{batchCode}/pickup",
+            "/couriers/me/pickup-batches/{batchCode}/pickup"
+    })
+    @Operation(summary = "Courier confirms all parcels in a merchant bulk pickup batch have been collected at once")
+    public ResponseEntity<List<DeliveryJobDto>> markMyPickupBatchPickedUp(
+            @PathVariable String batchCode,
+            @AuthenticationPrincipal DispatchUserPrincipal principal) {
+        return ResponseEntity.ok(dispatchService.markPickupBatchPickedUp(batchCode, principal));
     }
 
     @PostMapping({
