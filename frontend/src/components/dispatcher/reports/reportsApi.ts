@@ -177,7 +177,7 @@ export async function fetchReportsData(
     dispatchApi.getPickupTasks(),
     dispatchApi.getCouriers(),
     dispatchApi.getExceptions(),
-    getBranches().catch(() => [] as BranchResponse[]),
+    getBranches(),
   ]);
 
   const { start, end } = getDateWindow(filters);

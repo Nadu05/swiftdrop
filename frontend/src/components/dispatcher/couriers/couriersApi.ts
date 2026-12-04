@@ -46,9 +46,9 @@ export function mapCourierProfileToFleetRecord(dto: CourierProfileDto): CourierP
     maxCapacity: Number(dto.maxCapacity ?? 8),
     completedToday: Number(dto.completedToday ?? 0),
     totalCompletedLifetime: Number(dto.totalCompletedLifetime ?? 0),
-    rating: Number(dto.rating ?? 5),
-    shiftStart: dto.shiftStart || '08:00 AM',
-    lastActive: dto.lastActive || 'Active',
+    rating: dto.rating != null ? Number(dto.rating) : null,
+    shiftStart: dto.shiftStart || null,
+    lastActive: dto.lastActive || null,
     assignedOrders: (dto.assignedOrders || []).map((o) => ({
       orderId: String(o.orderId),
       trackingNumber: o.trackingNumber || '—',

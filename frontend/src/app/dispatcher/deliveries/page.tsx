@@ -175,7 +175,7 @@ export default function UnassignedDeliveriesPage() {
                 ? 'ASSIGNED'
                 : 'PICKED_UP',
           priority: 'NORMAL',
-          originBranchId: order.originBranchId || effectiveBranchId || 1,
+          originBranchId: order.originBranchId ?? effectiveBranchId ?? undefined,
           originBranchName: order.originBranchName,
           destinationBranchId: order.destinationBranchId,
           destinationBranchName: order.destinationBranchName,

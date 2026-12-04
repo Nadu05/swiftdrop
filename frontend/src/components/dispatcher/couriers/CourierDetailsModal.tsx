@@ -166,7 +166,7 @@ export default function CourierDetailsModal({
 
             <div className="dispatcher-courier-rating-badge">
               <Star size={14} fill="#d97706" color="#d97706" aria-hidden="true" />
-              <span>{courier.rating.toFixed(1)} / 5.0</span>
+              <span>{courier.rating !== null ? `${courier.rating.toFixed(1)} / 5.0` : 'No rating'}</span>
             </div>
           </div>
 
@@ -316,12 +316,12 @@ export default function CourierDetailsModal({
             <div className="dispatcher-details-grid">
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Shift Start Time</span>
-                <span className="dispatcher-details-value">{courier.shiftStart}</span>
+                <span className="dispatcher-details-value">{courier.shiftStart || '—'}</span>
               </div>
 
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Last Active Telemetry</span>
-                <span className="dispatcher-details-value text-slate-700">{courier.lastActive}</span>
+                <span className="dispatcher-details-value text-slate-700">{courier.lastActive || '—'}</span>
               </div>
             </div>
           </div>

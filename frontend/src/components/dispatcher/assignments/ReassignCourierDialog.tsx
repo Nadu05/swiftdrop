@@ -51,7 +51,7 @@ export default function ReassignCourierDialog({
     setError(null);
     setStep('form');
 
-    // Create a mock delivery envelope to fetch availability for the destination
+    // Build delivery lookup envelope from the real assignment record (let backend resolve parcel weight by orderId)
     const deliveryEnvelope: UnassignedDelivery = {
       orderId: assignment.orderId,
       recipientName: assignment.recipient.name,
@@ -61,7 +61,7 @@ export default function ReassignCourierDialog({
       merchantName: assignment.merchantName,
       orderDate: assignment.assignedDate,
       priority: assignment.priority,
-      parcelInfo: { weightKg: 1.5, packageType: 'Parcel' },
+      parcelInfo: { weightKg: 0, packageType: 'Parcel' },
     };
 
     setIsLoadingCouriers(true);

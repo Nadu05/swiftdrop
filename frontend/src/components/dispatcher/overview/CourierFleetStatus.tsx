@@ -52,6 +52,8 @@ export default function CourierFleetStatus({
   const onRouteCount = couriers.filter((c) => c.status === 'ON_DELIVERY').length;
   const onBreakCount = couriers.filter((c) => c.status === 'BREAK').length;
   const totalActive = availableCount + onRouteCount + onBreakCount;
+  const activeCapacityPct =
+    couriers.length > 0 ? Math.round((totalActive / couriers.length) * 100) : 0;
 
   return (
     <div className="dispatcher-card">
@@ -74,7 +76,7 @@ export default function CourierFleetStatus({
           </span>
           <span className="dispatcher-fleet-capacity__badge">
             <ShieldCheck size={14} className="text-emerald-600" aria-hidden="true" />
-            86% Capacity
+            {activeCapacityPct}% Capacity
           </span>
         </div>
 

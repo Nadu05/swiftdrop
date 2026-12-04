@@ -122,7 +122,7 @@ export default function BranchPerformance({
                   <div
                     className="dispatcher-branch-bar-fill"
                     style={{
-                      width: `${Math.min(100, Math.max(10, b.onTimeRate))}%`,
+                      width: `${Math.min(100, Math.max(0, b.onTimeRate))}%`,
                       backgroundColor: barColor,
                     }}
                   />

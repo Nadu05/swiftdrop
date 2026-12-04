@@ -3,9 +3,20 @@
 import Link from 'next/link';
 import { Bell, Building2, Shield, User } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { useDispatchBranches } from '@/hooks/api/use-dispatch';
 
 export default function DispatcherSettingsPage() {
   const user = useAuthStore((s) => s.user);
+  const branchesQuery = useDispatchBranches();
+  const assignedBranch =
+    user?.branchId != null
+      ? (branchesQuery.data || []).find((b) => b.id === user.branchId)
+      : undefined;
+  const assignedHubDisplay = assignedBranch
+    ? `${assignedBranch.name} (${assignedBranch.code})`
+    : user?.branchId
+      ? `Branch #${user.branchId}`
+      : 'All Active Hubs';
 
   return (
     <div className="dispatcher-overview">
@@ -61,9 +72,9 @@ export default function DispatcherSettingsPage() {
           </div>
           <div style={{ padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.825rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
-              <span style={{ color: '#64748b' }}>Assigned Hub ID</span>
+              <span style={{ color: '#64748b' }}>Assigned Hub</span>
               <span style={{ fontWeight: 600, color: '#0f172a' }}>
-                {user?.branchId ? `Branch #${user.branchId}` : 'All Active Hubs'}
+                {assignedHubDisplay}
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
