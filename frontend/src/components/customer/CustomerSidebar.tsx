@@ -179,57 +179,50 @@ function CustomerSidebar({
   return (
     <>
       <div
-        style={{
-          marginTop: 'auto',
-          padding: '1rem 0 0 0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
-        }}
+        className={`dispatcher-sidebar__overlay${isOpen ? ' dispatcher-sidebar__overlay--visible' : ''}`}
+        onClick={handleClose}
+        aria-hidden="true"
+      />
+
+      <aside
+        id={id}
+        className={`dispatcher-sidebar customer-sidebar${isOpen ? ' dispatcher-sidebar--open' : ''}`}
+        aria-label="Customer sidebar"
       >
-        {user ? (
-          <button
-            type="button"
-            onClick={() => logoutMutation.mutate()}
-            disabled={logoutMutation.isPending}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem',
-              padding: '0.45rem 0.75rem',
-              borderRadius: '6px',
-              background: 'transparent',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
-              color: '#38bdf8',
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'background 0.15s ease',
-            }}
-          >
-            <LogOut size={14} />
-            <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}</span>
-          </button>
-        ) : (
+        <div className="dispatcher-sidebar__header">
           <Link
-            href="/login"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem',
-              padding: '0.6rem',
-              borderRadius: '8px',
-              background: '#2563eb',
-              color: '#ffffff',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
+            href={dashboardHref}
+            className="dispatcher-sidebar__brand"
+            aria-label="SwiftDrop Customer Portal – go to dashboard"
+            onClick={handleNavigate}
           >
-            <LogIn size={15} />
-            <span>Sign In</span>
+            <span
+              className="dispatcher-sidebar__logo"
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)',
+                boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              aria-hidden="true"
+            >
+              <Box size={20} color="#ffffff" strokeWidth={2.4} />
+            </span>
+            <span className="dispatcher-sidebar__brand-text">
+              <span className="dispatcher-sidebar__brand-name">
+                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
+              </span>
+              <span
+                className="dispatcher-sidebar__brand-subtitle"
+                style={{ color: '#38bdf8', fontWeight: 700 }}
+              >
+                CUSTOMER PORTAL
+              </span>
+            </span>
           </Link>
 
           <button

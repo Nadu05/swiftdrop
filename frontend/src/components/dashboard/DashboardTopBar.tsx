@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
 import {
   useDispatcherNotifications,
+  useMarkAllDispatcherNotificationsRead,
   useMarkDispatcherNotificationRead,
 } from '@/hooks/api/use-dispatcher-notifications';
 import {
@@ -126,17 +127,7 @@ export function DashboardTopBar({
   });
 
   const markReadMutation = useMarkDispatcherNotificationRead();
-
-  const markAllReadMutation = useMutation({
-    mutationFn: async (items: NotificationItemDto[]) => {
-      await Promise.allSettled(
-        items.map((item) => notificationsApi.markAsRead(item.notificationCode || item.id))
-      );
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'me'] });
-    },
-  });
+  const markAllReadMutation = useMarkAllDispatcherNotificationsRead();
 
   const unreadNotifications = notifications.filter((n) => !n.readAt);
 
