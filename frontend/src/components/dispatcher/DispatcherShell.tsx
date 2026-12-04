@@ -105,6 +105,7 @@ export default function DispatcherShell({ children }: { children: React.ReactNod
             theme="light"
             onMobileMenuToggle={toggleSidebar}
             mobileMenuButtonRef={menuButtonRef}
+            notificationsHref="/dispatcher/notifications"
           />
           <main id={MAIN_ID} className="dispatcher-shell__main" tabIndex={-1}>
             {children}

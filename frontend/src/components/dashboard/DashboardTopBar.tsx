@@ -31,6 +31,8 @@ interface DashboardTopBarProps {
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
   mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
+  /** When provided, clicking the bell navigates directly to this route instead of opening the dropdown. */
+  notificationsHref?: string;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -59,6 +61,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   pickups: 'Pickups',
   deliveries: 'Deliveries',
   history: 'History',
+  'delivery-history': 'Delivery History',
+  'active-deliveries': 'Active Deliveries',
+  assignments: 'Assignments',
+  reports: 'Reports & Analytics',
+  notifications: 'Notifications',
   health: 'Service Health',
   'api-tester': 'API Diagnostics',
   customers: 'Customers',
@@ -69,6 +76,7 @@ export function DashboardTopBar({
   theme = 'dark',
   onMobileMenuToggle,
   mobileMenuButtonRef,
+  notificationsHref,
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
   const queryClient = useQueryClient();
@@ -178,7 +186,26 @@ export function DashboardTopBar({
 
       {/* Right: Notifications, User Menu */}
       <div className="sd-topbar__right">
-        {/* Notification Dropdown */}
+        {/* Notification Bell: direct link when notificationsHref is provided, otherwise legacy dropdown */}
+        {notificationsHref ? (
+          <Link
+            href={notificationsHref}
+            aria-label={
+              unreadNotifications.length > 0
+                ? `Notifications (${unreadNotifications.length} unread)`
+                : 'Notifications'
+            }
+            title="View Notifications"
+            className="sd-topbar__icon-btn"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotifications.length > 0 && (
+              <span className="sd-topbar__badge-counter">
+                {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+              </span>
+            )}
+          </Link>
+        ) : (
         <div className="relative" ref={notifRef}>
           <button
             type="button"
@@ -270,6 +297,7 @@ export function DashboardTopBar({
             </div>
           )}
         </div>
+        )}
 
         {/* User Profile Dropdown */}
         {user ? (

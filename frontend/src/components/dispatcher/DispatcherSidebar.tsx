@@ -5,8 +5,10 @@ import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { useDispatcherNotifications } from '@/hooks/api/use-dispatcher-notifications';
 import {
   ArrowLeftRight,
+  Bell,
   Bike,
   ChartColumn,
   ClipboardList,
@@ -51,6 +53,7 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
       { label: 'Active Deliveries', href: '/dispatcher/active-deliveries', icon: Truck },
       { label: 'Inter-Branch Transfers', href: '/dispatcher/transfers', icon: ArrowLeftRight },
       { label: 'Delivery History', href: '/dispatcher/delivery-history', icon: History },
+      { label: 'Notifications', href: '/dispatcher/notifications', icon: Bell },
     ],
   },
   {
@@ -135,6 +138,7 @@ function DispatcherSidebar({
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const user = useAuthStore((s) => s.user);
+  const { unreadCount } = useDispatcherNotifications();
   const displayName = user?.fullName || 'Dispatch Operations';
   const displayRole = user?.roles?.join(', ') || 'DISPATCHER';
 
@@ -147,16 +151,26 @@ function DispatcherSidebar({
 
   const renderLink = ({ label, href, icon: Icon }: NavItem) => {
     const isActive = href === activeHref;
+    const isNotifications = href === '/dispatcher/notifications';
+    const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
     return (
       <Link
         href={href}
         className={`dispatcher-sidebar__link${isActive ? ' dispatcher-sidebar__link--active' : ''}`}
         aria-current={isActive ? 'page' : undefined}
-        title={label}
+        title={isNotifications && unreadCount > 0 ? `${label} (${unreadCount} unread)` : label}
         onClick={onNavigate}
       >
         <Icon className="dispatcher-sidebar__icon" size={17} aria-hidden="true" />
         <span className="dispatcher-sidebar__label">{label}</span>
+        {isNotifications && unreadCount > 0 && (
+          <span
+            className="dispatcher-sidebar__badge"
+            aria-label={`${unreadCount} unread notifications`}
+          >
+            {badgeLabel}
+          </span>
+        )}
       </Link>
     );
   };
