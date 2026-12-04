@@ -22,7 +22,7 @@ const SERVICES: readonly ServiceItem[] = [
     title: 'Personal Delivery',
     description: 'Send parcels with easy booking and tracking.',
     ctaLabel: 'Book a Delivery',
-    href: '/book',
+    href: '/login',
     imageSrc: '/images/services/personal-delivery.jpg',
     imageAlt: 'Courier handing a cardboard parcel to a customer at a residential doorstep',
   },

@@ -1,8 +1,6 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 import { JOURNEY_STAGES } from './journey-data';
 import {
   buildRoute,
@@ -200,20 +198,6 @@ export function HowItWorksSection() {
               slotClassName={`${styles.stageSlotLeft} ${styles.row5}`}
               stageRef={setStageRef(4)}
             />
-          </div>
-        </div>
-
-        {/* Final Call to Action */}
-        <div className={styles.ctaWrap}>
-          <p className={styles.ctaPrompt}>Ready to send a parcel? Book a delivery.</p>
-          <div className={styles.ctaActions}>
-            <Link href="/book" className={styles.ctaPrimary}>
-              <span>Book a Delivery</span>
-              <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-            <Link href="/tracking" className={styles.ctaSecondary}>
-              <span>Track a Parcel</span>
-            </Link>
           </div>
         </div>
       </div>
