@@ -87,7 +87,7 @@ export default function AdminLayout({
   };
 
   const sidebarContent = (
-    <aside className="w-64 min-w-[256px] bg-[#0b1329] border-r border-blue-500/20 flex flex-col justify-between p-5 min-h-screen">
+    <aside className="w-64 min-w-[256px] bg-[#07101e] border-r border-sky-400/15 flex flex-col justify-between p-5 min-h-screen">
       <div>
         {/* Brand */}
         <div className="flex items-center justify-between px-2 pb-6 border-b border-white/10">
@@ -130,13 +130,13 @@ export default function AdminLayout({
                       onClick={() => setMobileOpen(false)}
                       className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
                         active
-                          ? 'bg-blue-600/20 text-white font-semibold border-l-[3px] border-sky-400 pl-[11px]'
+                          ? 'bg-[#1d68ed] text-white font-semibold shadow-md shadow-[#1d68ed]/30'
                           : 'text-slate-400 hover:text-white hover:bg-white/5'
                       }`}
                     >
                       <Icon
                         className={`h-4 w-4 ${
-                          active ? 'text-sky-400' : 'text-slate-400'
+                          active ? 'text-white' : 'text-slate-400'
                         }`}
                       />
                       <span>{item.name}</span>
@@ -152,7 +152,7 @@ export default function AdminLayout({
       {/* Bottom: Admin identity + Sign out */}
       <div className="pt-4 border-t border-white/10 space-y-3">
         {user && (
-          <div className="p-3 rounded-xl bg-slate-900/80 border border-blue-500/20">
+          <div className="p-3 rounded-xl bg-[#0c1a30] border border-sky-400/20">
             <div className="text-xs font-bold text-white truncate">{user.fullName}</div>
             <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
             <div className="mt-2 flex flex-wrap gap-1">

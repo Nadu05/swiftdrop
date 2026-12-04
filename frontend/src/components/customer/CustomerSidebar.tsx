@@ -124,8 +124,8 @@ export default function CustomerSidebar() {
                     borderRadius: '10px',
                     fontSize: '0.875rem',
                     fontWeight: active ? 600 : 500,
-                    color: active ? '#ffffff' : '#8fa0be',
-                    background: active ? '#1d68f2' : 'transparent',
+                    color: active ? '#ffffff' : '#94a3b8',
+                    background: active ? 'var(--sd-brand-primary)' : 'transparent',
                     textDecoration: 'none',
                     transition: 'all 0.15s ease',
                   }}
@@ -186,7 +186,7 @@ export default function CustomerSidebar() {
                   fontSize: '0.875rem',
                   fontWeight: 600,
                   color: '#ffffff',
-                  background: '#1d68f2',
+                  background: 'var(--sd-brand-primary)',
                   textDecoration: 'none',
                 }}
               >
@@ -271,8 +271,8 @@ export default function CustomerSidebar() {
                 padding: '0.45rem 0.75rem',
                 borderRadius: '6px',
                 background: 'transparent',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                color: '#38bdf8',
+                border: '1px solid var(--sd-brand-border-blue)',
+                color: 'var(--sd-brand-accent)',
                 fontSize: '0.78rem',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -293,7 +293,7 @@ export default function CustomerSidebar() {
               gap: '0.45rem',
               padding: '0.6rem',
               borderRadius: '8px',
-              background: '#2563eb',
+              background: 'var(--sd-brand-primary)',
               color: '#ffffff',
               fontSize: '0.8rem',
               fontWeight: 600,
@@ -354,7 +354,7 @@ export default function CustomerSidebar() {
           top: 0,
           display: 'flex',
           flexDirection: 'column',
-          background: '#0b1329',
+          background: 'var(--sd-brand-navy)',
           borderRight: '1px solid rgba(255, 255, 255, 0.06)',
           padding: '1.5rem 1rem 1.5rem 1rem',
         }}
