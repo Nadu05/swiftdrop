@@ -295,21 +295,6 @@ export default function BranchFleetOverview() {
             Courier &amp; Dispatcher Overview
           </h1>
         </div>
-
-        <div className="org-page-header__actions">
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadFleetData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Telemetry'}</span>
-          </button>
-        </div>
       </header>
 
       {/* 5 Required Summary Cards */}

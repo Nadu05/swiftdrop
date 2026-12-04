@@ -664,19 +664,6 @@ export default function BranchStaffManagement() {
         <div className="org-page-header__actions">
           <button
             type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadStaffData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-
-          <button
-            type="button"
             className="org-btn org-btn--primary"
             onClick={handleOpenCreateModal}
             disabled={!effectiveBranchId && selectableBranches.length === 0}

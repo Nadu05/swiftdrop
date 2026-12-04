@@ -13,9 +13,9 @@ import {
   Settings,
   KeyRound,
   ShieldCheck,
+  CheckCheck,
   CheckCircle2,
   Menu,
-  ExternalLink,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
@@ -115,6 +115,17 @@ export function DashboardTopBar({
     },
   });
 
+  const markAllReadMutation = useMutation({
+    mutationFn: async (items: NotificationItemDto[]) => {
+      await Promise.allSettled(
+        items.map((item) => notificationsApi.markAsRead(item.notificationCode || item.id))
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'me'] });
+    },
+  });
+
   const unreadNotifications = notifications.filter((n) => !n.readAt);
 
   // Compute breadcrumb trail
@@ -202,17 +213,28 @@ export function DashboardTopBar({
                       : `${unreadNotifications.length} unread alert(s)`}
                   </p>
                 </div>
-                <Link
-                  href="/tracking"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 inline-flex items-center gap-1"
-                >
-                  Track Parcel
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
+                {unreadNotifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markAllReadMutation.mutate(unreadNotifications)}
+                    disabled={markAllReadMutation.isPending}
+                    title="Mark all notifications as read"
+                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    <span>{markAllReadMutation.isPending ? 'Marking…' : 'Mark all read'}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+              <div
+                className="divide-y divide-slate-100 dark:divide-white/5"
+                style={{
+                  maxHeight: '360px',
+                  overflowY: 'auto',
+                  overscrollBehavior: 'contain',
+                }}
+              >
                 {notificationsUnavailable ? (
                   <div className="p-4 text-center text-xs text-amber-500">
                     Notification Service is currently unavailable. Live alerts will resume automatically when online.
@@ -222,7 +244,7 @@ export function DashboardTopBar({
                     No notifications yet. Delivery status updates will appear here.
                   </div>
                 ) : (
-                  notifications.slice(0, 8).map((item) => {
+                  notifications.map((item) => {
                     const isUnread = !item.readAt;
                     return (
                       <div
