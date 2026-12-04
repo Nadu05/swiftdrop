@@ -5,13 +5,13 @@ import { usePathname } from 'next/navigation';
 import { memo, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bike,
   History,
   LayoutDashboard,
   Layers,
   LogOut,
   Navigation,
   Package,
+  Truck,
   User,
   Wallet,
   X,
@@ -140,28 +140,25 @@ function CourierSidebar({
             <span
               className="dispatcher-sidebar__logo"
               style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-                boxShadow: '0 0 16px rgba(2, 132, 199, 0.4)',
+                width: '34px',
+                height: '34px',
+                borderRadius: '9px',
+                background: '#2563eb',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
               aria-hidden="true"
             >
-              <Bike size={20} color="#ffffff" strokeWidth={2.4} />
+              <Truck size={18} color="#ffffff" strokeWidth={2.2} />
             </span>
             <span className="dispatcher-sidebar__brand-text">
-              <span className="dispatcher-sidebar__brand-name">
-                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
-              </span>
+              <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
               <span
                 className="dispatcher-sidebar__brand-subtitle"
-                style={{ color: '#38bdf8', fontWeight: 700 }}
+                style={{ color: '#94a3b8', fontWeight: 600 }}
               >
-                COURIER PORTAL
+                Courier Portal
               </span>
             </span>
           </Link>
@@ -224,7 +221,7 @@ function CourierSidebar({
             <div
               className="dispatcher-sidebar__profile-avatar"
               style={{
-                background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
+                background: '#1e3a8a',
                 color: '#ffffff',
                 fontWeight: 700,
               }}

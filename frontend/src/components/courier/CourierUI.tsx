@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Loader2, Navigation, Package } from 'lucide-react';
-import type { CourierJobPriority, CourierJobStatus } from '@/types/courier.types';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowDownLeft,
+  Bike,
+  Loader2,
+  Navigation,
+  Package,
+  Truck,
+} from 'lucide-react';
+import type { CourierJobPriority, CourierJobStatus, CourierProfile } from '@/types/courier.types';
 
 /* Unified UI components for the Courier portal, built on SwiftDrop's shared design system */
 
@@ -152,13 +161,26 @@ export function PageHeader({
   );
 }
 
+export function VehicleIcon({
+  vehicleType,
+  size = 14,
+}: {
+  vehicleType?: CourierProfile['vehicleType'] | string;
+  size?: number;
+}) {
+  if (vehicleType === 'Van') {
+    return <Truck size={size} aria-hidden="true" />;
+  }
+  return <Bike size={size} aria-hidden="true" />;
+}
+
 export function StatCard({
   label,
   value,
   hint,
   icon,
-  iconBg = '#eff6ff',
-  iconColor = '#2563eb',
+  iconBg = '#f1f5f9',
+  iconColor = '#475569',
 }: {
   label: string;
   value: ReactNode;
@@ -168,23 +190,21 @@ export function StatCard({
   iconColor?: string;
 }) {
   return (
-    <article className="dispatcher-stats-card">
-      <div className="dispatcher-stats-card__top">
-        <div className="dispatcher-stats-card__info">
-          <span className="dispatcher-stats-card__title">{label}</span>
-          <div className="dispatcher-stats-card__value">{value}</div>
+    <article className="cr-kpi-card">
+      <div className="cr-kpi-card__top">
+        <div>
+          <span className="cr-kpi-card__label">{label}</span>
+          <div className="cr-kpi-card__value">{value}</div>
         </div>
         <div
-          className="dispatcher-stats-card__icon-wrapper"
+          className="cr-kpi-card__icon"
           style={{ backgroundColor: iconBg, color: iconColor }}
           aria-hidden="true"
         >
           {icon}
         </div>
       </div>
-      <div className="dispatcher-stats-card__bottom">
-        <span className="dispatcher-stats-card__desc">{hint}</span>
-      </div>
+      <span className="cr-kpi-card__hint">{hint}</span>
     </article>
   );
 }
