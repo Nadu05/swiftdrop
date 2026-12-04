@@ -14,16 +14,20 @@ import {
   LogOut,
   LogIn,
   Home,
+  Bell,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
 import { useCurrentUser, useLogout } from '@/hooks/api/use-auth';
 import { getDashboardRouteForRole, resolvePrimaryRole } from '@/lib/auth/role-resolver';
+import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
 
 const customerNavItems = [
   { name: 'Dashboard', href: '/customer/dashboard', icon: LayoutGrid },
   { name: 'Create Delivery', href: '/book', icon: PlusCircle },
   { name: 'My Bookings', href: '/bookings', icon: Package },
   { name: 'Track Parcel', href: '/tracking', icon: Compass },
+  { name: 'Notifications', href: '/customer/notifications', icon: Bell },
   { name: 'My Profile', href: '/customer/profile', icon: User },
 ];
 
@@ -39,6 +43,16 @@ export default function CustomerSidebar() {
   const activeRole = useAuthStore((s) => s.activeRole);
   const logoutMutation = useLogout();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Same query as the top bar bell, so the unread badge stays in step with it.
+  const { data: notifications = [] } = useQuery<NotificationItemDto[]>({
+    queryKey: ['notifications', 'me', user?.userId],
+    queryFn: () => notificationsApi.getMyNotifications(),
+    enabled: !!user?.userId,
+    staleTime: 45_000,
+    retry: false,
+  });
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
 
   const primaryRole = resolvePrimaryRole(user, activeRole);
   const dashboardHref = user ? getDashboardRouteForRole(primaryRole) : '/';
@@ -59,6 +73,9 @@ export default function CustomerSidebar() {
     }
     if (href === '/tracking') {
       return pathname.startsWith('/tracking');
+    }
+    if (href === '/customer/notifications') {
+      return pathname.startsWith('/customer/notifications');
     }
     if (href === '/customer/profile') {
       return pathname === '/customer/profile';
@@ -95,6 +112,11 @@ export default function CustomerSidebar() {
                 >
                   <Icon className="cust-sb__icon" size={17} aria-hidden="true" />
                   <span className="cust-sb__label">{item.name}</span>
+                  {item.href === '/customer/notifications' && unreadCount > 0 && (
+                    <span className="cust-sb__badge" aria-label={`${unreadCount} unread`}>
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
                 </Link>
               );
             })
@@ -300,6 +322,22 @@ export default function CustomerSidebar() {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+
+        .cust-sb__badge {
+          margin-left: auto;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 22px;
+          height: 20px;
+          padding: 0 0.4rem;
+          border-radius: 9999px;
+          background: #2963f0;
+          color: #ffffff;
+          font-size: 0.7rem;
+          font-weight: 700;
+          flex-shrink: 0;
         }
 
         .cust-sb__link:hover {

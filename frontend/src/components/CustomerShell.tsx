@@ -15,6 +15,7 @@ import '@/app/customer/customer-shell.css';
  * - Booking Form (/book, /book/confirmation)
  * - Customer Bookings & History (/bookings, /bookings/[id], /bookings/[id]/receipt)
  * - Live Tracking (/tracking)
+ * - Customer Notifications (/customer/notifications)
  * - Customer Profile (/customer/profile)
  */
 export default function CustomerShell({
@@ -26,7 +27,11 @@ export default function CustomerShell({
     <div className="customer-app-shell">
       <CustomerSidebar />
       <div className="flex-1 flex flex-col min-w-0">
-        <DashboardTopBar portalLabel="Customer Portal" theme="light" />
+        <DashboardTopBar
+          portalLabel="Customer Portal"
+          theme="light"
+          notificationsHref="/customer/notifications"
+        />
         <main className="main-content customer-main-content flex-1">
           {children}
         </main>

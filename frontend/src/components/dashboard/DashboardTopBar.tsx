@@ -30,12 +30,15 @@ interface DashboardTopBarProps {
   portalLabel?: string;
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
+  /** When set, the bell links to this notifications page instead of opening the dropdown. */
+  notificationsHref?: string;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
   customer: 'Customer',
   merchant: 'Business',
   courier: 'Courier',
+  notifications: 'Notifications',
   dispatcher: 'Dispatcher',
   branch: 'Branch Operations',
   admin: 'Administration',
@@ -67,6 +70,7 @@ export function DashboardTopBar({
   portalLabel,
   theme = 'dark',
   onMobileMenuToggle,
+  notificationsHref,
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
   const queryClient = useQueryClient();
@@ -177,21 +181,36 @@ export function DashboardTopBar({
       <div className="sd-topbar__right">
         {/* Notification Dropdown */}
         <div className="relative" ref={notifRef}>
-          <button
-            type="button"
-            onClick={() => setNotifOpen((prev) => !prev)}
-            aria-label="Notifications"
-            className="sd-topbar__icon-btn"
-          >
-            <Bell className="h-4 w-4" />
-            {unreadNotifications.length > 0 && (
-              <span className="sd-topbar__badge-counter">
-                {unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}
-              </span>
-            )}
-          </button>
+          {notificationsHref ? (
+            <Link
+              href={notificationsHref}
+              aria-label="Notifications"
+              className="sd-topbar__icon-btn inline-flex items-center justify-center"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotifications.length > 0 && (
+                <span className="sd-topbar__badge-counter">
+                  {unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}
+                </span>
+              )}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNotifOpen((prev) => !prev)}
+              aria-label="Notifications"
+              className="sd-topbar__icon-btn"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadNotifications.length > 0 && (
+                <span className="sd-topbar__badge-counter">
+                  {unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}
+                </span>
+              )}
+            </button>
+          )}
 
-          {notifOpen && (
+          {notifOpen && !notificationsHref && (
             <div className="sd-topbar__dropdown w-80 sm:w-96">
               <div className="sd-topbar__dropdown-header flex items-center justify-between">
                 <div>
