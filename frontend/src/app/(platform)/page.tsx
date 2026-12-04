@@ -28,6 +28,7 @@ import { OurServicesSection } from '@/components/landing/services/OurServicesSec
 import { MerchantsSection } from '@/components/landing/merchants/MerchantsSection';
 import { ServiceCoverageSection } from '@/components/landing/coverage/ServiceCoverageSection';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
+import { LandingFooter } from '@/components/landing/footer/LandingFooter';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -76,7 +77,6 @@ export default function SwiftDropLandingPage() {
             <a href="#how-it-works" style={navLinkStyle}>How It Works</a>
             <a href="#branches" style={navLinkStyle}>Branches</a>
             <a href="#merchants" style={navLinkStyle}>Merchants</a>
-            <a href="#support" style={navLinkStyle}>Support</a>
           </nav>
 
           {/* Action Buttons */}
@@ -107,7 +107,6 @@ export default function SwiftDropLandingPage() {
             <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>How It Works</a>
             <a href="#branches" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Branches</a>
             <a href="#merchants" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Merchants</a>
-            <a href="#support" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Support</a>
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
               <Link href="/register" style={{ ...registerBtnStyle, flex: 1, textAlign: 'center' }}>
                 Register
@@ -186,22 +185,7 @@ export default function SwiftDropLandingPage() {
       <MerchantsSection />
 
       {/* ─── Footer ───────────────────────────────────────────────────────── */}
-      <footer id="support" style={footerStyle}>
-        <div style={footerContainerStyle}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <SwiftDropLogo size={36} borderRadius={8} />
-            <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff' }}>SwiftDrop</span>
-          </div>
-          <p style={{ color: '#64748b', fontSize: '0.8rem', margin: 0 }}>
-            &copy; {new Date().getFullYear()} SwiftDrop Logistics (Pvt) Ltd. All rights reserved.
-          </p>
-          <div style={{ display: 'flex', gap: '1.5rem', fontSize: '0.8rem', color: '#94a3b8' }}>
-            <Link href="/tracking" style={footerLinkStyle}>Track Parcel</Link>
-            <Link href="/login" style={footerLinkStyle}>Staff Portal</Link>
-            <Link href="/merchant-register" style={footerLinkStyle}>Merchant Onboarding</Link>
-          </div>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   );
 }
