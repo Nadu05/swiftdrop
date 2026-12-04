@@ -1,11 +1,12 @@
 /* ============================================================================
- * SwiftDrop Dispatcher Portal — Modern Enterprise Design System
+ * SwiftDrop Dispatcher Portal — Enterprise Design System
  * Scoped strictly to .dispatcher-shell and .dispatcher-modal-overlay.
- * Palette:
- *   Navy: #14243B | Blue: #2563EB | Teal: #0F9F8F | Bg: #F8FAFC
- *   Surface: #FFFFFF | Text: #172033 | Secondary: #64748B | Border: #E2E8F0
- * Typography: Inter (26px page titles, 18px section titles, 30px KPI values,
- *   14px body & table content, 12.5px table headings, 14px sidebar & buttons)
+ * Typography: Standardized to Organization Dashboard scale
+ *   Font Family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif
+ *   Monospace:   'JetBrains Mono', monospace
+ *   Scale: 1.75rem/800 page titles, 1rem/700 card titles, 1.6rem/800 KPI values,
+ *          0.8125rem body & table cells, 0.72rem/700 uppercase table headers,
+ *          0.8125rem/600 buttons, 0.74rem/700 status badges, 0.875rem/500 sidebar links
  * ============================================================================ */
 
 .dispatcher-shell {
@@ -47,8 +48,8 @@
   --org-focus-ring: var(--dp-focus-ring);
   --org-transition: 0.16s ease;
 
-  font-family: var(--font-dispatcher-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 14px;
+  font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 1rem;
   line-height: 1.5;
   background-color: var(--dp-bg);
   color: var(--dp-text);
@@ -57,8 +58,9 @@
 }
 
 .dispatcher-modal-overlay {
-  font-family: var(--font-dispatcher-inter), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  font-size: 14px;
+  font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
   color: #172033;
   z-index: 1000;
   background-color: rgba(20, 36, 59, 0.52);
@@ -490,19 +492,20 @@
 }
 
 .dispatcher-shell .dispatcher-overview__title {
-  font-size: 1.625rem; /* 26px */
-  font-weight: 700;
+  font-size: 1.75rem; /* 28px — matches .org-page-header__title */
+  font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--dp-text);
-  line-height: 1.25;
+  line-height: 1.2;
   margin: 0;
 }
 
 .dispatcher-shell .dispatcher-overview__subtitle {
-  font-size: 0.875rem; /* 14px */
+  font-size: 0.875rem; /* 14px — matches .org-page-header__subtitle */
+  font-weight: 400;
   color: var(--dp-text-muted);
   margin: 0;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .dispatcher-shell .dispatcher-overview__actions {
@@ -522,8 +525,8 @@
   border: 1px solid var(--dp-border);
   background: var(--dp-surface);
   color: var(--dp-text-secondary);
-  font-size: 0.8125rem; /* 13px */
-  font-weight: 500;
+  font-size: 0.75rem; /* 12px — matches .org-timestamp-badge */
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -544,8 +547,9 @@
   background-color: #2563EB;
   background-image: none;
   color: #FFFFFF;
-  font-size: 0.875rem; /* 14px */
-  font-weight: 600;
+  font-family: inherit;
+  font-size: 0.85rem; /* 13.6px — matches .org-btn--add-branch / .org-btn--submit */
+  font-weight: 700;
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -591,7 +595,8 @@
   border: 1px solid #CBD5E1;
   background-color: #FFFFFF;
   color: #172033;
-  font-size: 0.84375rem; /* 13.5px */
+  font-family: inherit;
+  font-size: 0.8125rem; /* 13px — matches .org-btn */
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -628,7 +633,8 @@
 .dispatcher-shell .dispatcher-table .dispatcher-btn-primary {
   min-height: 36px;
   padding: 0 0.85rem;
-  font-size: 0.8125rem;
+  font-size: 0.75rem; /* 12px — matches .org-action-btn */
+  font-weight: 600;
 }
 
 .dispatcher-shell .dispatcher-table .dispatcher-action-btn-secondary,
@@ -636,7 +642,9 @@
 .dispatcher-shell .dispatcher-table .dispatcher-action-btn {
   min-height: 36px;
   padding: 0 0.75rem;
-  font-size: 0.8125rem;
+  font-family: inherit;
+  font-size: 0.75rem; /* 12px — matches .org-action-btn */
+  font-weight: 600;
   border-radius: 8px;
 }
 
@@ -772,16 +780,15 @@
 
 .dispatcher-shell .dispatcher-stats-card__title,
 .dispatcher-shell .dispatcher-summary-card__label {
-  font-size: 0.8125rem; /* 13px */
+  font-size: 0.78rem; /* 12.48px — matches .org-summary-card__title */
   font-weight: 600;
   color: var(--dp-text-muted);
-  letter-spacing: 0.005em;
 }
 
 .dispatcher-shell .dispatcher-stats-card__value,
 .dispatcher-shell .dispatcher-summary-card__value {
-  font-size: 1.875rem; /* 30px */
-  font-weight: 700;
+  font-size: 1.6rem; /* 25.6px — matches .org-summary-card__value */
+  font-weight: 800;
   color: var(--dp-text);
   line-height: 1.15;
   margin-top: 0.3rem;
@@ -810,7 +817,7 @@
 
 .dispatcher-shell .dispatcher-stats-card__desc,
 .dispatcher-shell .dispatcher-summary-card__sub {
-  font-size: 0.8125rem; /* 13px */
+  font-size: 0.75rem; /* 12px — matches .org-summary-card__desc */
   color: var(--dp-text-muted);
   line-height: 1.35;
 }
@@ -839,8 +846,8 @@
 }
 
 .dispatcher-shell .dispatcher-card__title {
-  font-size: 1.125rem; /* 18px */
-  font-weight: 600;
+  font-size: 1rem; /* 16px — matches .org-directory-card__title */
+  font-weight: 700;
   color: var(--dp-text);
   letter-spacing: -0.015em;
   margin: 0;
@@ -848,7 +855,7 @@
 }
 
 .dispatcher-shell .dispatcher-card__subtitle {
-  font-size: 0.8125rem; /* 13px */
+  font-size: 0.8125rem; /* 13px — matches .org-directory-card__subtitle */
   color: var(--dp-text-muted);
   margin: 0.2rem 0 0;
 }
@@ -858,8 +865,8 @@
   align-items: center;
   gap: 0.35rem;
   min-height: 36px;
-  font-size: 0.84375rem;
-  font-weight: 600;
+  font-size: 0.78rem; /* 12.48px — matches .org-dashboard-card__view-all */
+  font-weight: 700;
   color: var(--dp-primary);
   text-decoration: none;
   padding: 0 0.65rem;
@@ -924,14 +931,14 @@
 .dispatcher-shell .dispatcher-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem; /* 14px */
+  font-size: 0.8125rem; /* 13px — matches .org-table */
 }
 
 .dispatcher-shell .dispatcher-table thead th {
   background: #F8FAFC;
   color: #475569;
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 600;
+  font-size: 0.72rem; /* 11.52px — matches .org-table th */
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   padding: 0.85rem 1.15rem;
@@ -945,8 +952,14 @@
   min-height: 58px;
   border-bottom: 1px solid #F1F5F9;
   color: var(--dp-text);
-  font-size: 0.875rem; /* 14px */
+  font-size: 0.8125rem; /* 13px — matches .org-table td */
   vertical-align: middle;
+}
+
+.dispatcher-shell .dispatcher-tracking-number {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; /* 12px — matches .org-branch-code */
+  font-weight: 700;
 }
 
 .dispatcher-shell .dispatcher-table tbody tr:last-child td {
@@ -1009,7 +1022,8 @@
   border-radius: var(--dp-radius-sm);
   background: #FFFFFF;
   color: var(--dp-text);
-  font-size: 0.875rem; /* 14px */
+  font-family: inherit;
+  font-size: 0.8125rem; /* 13px — matches .org-filters__search-input */
   box-sizing: border-box;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
@@ -1035,7 +1049,8 @@
   border-radius: 8px;
   background-color: #FFFFFF;
   color: #172033;
-  font-size: 0.875rem; /* 14px */
+  font-family: inherit;
+  font-size: 0.85rem; /* 13.6px — matches .org-form-input */
   font-weight: 500;
   cursor: pointer;
   box-sizing: border-box;
@@ -1056,8 +1071,8 @@
 .dispatcher-shell .dispatcher-label,
 .dispatcher-modal-overlay .dispatcher-label {
   display: block;
-  font-size: 0.84375rem; /* 13.5px */
-  font-weight: 600;
+  font-size: 0.8125rem; /* 13px — matches .org-form-label */
+  font-weight: 700;
   color: #172033;
   margin-bottom: 0.4rem;
   line-height: 1.35;
@@ -1073,7 +1088,7 @@
   border-radius: 8px;
   background-color: #FFFFFF;
   color: #172033;
-  font-size: 0.875rem; /* 14px */
+  font-size: 0.85rem; /* 13.6px — matches .org-form-input */
   line-height: 1.5;
   font-family: inherit;
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
@@ -1108,8 +1123,8 @@
   gap: 0.35rem;
   padding: 0.22rem 0.65rem;
   border-radius: 9999px;
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 600;
+  font-size: 0.74rem; /* 11.84px — matches .org-status-badge */
+  font-weight: 700;
   line-height: 1.35;
   white-space: nowrap;
 }
@@ -1171,16 +1186,28 @@
 }
 
 .dispatcher-modal-overlay .dispatcher-modal-title {
-  font-size: 1.15rem; /* 18.4px */
-  font-weight: 700;
+  font-size: 1.05rem; /* 16.8px — matches .org-dialog__title */
+  font-weight: 800;
+  letter-spacing: -0.015em;
   color: #172033;
   margin: 0.2rem 0 0;
 }
 
 .dispatcher-modal-overlay .dispatcher-modal-subtitle {
-  font-size: 0.84375rem;
+  font-size: 0.78rem; /* 12.48px — matches .org-dialog__subtitle */
   color: #64748B;
   margin: 0.2rem 0 0;
+}
+
+.dispatcher-modal-overlay .dispatcher-details-label {
+  font-size: 0.72rem; /* 11.52px — matches .org-details-list__term */
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dispatcher-modal-overlay .dispatcher-details-value {
+  font-size: 0.85rem; /* 13.6px — matches .org-details-list__desc */
 }
 
 .dispatcher-modal-overlay .dispatcher-modal-close {
@@ -1246,7 +1273,8 @@
   border: none;
   background: transparent;
   color: #475569;
-  font-size: 0.875rem; /* 14px */
+  font-family: inherit;
+  font-size: 0.8125rem; /* 13px — matches .org-tabs__pill */
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
@@ -1259,6 +1287,7 @@
 .dp-tab--active {
   background: #FFFFFF;
   color: #172033;
+  font-weight: 700; /* matches .org-tabs__pill--active */
   box-shadow: 0 1px 3px rgba(20, 36, 59, 0.08);
 }
 
@@ -1270,7 +1299,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.7rem; /* 11.2px — matches .org-filters__status-count */
   font-weight: 700;
   background: #E2E8F0;
   color: #334155;
@@ -1321,11 +1350,12 @@
   font-size: 0.875rem;
 }
 
-/* Harmonize embedded /dispatcher/users (.org-*) and /dispatcher/transfers (.sd-*) */
+/* Harmonize embedded /dispatcher/users (.org-*) to match Organization typography directly */
 .dispatcher-shell .org-page-header__title {
-  font-size: 1.625rem;
-  font-weight: 700;
+  font-size: 1.75rem;
+  font-weight: 800;
   letter-spacing: -0.025em;
+  line-height: 1.2;
   color: var(--dp-text);
 }
 
@@ -1333,7 +1363,8 @@
   min-height: 40px;
   padding: 0 1rem;
   border-radius: 8px;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .dispatcher-shell .org-btn--primary {
@@ -1341,12 +1372,14 @@
 }
 
 .dispatcher-shell .org-table thead th {
-  font-size: 0.78125rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   padding: 0.85rem 1rem;
 }
 
 .dispatcher-shell .org-table tbody td {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   padding: 0.85rem 1rem;
 }
 
@@ -1516,7 +1549,7 @@
 .dispatcher-shell .dispatcher-notif-tab--active {
   background: var(--dp-surface);
   color: var(--dp-text);
-  font-weight: 600;
+  font-weight: 700;
   box-shadow: var(--dp-shadow-xs);
 }
 
@@ -1563,7 +1596,7 @@
   background: var(--dp-surface);
   color: var(--dp-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -1809,10 +1842,11 @@
 }
 
 .dispatcher-shell .dispatcher-notif-tag--mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'JetBrains Mono', monospace;
   background: #eff6ff;
   color: #1d4ed8;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .dispatcher-shell .dispatcher-notif-item__exact-time {
@@ -1896,13 +1930,13 @@
 .dispatcher-shell .dispatcher-notif-state__title {
   margin: 0;
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--dp-text);
 }
 
 .dispatcher-shell .dispatcher-notif-state__desc {
   margin: 0 0 0.5rem;
-  font-size: 0.84rem;
+  font-size: 0.8125rem;
   color: var(--dp-text-muted);
   max-width: 420px;
 }
