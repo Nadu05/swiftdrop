@@ -342,11 +342,11 @@ export default function DispatcherDashboardPage() {
           </div>
         </div>
         {branchOrdersQuery.isLoading ? (
-          <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: '#64748b' }}>
+          <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8125rem', color: '#64748b' }}>
             Loading branch orders…
           </div>
         ) : branchOrders.length === 0 ? (
-          <div style={{ padding: '1.15rem 1.25rem', fontSize: '0.8rem', color: '#64748b' }}>
+          <div style={{ padding: '1.15rem 1.25rem', fontSize: '0.8125rem', color: '#64748b' }}>
             No incoming branch orders currently queued.
           </div>
         ) : (
@@ -371,28 +371,28 @@ export default function DispatcherDashboardPage() {
                       style={{ cursor: 'pointer' }}
                     >
                       <td>
-                        <div style={{ fontWeight: 700, color: '#2563eb' }}>
+                        <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                           {order.trackingNumber}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           #{order.id} · {order.weightKg} kg
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.81rem' }}>
+                        <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
                           {order.originBranchName || `Hub #${order.originBranchId}`} →{' '}
                           {order.destinationBranchName || `Hub #${order.destinationBranchId}`}
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           {caps.isSameBranch ? 'Same-Branch' : 'Inter-Branch'}
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontSize: '0.8rem', color: '#0f172a', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.8125rem', color: '#0f172a', fontWeight: 600 }}>
                           {order.pickupContactName || 'Sender'} →{' '}
                           {order.dropoffContactName || 'Recipient'}
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           {order.dropoffAddress}
                         </div>
                       </td>
@@ -401,7 +401,7 @@ export default function DispatcherDashboardPage() {
                           {order.status}
                         </span>
                         {order.courierName && (
-                          <div style={{ fontSize: '0.73rem', color: '#15803d', marginTop: '0.2rem' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#15803d', marginTop: '0.2rem' }}>
                             {order.courierName}
                           </div>
                         )}
@@ -410,7 +410,6 @@ export default function DispatcherDashboardPage() {
                         <button
                           type="button"
                           className="dispatcher-btn-primary"
-                          style={{ minHeight: '30px', padding: '0.3rem 0.7rem', fontSize: '0.76rem' }}
                           onClick={() => setSelectedOrder(order)}
                         >
                           {caps.primaryNextActionLabel}

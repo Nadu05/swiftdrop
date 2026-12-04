@@ -135,7 +135,7 @@ export default function CourierTable({
                         </div>
                         <div className="dispatcher-cell-stack">
                           <span className="dispatcher-customer-name">{courier.name}</span>
-                          <span className="text-[11px] text-slate-500">{courier.zone.split(' - ')[0]}</span>
+                          <span className="text-xs text-slate-500">{courier.zone.split(' - ')[0]}</span>
                         </div>
                       </div>
                     </td>
@@ -169,7 +169,7 @@ export default function CourierTable({
                           <span className="text-xs font-semibold text-slate-800">
                             {courier.vehicleType}
                           </span>
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-xs text-slate-400 font-mono">
                             {courier.vehiclePlate}
                           </span>
                         </div>
@@ -227,7 +227,7 @@ export default function CourierTable({
                         <span className="text-xs font-bold text-slate-900">
                           {courier.completedToday} today
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {courier.totalCompletedLifetime.toLocaleString()} total
                         </span>
                       </div>

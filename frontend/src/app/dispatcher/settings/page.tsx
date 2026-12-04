@@ -40,7 +40,7 @@ export default function DispatcherSettingsPage() {
               <h2 className="dispatcher-card__title">Operator Profile</h2>
             </div>
           </div>
-          <div style={{ padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.825rem' }}>
+          <div style={{ padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.8125rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
               <span style={{ color: '#64748b' }}>Name</span>
               <span style={{ fontWeight: 600, color: '#0f172a' }}>{user?.fullName || 'Dispatcher'}</span>
@@ -70,7 +70,7 @@ export default function DispatcherSettingsPage() {
               <h2 className="dispatcher-card__title">Operational Scope</h2>
             </div>
           </div>
-          <div style={{ padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.825rem' }}>
+          <div style={{ padding: '1rem 1.125rem', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.8125rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
               <span style={{ color: '#64748b' }}>Assigned Hub</span>
               <span style={{ fontWeight: 600, color: '#0f172a' }}>

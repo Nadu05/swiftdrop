@@ -1980,3 +1980,227 @@
     max-width: none;
   }
 }
+
+
+/* ============================================================================
+ * 13. Complete Organization Typography Alignment Layer
+ *     Normalizes legacy .dispatcher-* sub-component selectors from globals.css
+ *     to match the Organization Dashboard typography scale (.org-*).
+ * ============================================================================ */
+
+/* Topbar Breadcrumbs inside Dispatcher Shell (matches .org-breadcrumb__list / .sd-topbar__breadcrumbs) */
+.dispatcher-shell .sd-topbar__breadcrumbs {
+  font-size: 0.8125rem;
+}
+
+.dispatcher-shell .sd-topbar__crumb-root,
+.dispatcher-shell .sd-topbar__crumb--active {
+  font-weight: 600;
+}
+
+.dispatcher-shell .sd-topbar__crumb {
+  font-weight: 500;
+}
+
+.dispatcher-shell .dispatcher-breadcrumb {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.dispatcher-shell .dispatcher-breadcrumb-current {
+  font-weight: 600;
+}
+
+/* Reports & Analytics typography (matches Organization card/table/code scale) */
+.dispatcher-shell .dispatcher-branch-bar-name {
+  font-size: 0.875rem; /* 14px — matches .org-branch-name */
+  font-weight: 700;
+}
+
+.dispatcher-shell .dispatcher-branch-bar-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; /* 12px — matches .org-branch-code */
+  font-weight: 700;
+}
+
+.dispatcher-shell .dispatcher-branch-bar-rate,
+.dispatcher-shell .dispatcher-status-breakdown-name,
+.dispatcher-shell .dispatcher-status-breakdown-count {
+  font-size: 0.8125rem;
+}
+
+.dispatcher-shell .dispatcher-reports-date-input,
+.dispatcher-shell .dispatcher-branch-sort-select {
+  font-family: inherit;
+  font-size: 0.8125rem;
+}
+
+/* Primary & Secondary Action Buttons (matches .org-btn / .org-btn--submit) */
+.dispatcher-shell .dispatcher-action-btn-primary,
+.dispatcher-modal-overlay .dispatcher-action-btn-primary {
+  font-family: inherit;
+  font-size: 0.8125rem; /* 13px — matches .org-btn */
+  font-weight: 600;
+}
+
+.dispatcher-shell .dispatcher-table .dispatcher-action-btn-primary {
+  font-size: 0.75rem; /* 12px — matches .org-action-btn */
+  font-weight: 600;
+}
+
+.dispatcher-shell .dispatcher-sort-btn {
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Table Primary Names, Secondary Subtext & Monospace Codes */
+.dispatcher-shell .dispatcher-courier-profile-name,
+.dispatcher-shell .dispatcher-merchant-name,
+.dispatcher-shell .dispatcher-courier-row__name {
+  font-size: 0.875rem; /* 14px — matches .org-branch-name */
+  font-weight: 700;
+}
+
+.dispatcher-shell .dispatcher-courier-profile-code,
+.dispatcher-shell .dispatcher-courier-card__code,
+.dispatcher-modal-overlay .dispatcher-courier-card__code,
+.dispatcher-modal-overlay .dispatcher-modal-order-tag,
+.dispatcher-modal-overlay .dispatcher-confirmation__courier-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem; /* 12px — matches .org-branch-code */
+  font-weight: 700;
+}
+
+.dispatcher-shell .dispatcher-address-text,
+.dispatcher-shell .dispatcher-order-date,
+.dispatcher-shell .dispatcher-est-time,
+.dispatcher-shell .dispatcher-courier-row__zone,
+.dispatcher-shell .dispatcher-city-tag,
+.dispatcher-shell .dispatcher-workload-number__sub,
+.dispatcher-shell .dispatcher-workload-bar-top,
+.dispatcher-shell .dispatcher-capacity-legend {
+  font-size: 0.75rem; /* 12px — matches .org-branch-address__line2 / .org-summary-card__desc */
+}
+
+/* Badges, Priority Tags & Status Pills (matches .org-status-badge: 0.74rem / 700) */
+.dispatcher-shell .dispatcher-priority-badge,
+.dispatcher-modal-overlay .dispatcher-priority-badge,
+.dispatcher-shell .dispatcher-assignment-status,
+.dispatcher-modal-overlay .dispatcher-assignment-status,
+.dispatcher-shell .dispatcher-badge-urgent,
+.dispatcher-shell .dispatcher-courier-orders-badge,
+.dispatcher-shell .dispatcher-courier-status-tag,
+.dispatcher-shell .dispatcher-reassign-badge,
+.dispatcher-shell .dispatcher-pill-badge,
+.dispatcher-shell .dispatcher-chip,
+.dispatcher-shell .dispatcher-courier-pill,
+.dispatcher-shell .dp-fleet-pill {
+  font-size: 0.74rem; /* 11.84px — matches .org-status-badge */
+  font-weight: 700;
+}
+
+/* Workload & Analytics Summary Counters */
+.dispatcher-shell .dispatcher-workload-summary__label,
+.dispatcher-shell .dispatcher-workload-summary__header-row {
+  font-size: 0.78rem; /* 12.48px — matches .org-summary-card__title */
+  font-weight: 600;
+}
+
+.dispatcher-shell .dispatcher-workload-summary__count {
+  font-size: 1.6rem; /* 25.6px — matches .org-summary-card__value */
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.dispatcher-shell .dispatcher-donut-center__count {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.dispatcher-shell .dispatcher-donut-center__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Pagination (matches .org-filters__result-count & .org-action-btn) */
+.dispatcher-shell .dispatcher-pagination {
+  font-size: 0.78rem;
+}
+
+.dispatcher-shell .dispatcher-pagination__btn,
+.dispatcher-shell .dispatcher-pagination button {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Modals, Dialogs, Detail Grids & Audit History (matches .org-dialog* & .org-details-list*) */
+.dispatcher-modal-overlay .dispatcher-modal-section-title,
+.dispatcher-modal-overlay .dispatcher-assign-dialog__order-label,
+.dispatcher-modal-overlay .dispatcher-confirmation__side-title,
+.dispatcher-modal-overlay .dispatcher-modal-stat-label,
+.dispatcher-modal-overlay .dispatcher-failure-stat-label,
+.dispatcher-modal-overlay .dispatcher-pod-label {
+  font-size: 0.72rem; /* 11.52px — matches .org-details-list__term */
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.dispatcher-modal-overlay .dispatcher-assign-dialog__order-value,
+.dispatcher-modal-overlay .dispatcher-failure-stat-val,
+.dispatcher-modal-overlay .dispatcher-pod-val,
+.dispatcher-modal-overlay .dispatcher-pod-confirmation,
+.dispatcher-modal-overlay .dispatcher-courier-card__name,
+.dispatcher-modal-overlay .dispatcher-assignment-history-courier {
+  font-size: 0.85rem; /* 13.6px — matches .org-details-list__desc */
+  font-weight: 600;
+}
+
+.dispatcher-modal-overlay .dispatcher-courier-hero-name,
+.dispatcher-modal-overlay .dispatcher-confirmation__courier-name {
+  font-size: 1rem; /* 16px — matches .org-directory-card__title */
+  font-weight: 700;
+}
+
+.dispatcher-modal-overlay .dispatcher-courier-hero-meta,
+.dispatcher-modal-overlay .dispatcher-courier-card__stats,
+.dispatcher-modal-overlay .dispatcher-courier-card__stat-label,
+.dispatcher-modal-overlay .dispatcher-courier-card__ineligible-note,
+.dispatcher-modal-overlay .dispatcher-assignment-history-time,
+.dispatcher-modal-overlay .dispatcher-assignment-history-reason,
+.dispatcher-modal-overlay .dispatcher-assignment-history-by,
+.dispatcher-modal-overlay .dispatcher-assigned-order-card,
+.dispatcher-modal-overlay .dispatcher-failure-notes-box {
+  font-size: 0.78rem; /* 12.48px — matches .org-dialog__subtitle / readable metadata */
+}
+
+.dispatcher-modal-overlay .dispatcher-reassign-reason-label {
+  font-size: 0.8125rem; /* 13px — matches .org-form-label */
+  font-weight: 700;
+}
+
+.dispatcher-modal-overlay .dispatcher-reassign-textarea {
+  font-family: inherit;
+  font-size: 0.85rem; /* 13.6px — matches .org-form-input */
+}
+
+.dispatcher-modal-overlay .dispatcher-courier-card__select-btn,
+.dispatcher-modal-overlay .dispatcher-btn-call {
+  font-family: inherit;
+  font-size: 0.75rem; /* 12px — matches .org-action-btn */
+  font-weight: 600;
+}
+
+/* Alerts & Banners (matches .org-form-alert / .org-success-banner: 0.8125rem) */
+.dispatcher-shell .dispatcher-toast-success,
+.dispatcher-shell .dispatcher-toast-banner,
+.dispatcher-shell .dispatcher-error-banner,
+.dispatcher-shell .dispatcher-reports-alert--error,
+.dispatcher-modal-overlay .dispatcher-alert {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

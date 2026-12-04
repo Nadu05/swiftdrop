@@ -280,7 +280,7 @@ export default function CourierDetailsModal({
                       <span
                         className="dispatcher-status-badge"
                         style={{
-                          fontSize: '0.7rem',
+                          fontSize: '0.74rem',
                           padding: '0.2rem 0.5rem',
                           backgroundColor:
                             order.status === 'In Transit'
@@ -298,7 +298,7 @@ export default function CourierDetailsModal({
                       >
                         {order.status}
                       </span>
-                      <span style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{order.assignedTime}</span>
+                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{order.assignedTime}</span>
                     </div>
                   </div>
                 ))}

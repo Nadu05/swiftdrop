@@ -122,7 +122,7 @@ export default function DeliveryTrendsChart({
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
+                tick={{ fill: '#94a3b8', fontSize: 12 }}
                 domain={[0, Math.ceil(maxTotal * 1.15)]}
               />
               <Tooltip

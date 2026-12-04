@@ -407,11 +407,11 @@ export default function UnassignedDeliveriesPage() {
                     return (
                       <tr key={task.id}>
                         <td>
-                          <div style={{ fontWeight: 700, color: '#0f172a' }}>{task.taskCode}</div>
-                          <div style={{ fontSize: '0.78rem', color: '#2563eb', fontWeight: 600 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{task.taskCode}</div>
+                          <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                             {task.trackingNumber}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                             Order #{task.orderId}
                           </div>
                         </td>
@@ -425,20 +425,20 @@ export default function UnassignedDeliveriesPage() {
                           >
                             {isDropoff ? 'Branch Drop-Off' : 'Courier Pickup'}
                           </span>
-                          <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem' }}>
                             {task.originBranchName || 'Origin Branch'} ({task.originBranchCode || '—'})
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>
                             {task.senderName || task.merchantName || 'Customer'}
                           </div>
-                          <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#475569' }}>
                             {task.pickupAddress || 'Walk-in drop-off'}
                             {task.pickupCity ? `, ${task.pickupCity}` : ''}
                           </div>
                           {task.senderPhone && (
-                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                               {task.senderPhone}
                             </div>
                           )}
@@ -447,11 +447,11 @@ export default function UnassignedDeliveriesPage() {
                           <span className="dispatcher-status-badge dispatcher-status-badge--neutral">
                             {task.status.replace(/_/g, ' ')}
                           </span>
-                          <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.25rem' }}>
+                          <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>
                             {task.parcelCategory || 'Parcel'} · {task.weightKg ?? 0} kg
                           </div>
                           {task.assignedCourierName && (
-                            <div style={{ fontSize: '0.74rem', color: '#16a34a', fontWeight: 600 }}>
+                            <div style={{ fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>
                               Courier: {task.assignedCourierName}
                             </div>
                           )}
@@ -470,7 +470,6 @@ export default function UnassignedDeliveriesPage() {
                               <button
                                 type="button"
                                 className="dispatcher-btn-primary"
-                                style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
                                 onClick={() =>
                                   setSelectedAssignDelivery(mapPickupTaskToQueueItem(task))
                                 }
@@ -492,7 +491,6 @@ export default function UnassignedDeliveriesPage() {
                             <button
                               type="button"
                               className="dispatcher-action-btn-secondary"
-                              style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem' }}
                               onClick={() =>
                                 setSelectedActionModalOrderId(
                                   task.orderId ?? task.trackingNumber

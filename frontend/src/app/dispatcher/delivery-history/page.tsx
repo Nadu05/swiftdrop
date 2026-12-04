@@ -228,10 +228,10 @@ export default function DeliveryHistoryPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <AlertTriangle size={20} color="#dc2626" aria-hidden="true" />
               <div>
-                <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#991b1b', margin: 0 }}>
+                <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#991b1b', margin: 0 }}>
                   Action Required: Failed Delivery Escalations ({pendingExceptions.length})
                 </h2>
-                <p style={{ fontSize: '0.78rem', color: '#7f1d1d', margin: 0 }}>
+                <p style={{ fontSize: '0.8125rem', color: '#7f1d1d', margin: 0 }}>
                   Orders below reached 3 failed delivery attempts and require a dispatcher decision.
                 </p>
               </div>
@@ -253,29 +253,29 @@ export default function DeliveryHistoryPage() {
                 {pendingExceptions.map((ex) => (
                   <tr key={ex.id}>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{ex.exceptionCode}</div>
-                      <div style={{ fontSize: '0.78rem', color: '#2563eb', fontWeight: 600 }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>{ex.exceptionCode}</div>
+                      <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                         {ex.trackingNumber}
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                         Order #{ex.orderId}
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#0f172a' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#0f172a' }}>
                         {ex.recipientName || 'Recipient'}
                       </div>
-                      <div style={{ fontSize: '0.78rem', color: '#475569' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#475569' }}>
                         {ex.deliveryAddress || '—'}
                       </div>
                       {ex.recipientPhone && (
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
                           {ex.recipientPhone}
                         </div>
                       )}
                     </td>
                     <td>
-                      <span style={{ fontSize: '0.82rem', color: '#334155', fontWeight: 500 }}>
+                      <span style={{ fontSize: '0.8125rem', color: '#334155', fontWeight: 600 }}>
                         {ex.branchName || ex.branchCode || '—'}
                       </span>
                     </td>
@@ -283,7 +283,7 @@ export default function DeliveryHistoryPage() {
                       <span className="dispatcher-status-badge dispatcher-status-badge--danger">
                         {ex.failedAttemptCount} / 3 Failed
                       </span>
-                      <div style={{ fontSize: '0.78rem', color: '#7f1d1d', marginTop: '0.25rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: '#7f1d1d', marginTop: '0.25rem' }}>
                         {ex.lastFailureReason || 'Maximum attempts exceeded'}
                       </div>
                     </td>
@@ -291,7 +291,6 @@ export default function DeliveryHistoryPage() {
                       <button
                         type="button"
                         className="dispatcher-btn-primary"
-                        style={{ padding: '0.45rem 0.85rem', fontSize: '0.8rem' }}
                         onClick={() => setSelectedException(ex)}
                       >
                         <Gavel size={14} aria-hidden="true" />
