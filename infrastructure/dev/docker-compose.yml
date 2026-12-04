@@ -276,7 +276,7 @@ services:
       api-gateway:
         condition: service_healthy
     ports:
-      - "${FRONTEND_PORT:-3001}:3001"
+      - "${FRONTEND_PORT:-3000}:3000"
 
 volumes:
   rabbitmq-data:
