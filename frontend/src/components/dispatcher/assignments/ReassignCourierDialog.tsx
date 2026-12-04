@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, RotateCcw, AlertCircle, ArrowRight, UserCheck, AlertTriangle } from 'lucide-react';
+import { X, RotateCcw, AlertCircle, ArrowRight } from 'lucide-react';
 import type { AssignmentRecord, ReassignCourierPayload } from './types';
 import CourierSelectionCard from '../deliveries/CourierSelectionCard';
 import { getCourierAvailability } from '../deliveries/assignmentService';

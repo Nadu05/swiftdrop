@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Clock, Download, RefreshCw } from 'lucide-react';
 import ReportFilters from '@/components/dispatcher/reports/ReportFilters';
@@ -14,16 +14,8 @@ import {
   getAvailableBranches,
 } from '@/components/dispatcher/reports/reportsApi';
 import type { ReportFilterState } from '@/components/dispatcher/reports/types';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 import { getApiErrorMessage } from '@/api/services/auth.api';
-
-function formatTimestamp(ms: number): string {
-  if (!ms) return '';
-  return new Intl.DateTimeFormat('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(new Date(ms));
-}
 
 export default function ReportsAnalyticsPage() {
   const [filters, setFilters] = useState<ReportFilterState>({
@@ -49,7 +41,7 @@ export default function ReportsAnalyticsPage() {
   const data = reportsQuery.data ?? null;
   const isLoading = reportsQuery.isLoading;
   const isRefreshing = reportsQuery.isFetching && !reportsQuery.isLoading;
-  const lastUpdated = formatTimestamp(reportsQuery.dataUpdatedAt);
+  const lastUpdated = formatLastUpdatedTime(reportsQuery.dataUpdatedAt);
   const error = reportsQuery.error
     ? getApiErrorMessage(reportsQuery.error) || 'Failed to load reports and analytics data.'
     : null;

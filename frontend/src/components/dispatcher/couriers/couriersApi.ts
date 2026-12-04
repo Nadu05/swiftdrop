@@ -1,4 +1,5 @@
-import { dispatchApi, type CourierProfileDto } from '@/api/services/dispatch.api';
+import type { CourierProfileDto } from '@/api/services/dispatch.api';
+import { normalizePriority } from '@/components/dispatcher/formatUtils';
 import type {
   CourierAssignmentRecord,
   CourierProfile,
@@ -23,12 +24,6 @@ function normalizeAssignedOrderStatus(value?: string): CourierAssignmentRecord['
   if (value === 'IN_TRANSIT' || value === 'In Transit') return 'In Transit';
   if (value === 'DELIVERED' || value === 'Delivered') return 'Delivered';
   return 'Assigned';
-}
-
-function normalizePriority(value?: string): CourierAssignmentRecord['priority'] {
-  if (value === 'URGENT' || value === 'EXPRESS') return 'URGENT';
-  if (value === 'HIGH') return 'HIGH';
-  return 'NORMAL';
 }
 
 export function mapCourierProfileToFleetRecord(dto: CourierProfileDto): CourierProfile {
@@ -74,14 +69,4 @@ export function calculateCourierSummaryMetrics(couriers: CourierProfile[]): Cour
     couriersOnDelivery,
     unavailableCouriers,
   };
-}
-
-export async function getCourierProfiles(): Promise<CourierProfile[]> {
-  const list = await dispatchApi.getCouriers();
-  return list.map(mapCourierProfileToFleetRecord);
-}
-
-export async function getCourierSummary(): Promise<CourierSummaryMetrics> {
-  const couriers = await getCourierProfiles();
-  return calculateCourierSummaryMetrics(couriers);
 }

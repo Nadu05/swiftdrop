@@ -2,10 +2,9 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
-  ArrowLeftRight,
   CheckCircle2,
   AlertTriangle,
   Printer,
@@ -13,12 +12,7 @@ import {
   Truck,
   Building2,
   Lock,
-  Clock,
-  Package,
-  FileText,
   XCircle,
-  HelpCircle,
-  Camera,
 } from 'lucide-react';
 import {
   dispatchApi,
@@ -26,13 +20,10 @@ import {
   ReceiveManifestRequest,
   ParcelVerificationItem,
 } from '@/api/services/dispatch.api';
-import { useAuthStore } from '@/store/auth.store';
 
 export default function TransferManifestDetailsPage() {
   const params = useParams();
-  const router = useRouter();
   const manifestId = params?.id as string;
-  const user = useAuthStore((s) => s.user);
 
   const [manifest, setManifest] = useState<TransferManifestDto | null>(null);
   const [loading, setLoading] = useState(true);

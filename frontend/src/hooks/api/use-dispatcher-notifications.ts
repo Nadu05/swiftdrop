@@ -4,16 +4,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
 import { useAuthStore } from '@/store/auth.store';
 
-export function useDispatcherNotifications() {
+interface UseDispatcherNotificationsOptions {
+  refetchInterval?: number | false;
+  staleTime?: number;
+  retry?: boolean | number;
+}
+
+export function useDispatcherNotifications(options?: UseDispatcherNotificationsOptions) {
   const user = useAuthStore((s) => s.user);
 
   const query = useQuery<NotificationItemDto[]>({
     queryKey: ['notifications', 'me', user?.userId],
     queryFn: () => notificationsApi.getMyNotifications(),
     enabled: !!user?.userId,
-    staleTime: 20_000,
-    refetchInterval: 30_000,
-    retry: 1,
+    staleTime: options?.staleTime ?? 20_000,
+    refetchInterval: options?.refetchInterval !== undefined ? options.refetchInterval : 30_000,
+    retry: options?.retry !== undefined ? options.retry : 1,
   });
 
   const notifications = query.data ?? [];

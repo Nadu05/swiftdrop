@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Download, FileText, CheckCircle2, X, AlertCircle, Printer } from 'lucide-react';
 import type { ReportsDataBundle, ReportFilterState } from './types';
 import { generateReportsCSV } from './reportsApi';

@@ -15,6 +15,7 @@ import {
 } from '@/components/dispatcher/history/historyApi';
 import type { DeliveryHistoryRecord } from '@/components/dispatcher/history/types';
 import { matchesRelativeDateFilter } from '@/components/dispatcher/dateUtils';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 import { dispatchQueryKeys, useDeliveryExceptions } from '@/hooks/api/use-dispatch';
 
 export default function DeliveryHistoryPage() {
@@ -43,13 +44,7 @@ export default function DeliveryHistoryPage() {
       : 'Unable to load delivery history records. Please check your connection.'
     : null;
 
-  const lastUpdated = historyQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(historyQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(historyQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');

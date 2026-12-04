@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Building, MapPin, Bike, Car, Phone, Clock, FileText, CheckCircle2, AlertTriangle, History } from 'lucide-react';
+import { X, Building, MapPin, Bike, Car, Phone, FileText, History } from 'lucide-react';
 import type { AssignmentRecord } from './types';
 
 interface AssignmentDetailsModalProps {

@@ -637,9 +637,7 @@
   font-weight: 600;
 }
 
-.dispatcher-shell .dispatcher-table .dispatcher-action-btn-secondary,
-.dispatcher-shell .dispatcher-table .dispatcher-table-action-btn,
-.dispatcher-shell .dispatcher-table .dispatcher-action-btn {
+.dispatcher-shell .dispatcher-table .dispatcher-action-btn-secondary {
   min-height: 36px;
   padding: 0 0.75rem;
   font-family: inherit;
@@ -717,32 +715,28 @@
 }
 
 /* ============================================================================
- * 5. KPI & Summary Cards (30px Values, Crisp Borders, Restrained Depth)
+ * 5. KPI Cards (Crisp Borders, Restrained Depth)
  * ============================================================================ */
 
-.dispatcher-shell .dispatcher-stats-grid,
-.dispatcher-shell .dispatcher-summary-grid {
+.dispatcher-shell .dispatcher-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
 }
 
 @media (max-width: 1199.98px) {
-  .dispatcher-shell .dispatcher-stats-grid,
-  .dispatcher-shell .dispatcher-summary-grid {
+  .dispatcher-shell .dispatcher-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 575.98px) {
-  .dispatcher-shell .dispatcher-stats-grid,
-  .dispatcher-shell .dispatcher-summary-grid {
+  .dispatcher-shell .dispatcher-stats-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.dispatcher-shell .dispatcher-stats-card,
-.dispatcher-shell .dispatcher-summary-card {
+.dispatcher-shell .dispatcher-stats-card {
   background: var(--dp-surface);
   border: 1px solid var(--dp-border);
   border-radius: var(--dp-radius-md);
@@ -778,15 +772,13 @@
   gap: 0.75rem;
 }
 
-.dispatcher-shell .dispatcher-stats-card__title,
-.dispatcher-shell .dispatcher-summary-card__label {
+.dispatcher-shell .dispatcher-stats-card__title {
   font-size: 0.78rem; /* 12.48px — matches .org-summary-card__title */
   font-weight: 600;
   color: var(--dp-text-muted);
 }
 
-.dispatcher-shell .dispatcher-stats-card__value,
-.dispatcher-shell .dispatcher-summary-card__value {
+.dispatcher-shell .dispatcher-stats-card__value {
   font-size: 1.6rem; /* 25.6px — matches .org-summary-card__value */
   font-weight: 800;
   color: var(--dp-text);
@@ -796,8 +788,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dispatcher-shell .dispatcher-stats-card__icon-wrapper,
-.dispatcher-shell .dispatcher-summary-card__icon {
+.dispatcher-shell .dispatcher-stats-card__icon-wrapper {
   width: 40px;
   height: 40px;
   border-radius: var(--dp-radius-sm);
@@ -815,8 +806,7 @@
   border-top: 1px solid #F1F5F9;
 }
 
-.dispatcher-shell .dispatcher-stats-card__desc,
-.dispatcher-shell .dispatcher-summary-card__sub {
+.dispatcher-shell .dispatcher-stats-card__desc {
   font-size: 0.75rem; /* 12px — matches .org-summary-card__desc */
   color: var(--dp-text-muted);
   line-height: 1.35;
@@ -891,8 +881,8 @@
   gap: 0.35rem;
   padding: 0.25rem 0.65rem;
   border-radius: 9999px;
-  font-size: 0.78125rem; /* 12.5px */
-  font-weight: 600;
+  font-size: 0.74rem; /* 11.84px — matches .org-status-badge */
+  font-weight: 700;
   border: 1px solid #E2E8F0;
   background: #F8FAFC;
   color: #475569;
@@ -979,7 +969,7 @@
   flex-wrap: wrap;
   padding: 0.85rem 1.25rem;
   border-top: 1px solid #F1F5F9;
-  font-size: 0.8125rem;
+  font-size: 0.78rem;
   color: var(--dp-text-muted);
 }
 
@@ -988,16 +978,16 @@
   min-width: 38px;
   padding: 0 0.75rem;
   border-radius: var(--dp-radius-sm);
-  font-size: 0.84375rem;
-  font-weight: 500;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 /* ============================================================================
  * 8. Toolbars, Search Inputs, Selects & Form Controls (40–42px)
  * ============================================================================ */
 
-.dispatcher-shell .dispatcher-table-toolbar,
-.dispatcher-shell .dispatcher-filters-bar {
+.dispatcher-shell .dispatcher-table-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1333,8 +1323,8 @@
   border: 1px solid #A7F3D0;
   background: #ECFDF5;
   color: #065F46;
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .dispatcher-shell .dispatcher-error-banner,
@@ -1347,7 +1337,8 @@
   border: 1px solid #FECACA;
   background: #FEF2F2;
   color: #991B1B;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 /* Harmonize embedded /dispatcher/users (.org-*) to match Organization typography directly */
@@ -1472,7 +1463,7 @@
   .dispatcher-shell .dispatcher-sidebar__overlay,
   .dispatcher-shell .sd-topbar,
   .dispatcher-shell .dispatcher-overview__actions,
-  .dispatcher-shell .dispatcher-reports-filters,
+  .dispatcher-shell .dispatcher-reports-filters-card,
   .dispatcher-shell .dispatcher-action-bar__actions,
   .dispatcher-modal-overlay {
     display: none !important;
@@ -2002,15 +1993,6 @@
   font-weight: 500;
 }
 
-.dispatcher-shell .dispatcher-breadcrumb {
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
-.dispatcher-shell .dispatcher-breadcrumb-current {
-  font-weight: 600;
-}
-
 /* Reports & Analytics typography (matches Organization card/table/code scale) */
 .dispatcher-shell .dispatcher-branch-bar-name {
   font-size: 0.875rem; /* 14px — matches .org-branch-name */
@@ -2056,8 +2038,7 @@
 
 /* Table Primary Names, Secondary Subtext & Monospace Codes */
 .dispatcher-shell .dispatcher-courier-profile-name,
-.dispatcher-shell .dispatcher-merchant-name,
-.dispatcher-shell .dispatcher-courier-row__name {
+.dispatcher-shell .dispatcher-merchant-name {
   font-size: 0.875rem; /* 14px — matches .org-branch-name */
   font-weight: 700;
 }
@@ -2074,12 +2055,9 @@
 
 .dispatcher-shell .dispatcher-address-text,
 .dispatcher-shell .dispatcher-order-date,
-.dispatcher-shell .dispatcher-est-time,
-.dispatcher-shell .dispatcher-courier-row__zone,
 .dispatcher-shell .dispatcher-city-tag,
 .dispatcher-shell .dispatcher-workload-number__sub,
-.dispatcher-shell .dispatcher-workload-bar-top,
-.dispatcher-shell .dispatcher-capacity-legend {
+.dispatcher-shell .dispatcher-workload-bar-top {
   font-size: 0.75rem; /* 12px — matches .org-branch-address__line2 / .org-summary-card__desc */
 }
 
@@ -2088,32 +2066,13 @@
 .dispatcher-modal-overlay .dispatcher-priority-badge,
 .dispatcher-shell .dispatcher-assignment-status,
 .dispatcher-modal-overlay .dispatcher-assignment-status,
-.dispatcher-shell .dispatcher-badge-urgent,
-.dispatcher-shell .dispatcher-courier-orders-badge,
-.dispatcher-shell .dispatcher-courier-status-tag,
 .dispatcher-shell .dispatcher-reassign-badge,
-.dispatcher-shell .dispatcher-pill-badge,
-.dispatcher-shell .dispatcher-chip,
-.dispatcher-shell .dispatcher-courier-pill,
-.dispatcher-shell .dp-fleet-pill {
+.dispatcher-shell .dispatcher-pill-badge {
   font-size: 0.74rem; /* 11.84px — matches .org-status-badge */
   font-weight: 700;
 }
 
-/* Workload & Analytics Summary Counters */
-.dispatcher-shell .dispatcher-workload-summary__label,
-.dispatcher-shell .dispatcher-workload-summary__header-row {
-  font-size: 0.78rem; /* 12.48px — matches .org-summary-card__title */
-  font-weight: 600;
-}
-
-.dispatcher-shell .dispatcher-workload-summary__count {
-  font-size: 1.6rem; /* 25.6px — matches .org-summary-card__value */
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
+/* Donut Center Counter */
 .dispatcher-shell .dispatcher-donut-center__count {
   font-size: 1.6rem;
   font-weight: 800;
@@ -2125,13 +2084,7 @@
   font-weight: 600;
 }
 
-/* Pagination (matches .org-filters__result-count & .org-action-btn) */
-.dispatcher-shell .dispatcher-pagination {
-  font-size: 0.78rem;
-}
-
-.dispatcher-shell .dispatcher-pagination__btn,
-.dispatcher-shell .dispatcher-pagination button {
+.dispatcher-shell .dispatcher-pagination__btn {
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 600;
@@ -2195,11 +2148,7 @@
   font-weight: 600;
 }
 
-/* Alerts & Banners (matches .org-form-alert / .org-success-banner: 0.8125rem) */
-.dispatcher-shell .dispatcher-toast-success,
-.dispatcher-shell .dispatcher-toast-banner,
-.dispatcher-shell .dispatcher-error-banner,
-.dispatcher-shell .dispatcher-reports-alert--error,
+/* Modal Alerts (matches .org-form-alert / .org-success-banner: 0.8125rem) */
 .dispatcher-modal-overlay .dispatcher-alert {
   font-size: 0.8125rem;
   font-weight: 600;

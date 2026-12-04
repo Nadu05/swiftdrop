@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { ArrowUpDown, Building, CheckCircle2 } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Building, CheckCircle2 } from 'lucide-react';
 import type { BranchPerformanceRecord } from './types';
 
 interface BranchPerformanceProps {

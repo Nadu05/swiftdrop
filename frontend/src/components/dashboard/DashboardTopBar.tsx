@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   ChevronRight,
@@ -19,7 +18,10 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
-import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
+import {
+  useDispatcherNotifications,
+  useMarkDispatcherNotificationRead,
+} from '@/hooks/api/use-dispatcher-notifications';
 import {
   getDashboardRouteForRole,
   resolvePrimaryRole,
@@ -79,7 +81,6 @@ export function DashboardTopBar({
   notificationsHref,
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
-  const queryClient = useQueryClient();
 
   const user = useAuthStore((s) => s.user);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -106,24 +107,17 @@ export function DashboardTopBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch user notifications
+  // Shared notifications cache hook (Dispatcher polls every 30s; other portals keep polling off)
   const {
-    data: notifications = [],
+    notifications,
     isError: notificationsUnavailable,
-  } = useQuery<NotificationItemDto[]>({
-    queryKey: ['notifications', 'me', user?.userId],
-    queryFn: () => notificationsApi.getMyNotifications(),
-    enabled: !!user?.userId,
-    staleTime: 45_000,
+  } = useDispatcherNotifications({
+    refetchInterval: notificationsHref ? 30_000 : false,
+    staleTime: 20_000,
     retry: false,
   });
 
-  const markReadMutation = useMutation({
-    mutationFn: (id: number | string) => notificationsApi.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'me'] });
-    },
-  });
+  const markReadMutation = useMarkDispatcherNotificationRead();
 
   const unreadNotifications = notifications.filter((n) => !n.readAt);
 

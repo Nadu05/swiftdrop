@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Calendar, Building2, Layers, RotateCcw, Filter } from 'lucide-react';
 import type { ReportFilterState, DateRangePreset, ServiceTypeFilter } from './types';
 

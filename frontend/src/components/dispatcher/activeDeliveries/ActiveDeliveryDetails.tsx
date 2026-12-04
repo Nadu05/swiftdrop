@@ -1,6 +1,6 @@
 'use client';
 
-import { X, Building, MapPin, Bike, Car, Phone, FileText, CheckCircle2, History, AlertTriangle } from 'lucide-react';
+import { X, Building, MapPin, Bike, Car, Phone, FileText, History } from 'lucide-react';
 import type { ActiveDeliveryRecord } from './types';
 
 interface ActiveDeliveryDetailsProps {

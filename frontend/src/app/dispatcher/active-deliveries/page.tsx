@@ -12,6 +12,7 @@ import type {
   ActiveDeliveryRecord,
   ActiveDeliverySummaryMetrics,
 } from '@/components/dispatcher/activeDeliveries/types';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 
 export default function ActiveDeliveriesPage() {
   const activeQuery = useQuery({
@@ -29,13 +30,7 @@ export default function ActiveDeliveriesPage() {
   };
   const isLoading = activeQuery.isLoading;
   const isRefreshing = activeQuery.isFetching;
-  const lastUpdated = activeQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(activeQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(activeQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');

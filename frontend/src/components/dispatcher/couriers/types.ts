@@ -38,6 +38,3 @@ export interface CourierSummaryMetrics {
   couriersOnDelivery: number;
   unavailableCouriers: number;
 }
-
-// Backward-compatibility alias
-export type CourierFleetSummaryMetrics = CourierSummaryMetrics;

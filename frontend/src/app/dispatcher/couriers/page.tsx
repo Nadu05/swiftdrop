@@ -2,14 +2,13 @@
 
 import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Clock } from 'lucide-react';
 import CourierSummaryCards from '@/components/dispatcher/couriers/CourierSummaryCards';
 import CourierFilters from '@/components/dispatcher/couriers/CourierFilters';
 import CourierTable from '@/components/dispatcher/couriers/CourierTable';
 import CourierDetailsModal from '@/components/dispatcher/couriers/CourierDetailsModal';
 import {
-  getCourierProfiles,
+  mapCourierProfileToFleetRecord,
   calculateCourierSummaryMetrics,
 } from '@/components/dispatcher/couriers/couriersApi';
 import type {
@@ -17,20 +16,20 @@ import type {
   WorkloadFilter,
   SortOption,
 } from '@/components/dispatcher/couriers/types';
-import { dispatchQueryKeys } from '@/hooks/api/use-dispatch';
+import { useDispatchCouriers } from '@/hooks/api/use-dispatch';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 
 function CourierManagementContent() {
   const searchParams = useSearchParams();
   const deepLinkCourierId = searchParams.get('id');
   const handledDeepLinkRef = useRef<string | null>(null);
 
-  const couriersQuery = useQuery({
-    queryKey: dispatchQueryKeys.couriers(),
-    queryFn: getCourierProfiles,
-    refetchInterval: 15_000,
-  });
+  const couriersQuery = useDispatchCouriers();
 
-  const couriers: CourierProfile[] = couriersQuery.data ?? [];
+  const couriers: CourierProfile[] = useMemo(
+    () => (couriersQuery.data ?? []).map(mapCourierProfileToFleetRecord),
+    [couriersQuery.data]
+  );
   const isLoading = couriersQuery.isLoading;
   const isRefreshing = couriersQuery.isFetching;
   const error = couriersQuery.isError
@@ -38,13 +37,7 @@ function CourierManagementContent() {
       ? couriersQuery.error.message
       : 'Unable to load couriers data. Please try again.'
     : null;
-  const lastUpdated = couriersQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(couriersQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(couriersQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');
