@@ -286,4 +286,4 @@ volumes:
 networks:
   swiftdrop-network:
     external: true
-    name: swiftdrop-network
+    name:  swiftdrop-dev-network
