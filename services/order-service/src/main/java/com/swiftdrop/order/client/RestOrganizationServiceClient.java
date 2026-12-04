@@ -3,6 +3,7 @@ package com.swiftdrop.order.client;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swiftdrop.order.config.CorrelationIdHolder;
+import com.swiftdrop.order.dto.MerchantApprovalStatusDto;
 import com.swiftdrop.order.dto.RouteBranchResolutionDto;
 import com.swiftdrop.order.exception.ExternalServiceUnavailableException;
 import com.swiftdrop.order.exception.InvalidBranchCoverageException;
@@ -102,6 +103,31 @@ public class RestOrganizationServiceClient implements OrganizationServiceClient 
             log.error("Organization Service branch resolution request failed: {}", ex.getMessage());
             throw new ExternalServiceUnavailableException(
                     "Unable to verify branch coverage with Organization Service. Please try again shortly.",
+                    ex
+            );
+        }
+    }
+
+    @Override
+    public MerchantApprovalStatusDto checkMerchantApproval(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            return new MerchantApprovalStatusDto(null, "NOT_FOUND", false);
+        }
+        try {
+            MerchantApprovalStatusDto response = restClient.get()
+                    .uri("/api/v1/merchants/applications/status/{identifier}", identifier.trim())
+                    .header(CorrelationIdHolder.HEADER_NAME, CorrelationIdHolder.currentOrNew())
+                    .retrieve()
+                    .body(MerchantApprovalStatusDto.class);
+            if (response == null) {
+                throw new ExternalServiceUnavailableException(
+                        "Organization Service returned an empty merchant approval status response");
+            }
+            return response;
+        } catch (ResourceAccessException | RestClientResponseException ex) {
+            log.error("Organization Service merchant approval check failed for '{}': {}", identifier, ex.getMessage());
+            throw new ExternalServiceUnavailableException(
+                    "Unable to verify merchant approval status with Organization Service. Please try again shortly.",
                     ex
             );
         }

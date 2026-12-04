@@ -213,6 +213,19 @@ public class OrderService {
                 } else {
                     order.setMerchantOrganizationId(principalOrg);
                 }
+                if (!principal.isGlobalAdmin()) {
+                    MerchantApprovalStatusDto approval =
+                            organizationServiceClient.checkMerchantApproval(order.getMerchantOrganizationId());
+                    if (approval == null || !approval.isApproved()) {
+                        String statusLabel = approval != null && approval.getStatus() != null
+                                ? approval.getStatus()
+                                : "UNKNOWN";
+                        throw new AccessDeniedException(
+                                "Merchant organization '" + order.getMerchantOrganizationId()
+                                        + "' is not approved to create delivery orders (status: " + statusLabel + ")"
+                        );
+                    }
+                }
             } else if (request.getMerchantOrganizationId() != null && !request.getMerchantOrganizationId().isBlank()) {
                 throw new AccessDeniedException(
                         "Only authenticated MERCHANT or ADMIN users may specify a merchantOrganizationId"

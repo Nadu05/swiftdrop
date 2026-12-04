@@ -11,12 +11,25 @@ import {
   Compass,
   ArrowRight,
   Store,
-  Building2,
+  Info,
   FileText,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { fetchMyMerchantApplications } from '@/api/services/organization.api';
 import type { MerchantApplicationResponse } from '@/types/organization.types';
+
+function formatDateTime(dateStr?: string | null): string {
+  if (!dateStr) return '—';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function MerchantApplicationStatusPage() {
   const user = useAuthStore((s) => s.user);
@@ -33,39 +46,42 @@ export default function MerchantApplicationStatusPage() {
     retry: false,
   });
 
-  const latestApp = applications[0] || null;
-  const isApproved = applications.some((a) => a.status === 'APPROVED');
-  const isPending = latestApp?.status === 'PENDING' && !isApproved;
-  const isRejected = latestApp?.status === 'REJECTED' && !isApproved;
+  const approvedApp = applications.find((a) => a.status === 'APPROVED') || null;
+  const latestApp = approvedApp || applications[0] || null;
 
   if (isLoading) {
     return (
-      <div className="max-w-3xl mx-auto py-16 text-center">
-        <RefreshCw className="h-6 w-6 text-slate-500 mx-auto animate-spin" />
-        <p className="text-xs text-slate-400 mt-3">Checking merchant application status…</p>
+      <div className="max-w-3xl mx-auto py-16">
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
+          <RefreshCw className="h-6 w-6 text-blue-600 mx-auto animate-spin" />
+          <p className="text-sm font-semibold text-slate-900 mt-3">
+            Checking merchant application status…
+          </p>
+        </div>
       </div>
     );
   }
 
-  if (isApproved) {
+  if (approvedApp) {
     return (
       <div className="max-w-2xl mx-auto py-10">
-        <div className="rounded-2xl bg-[#0c1829] border border-emerald-500/30 p-8 text-center space-y-4">
+        <div className="rounded-2xl bg-white border border-emerald-200 p-8 text-center space-y-4 shadow-xs">
           <div className="flex justify-center">
-            <div className="p-4 rounded-full bg-emerald-500/20">
-              <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+            <div className="p-4 rounded-full bg-emerald-50 border border-emerald-200">
+              <CheckCircle2 className="h-8 w-8 text-emerald-600" />
             </div>
           </div>
-          <h1 className="text-2xl font-extrabold text-white">Merchant Application Approved!</h1>
-          <p className="text-sm text-slate-300">
-            Congratulations! Your business <strong className="text-white">{latestApp?.businessName}</strong> has been approved as an official SwiftDrop Merchant Partner.
+          <h1 className="text-2xl font-extrabold text-slate-900">
+            Merchant Application Approved!
+          </h1>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Congratulations! Your business{' '}
+            <strong className="text-slate-900">{approvedApp.businessName}</strong> has been approved
+            as an official SwiftDrop Merchant Partner.
           </p>
           <div className="pt-2">
-            <Link
-              href="/merchant/dashboard"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white text-sm font-bold shadow-lg shadow-indigo-600/30"
-            >
-              Go to Merchant Dashboard
+            <Link href="/merchant/dashboard" className="merchant-primary-btn">
+              <span>Go to Merchant Dashboard</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -77,16 +93,15 @@ export default function MerchantApplicationStatusPage() {
   if (!latestApp) {
     return (
       <div className="max-w-2xl mx-auto py-10">
-        <div className="rounded-2xl bg-[#0c1829] border border-white/10 p-8 text-center space-y-4">
-          <Store className="h-10 w-10 text-slate-500 mx-auto" />
-          <h1 className="text-xl font-extrabold text-white">No Application on Record</h1>
-          <p className="text-sm text-slate-400">
+        <div className="rounded-2xl bg-white border border-slate-200 p-8 text-center space-y-4 shadow-xs">
+          <div className="w-12 h-12 rounded-full bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+            <Store className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-extrabold text-slate-900">No Application on Record</h1>
+          <p className="text-sm text-slate-500">
             You have not submitted a merchant registration application yet.
           </p>
-          <Link
-            href="/merchant-register"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold"
-          >
+          <Link href="/merchant-register" className="merchant-primary-btn">
             Register Your Business
           </Link>
         </div>
@@ -94,90 +109,132 @@ export default function MerchantApplicationStatusPage() {
     );
   }
 
+  const status = (latestApp.status || '').toUpperCase();
+  const isPending = status === 'PENDING';
+  const isMoreInfo = status === 'MORE_INFORMATION_REQUIRED';
+  const isSuspended = status === 'SUSPENDED';
+  const isTerminated = status === 'TERMINATED';
+
+  const borderAccent = isMoreInfo
+    ? 'border-l-sky-500'
+    : isPending
+      ? 'border-l-amber-500'
+      : isTerminated
+        ? 'border-l-slate-500'
+        : 'border-l-rose-500';
+
+  const iconBoxCls = isMoreInfo
+    ? 'bg-sky-50 border-sky-200 text-sky-600'
+    : isPending
+      ? 'bg-amber-50 border-amber-200 text-amber-600'
+      : isTerminated
+        ? 'bg-slate-100 border-slate-300 text-slate-600'
+        : 'bg-rose-50 border-rose-200 text-rose-600';
+
+  const badgeCls = isMoreInfo
+    ? 'bg-sky-50 text-sky-700 border-sky-200'
+    : isPending
+      ? 'bg-amber-50 text-amber-700 border-amber-200'
+      : isTerminated
+        ? 'bg-slate-100 text-slate-700 border-slate-300'
+        : 'bg-rose-50 text-rose-700 border-rose-200';
+
+  const heading = isMoreInfo
+    ? 'Additional Information Requested'
+    : isPending
+      ? 'Your Merchant Application is Under Review'
+      : isSuspended
+        ? 'Merchant Account Suspended'
+        : isTerminated
+          ? 'Merchant Account Terminated'
+          : 'Merchant Application Rejected';
+
+  const description = isMoreInfo
+    ? latestApp.infoRequestMessage ||
+      'Head Office Administration requested additional details or supporting documents before approving your application.'
+    : isPending
+      ? 'Head Office Administration is currently verifying your business registration and operating branch details. Full merchant shipment dispatch will unlock automatically once approved.'
+      : isSuspended
+        ? `Your merchant partner account (${latestApp.id}) is currently suspended. Reason: ${
+            latestApp.suspensionReason || 'Please contact Head Office Administration.'
+          }`
+        : isTerminated
+          ? `Your merchant partner account (${latestApp.id}) has been permanently terminated. Reason: ${
+              latestApp.suspensionReason ||
+              latestApp.rejectionReason ||
+              'Please contact Head Office Administration.'
+            }`
+          : `Your merchant application (${latestApp.id}) was not approved. Reason: ${
+              latestApp.rejectionReason || 'Please contact Head Office support.'
+            }`;
+
   return (
-    <div className="max-w-3xl mx-auto py-8 space-y-6">
+    <div className="dispatcher-overview max-w-3xl mx-auto py-6">
       <div
-        className={`rounded-2xl border p-8 shadow-xl ${
-          isPending
-            ? 'bg-amber-500/10 border-amber-500/30'
-            : 'bg-rose-500/10 border-rose-500/30'
-        }`}
+        className={`rounded-2xl bg-white border border-slate-200 border-l-4 p-8 shadow-xs ${borderAccent}`}
       >
         <div className="flex items-start gap-4">
-          <div
-            className={`p-3 rounded-xl ${
-              isPending
-                ? 'bg-amber-500/20 text-amber-400'
-                : 'bg-rose-500/20 text-rose-400'
-            }`}
-          >
-            {isPending ? (
+          <div className={`p-3 rounded-xl border shrink-0 ${iconBoxCls}`}>
+            {isMoreInfo ? (
+              <Info className="h-7 w-7" />
+            ) : isPending ? (
               <Clock className="h-7 w-7" />
             ) : (
               <ShieldAlert className="h-7 w-7" />
             )}
           </div>
-          <div className="space-y-2 flex-1">
+          <div className="space-y-3 flex-1 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
                 Merchant Onboarding Status
               </span>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  isPending
-                    ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-rose-500/20 text-rose-300'
-                }`}
-              >
-                {latestApp.status}
+              <span className={`px-3 py-1 rounded-full text-xs font-bold border ${badgeCls}`}>
+                {latestApp.statusLabel || status.replace(/_/g, ' ')}
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold text-white">
-              {isPending
-                ? 'Your Merchant Application is Under Review'
-                : 'Merchant Application Requires Attention'}
-            </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              {isPending
-                ? 'Head Office Administration is currently verifying your business registration and operating branch details. Full merchant shipment dispatch will unlock automatically once approved.'
-                : `Your merchant application (${latestApp.id}) was not approved. Reason: ${
-                    latestApp.rejectionReason || 'Please contact Head Office support.'
-                  }`}
-            </p>
+            <h1 className="text-2xl font-extrabold text-slate-900">{heading}</h1>
+            <p className="text-sm text-slate-600 leading-relaxed">{description}</p>
 
-            <div className="mt-4 p-4 rounded-xl bg-slate-950/70 border border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <span className="text-slate-400 block">Application Code</span>
-                <span className="font-mono font-bold text-white">{latestApp.id}</span>
+                <span className="text-slate-500 font-medium block">Application Code</span>
+                <span className="font-mono font-bold text-slate-900">{latestApp.id}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Business Name</span>
-                <span className="font-bold text-white">{latestApp.businessName}</span>
+                <span className="text-slate-500 font-medium block">Business Name</span>
+                <span className="font-bold text-slate-900">{latestApp.businessName}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Category</span>
-                <span className="text-slate-200">{latestApp.categoryLabel || latestApp.category}</span>
+                <span className="text-slate-500 font-medium block">Category</span>
+                <span className="text-slate-700 font-medium">
+                  {latestApp.categoryLabel || latestApp.category}
+                </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Submitted Date</span>
-                <span className="text-slate-200">{latestApp.submittedAt}</span>
+                <span className="text-slate-500 font-medium block">Submitted Date</span>
+                <span className="text-slate-700 font-medium">
+                  {formatDateTime(latestApp.submittedAt)}
+                </span>
               </div>
             </div>
 
-            <div className="pt-4 flex flex-wrap gap-3">
+            <div className="pt-3 flex flex-wrap gap-3">
+              {isMoreInfo && (
+                <Link href="/merchant/profile/business" className="merchant-primary-btn">
+                  <FileText className="h-3.5 w-3.5" />
+                  <span>Review &amp; Resubmit</span>
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => refetch()}
                 disabled={isFetching}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+                className={isMoreInfo ? 'dispatcher-overview__refresh-btn' : 'merchant-primary-btn'}
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
-                <span>Refresh Status</span>
+                <span>{isFetching ? 'Refreshing…' : 'Refresh Status'}</span>
               </button>
-              <Link
-                href="/merchant/tracking"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/15 text-slate-200 hover:bg-white/5 text-xs font-semibold"
-              >
+              <Link href="/merchant/tracking" className="dispatcher-overview__refresh-btn">
                 <Compass className="h-3.5 w-3.5" />
                 <span>Track Existing Parcels</span>
               </Link>

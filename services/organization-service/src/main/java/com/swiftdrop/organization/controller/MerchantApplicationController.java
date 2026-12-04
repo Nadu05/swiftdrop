@@ -77,10 +77,16 @@ public class MerchantApplicationController {
     @Operation(summary = "Get merchant applications submitted by the current authenticated user")
     public ResponseEntity<List<MerchantApplicationResponse>> findMyApplications(Authentication authentication) {
         String userId = extractUserId(authentication);
-        if (userId == null) {
+        String email = extractEmail(authentication);
+        String orgId = (authentication != null && authentication.getPrincipal() instanceof OrganizationUserPrincipal p)
+                ? p.organizationId()
+                : null;
+        if ((userId == null || userId.isBlank())
+                && (orgId == null || orgId.isBlank())
+                && (email == null || email.isBlank())) {
             return ResponseEntity.ok(List.of());
         }
-        return ResponseEntity.ok(merchantApplicationService.findByApplicantUserId(userId));
+        return ResponseEntity.ok(merchantApplicationService.findMyApplications(userId, orgId, email));
     }
 
     @PatchMapping("/my/profile")
@@ -107,22 +113,7 @@ public class MerchantApplicationController {
             @PathVariable String id,
             Authentication authentication) {
         MerchantApplicationResponse response = merchantApplicationService.findByIdOrCode(id);
-        if (!hasGlobalMerchantReadAccess(authentication)) {
-            String callerEmail = extractEmail(authentication);
-            String contactEmail = response.getContactPerson() != null ? response.getContactPerson().getEmail() : null;
-            boolean emailMatch = callerEmail != null && contactEmail != null
-                    && callerEmail.equalsIgnoreCase(contactEmail);
-            String callerId = extractUserId(authentication);
-            boolean orgMatch = authentication != null
-                    && authentication.getPrincipal() instanceof OrganizationUserPrincipal p
-                    && p.organizationId() != null
-                    && (p.organizationId().equalsIgnoreCase(response.getId())
-                            || (response.getNumericId() != null
-                                    && p.organizationId().equals(String.valueOf(response.getNumericId()))));
-            if (!emailMatch && !orgMatch && (callerId == null || !callerId.equalsIgnoreCase(contactEmail))) {
-                throw new AccessDeniedException("You do not have permission to view this merchant application");
-            }
-        }
+        enforceApplicationOwnershipOrAdmin(response, authentication, "view");
         return ResponseEntity.ok(response);
     }
 
@@ -217,8 +208,11 @@ public class MerchantApplicationController {
     public ResponseEntity<MerchantApplicationDocumentDto> uploadDocument(
             @PathVariable String id,
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
-            @RequestParam(value = "documentType", defaultValue = "BR_CERTIFICATE") String documentType)
+            @RequestParam(value = "documentType", defaultValue = "BR_CERTIFICATE") String documentType,
+            Authentication authentication)
             throws java.io.IOException {
+        MerchantApplicationResponse app = merchantApplicationService.findByIdOrCode(id);
+        enforceApplicationOwnershipOrAdmin(app, authentication, "upload documents for");
         MerchantApplicationDocumentDto uploaded = merchantApplicationService.uploadDocument(
                 id, documentType, file.getOriginalFilename(), file.getContentType(), file.getBytes());
         return ResponseEntity.status(HttpStatus.CREATED).body(uploaded);
@@ -228,7 +222,10 @@ public class MerchantApplicationController {
     @Operation(summary = "Download an uploaded merchant business document")
     public ResponseEntity<byte[]> downloadDocument(
             @PathVariable String id,
-            @PathVariable Long docId) {
+            @PathVariable Long docId,
+            Authentication authentication) {
+        MerchantApplicationResponse app = merchantApplicationService.findByIdOrCode(id);
+        enforceApplicationOwnershipOrAdmin(app, authentication, "download documents for");
         com.swiftdrop.organization.entity.MerchantDocument doc = merchantApplicationService.downloadDocument(id, docId);
         return ResponseEntity.ok()
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
@@ -243,6 +240,42 @@ public class MerchantApplicationController {
             @RequestParam String reference,
             @RequestParam String email) {
         return ResponseEntity.ok(merchantApplicationService.publicLookup(reference, email));
+    }
+
+    private void enforceApplicationOwnershipOrAdmin(
+            MerchantApplicationResponse response,
+            Authentication authentication,
+            String action) {
+        if (hasGlobalMerchantReadAccess(authentication)) {
+            return;
+        }
+        String callerId = extractUserId(authentication);
+        String callerEmail = extractEmail(authentication);
+
+        boolean userIdMatch = callerId != null && !callerId.isBlank()
+                && response.getApplicantUserId() != null && !response.getApplicantUserId().isBlank()
+                && callerId.equals(response.getApplicantUserId());
+
+        boolean orgMatch = authentication != null
+                && authentication.getPrincipal() instanceof OrganizationUserPrincipal p
+                && p.organizationId() != null && !p.organizationId().isBlank()
+                && (p.organizationId().equalsIgnoreCase(response.getId())
+                        || (response.getNumericId() != null
+                                && p.organizationId().equals(String.valueOf(response.getNumericId()))));
+
+        boolean applicantEmailMatch = callerEmail != null && !callerEmail.isBlank()
+                && response.getApplicantEmail() != null && !response.getApplicantEmail().isBlank()
+                && callerEmail.equalsIgnoreCase(response.getApplicantEmail());
+
+        String contactEmail = response.getContactPerson() != null ? response.getContactPerson().getEmail() : null;
+        boolean contactEmailMatch = callerEmail != null && !callerEmail.isBlank()
+                && contactEmail != null && !contactEmail.isBlank()
+                && callerEmail.equalsIgnoreCase(contactEmail);
+
+        if (!userIdMatch && !orgMatch && !applicantEmailMatch && !contactEmailMatch) {
+            throw new AccessDeniedException(
+                    "You do not have permission to " + action + " this merchant application");
+        }
     }
 
     private boolean hasGlobalMerchantReadAccess(Authentication authentication) {

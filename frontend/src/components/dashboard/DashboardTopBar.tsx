@@ -35,6 +35,10 @@ interface DashboardTopBarProps {
   mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
   /** When provided, clicking the bell navigates directly to this route instead of opening the dropdown. */
   notificationsHref?: string;
+  profileHref?: string;
+  accountSettingsHref?: string;
+  securitySettingsHref?: string;
+  trackingHref?: string;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -79,6 +83,10 @@ export function DashboardTopBar({
   onMobileMenuToggle,
   mobileMenuButtonRef,
   notificationsHref,
+  profileHref = '/profile',
+  accountSettingsHref = '/settings/account',
+  securitySettingsHref = '/settings/security',
+  trackingHref = '/tracking',
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
 
@@ -227,7 +235,7 @@ export function DashboardTopBar({
                   </p>
                 </div>
                 <Link
-                  href="/tracking"
+                  href={trackingHref}
                   onClick={() => setNotifOpen(false)}
                   className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 inline-flex items-center gap-1"
                 >
@@ -341,7 +349,7 @@ export function DashboardTopBar({
                     <span>My Role Dashboard</span>
                   </Link>
                   <Link
-                    href="/profile"
+                    href={profileHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
@@ -349,7 +357,7 @@ export function DashboardTopBar({
                     <span>My Profile</span>
                   </Link>
                   <Link
-                    href="/settings/account"
+                    href={accountSettingsHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
@@ -357,7 +365,7 @@ export function DashboardTopBar({
                     <span>Account Settings</span>
                   </Link>
                   <Link
-                    href="/settings/security"
+                    href={securitySettingsHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
