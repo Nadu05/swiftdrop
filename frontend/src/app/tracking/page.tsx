@@ -1,14 +1,12 @@
 'use client';
 
 import { Suspense, useState, useEffect } from 'react';
-import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Search,
   Check,
   AlertCircle,
@@ -117,20 +115,8 @@ function DeliveryTrackingContent() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
+      <div className="sd-page-actions">
         <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-            <Link href="/customer/dashboard" className="sd-back-btn" aria-label="Back to Customer Dashboard">
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">Delivery tracking</h1>
-              <div className="sd-header-sub">
-                {currentTrackingNumber ? `Tracking ${currentTrackingNumber}` : 'Public Parcel Tracking Portal'}
-              </div>
-            </div>
-          </div>
-
           {/* Quick Header Search */}
           <div className="sd-header-search-wrap">
             <form onSubmit={handleSubmit(onSearchSubmit)} className="sd-hdr-search-form" noValidate>
@@ -147,7 +133,7 @@ function DeliveryTrackingContent() {
             </form>
           </div>
         </div>
-      </header>
+      </div>
 
       {/* ---------------- MAIN TRACKING CANVAS ---------------- */}
       <main className="sd-fullpage-body">

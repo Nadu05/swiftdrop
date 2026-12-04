@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   User,
   Mail,
   Phone,
@@ -146,20 +145,6 @@ export default function CustomerProfilePage() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
-        <div className="sd-header-inner">
-          <Link href="/customer/dashboard" className="sd-back-btn" aria-label="Back to dashboard">
-            <ArrowLeft size={20} />
-          </Link>
-          <div>
-            <h1 className="sd-header-title">Customer profile</h1>
-            <div className="sd-header-sub">
-              Account settings & verified contact details
-            </div>
-          </div>
-        </div>
-      </header>
-
       {/* ---------------- MAIN BODY CANVAS (100% LIGHT, ZERO BLUE MARGINS) ---------------- */}
       <main className="sd-fullpage-body">
         <div className="sd-content-wrapper">

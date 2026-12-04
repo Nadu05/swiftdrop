@@ -13,7 +13,6 @@ import {
   LayoutDashboard,
   Truck,
   FileText,
-  ArrowLeft,
 } from 'lucide-react';
 
 function ConfirmationContent() {
@@ -45,34 +44,6 @@ function ConfirmationContent() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
-        <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <Link href="/customer/dashboard" className="sd-back-btn" aria-label="Back to Dashboard">
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">Booking Confirmation</h1>
-              <div className="sd-header-sub">
-                Order #{orderId} · Registered with SwiftDrop Order Service
-              </div>
-            </div>
-          </div>
-
-          <div className="sd-header-actions" style={{ flexWrap: 'wrap' }}>
-            <Link href="/bookings" className="sd-header-action-btn secondary">
-              <Package size={15} /> My Deliveries
-            </Link>
-            <Link
-              href={`/tracking?number=${encodeURIComponent(trackingNumber)}`}
-              className="sd-header-book-btn"
-            >
-              <Truck size={15} /> Track Parcel
-            </Link>
-          </div>
-        </div>
-      </header>
-
       {/* ---------------- BODY CONTENT ---------------- */}
       <div className="sd-fullpage-body">
         <div className="sd-content-wrapper" style={{ maxWidth: '880px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>

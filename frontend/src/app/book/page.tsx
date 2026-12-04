@@ -8,7 +8,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Check,
   Building2,
   AlertCircle,
@@ -377,33 +376,6 @@ export default function RequestDeliveryPage() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
-        <div className="sd-header-inner">
-          <button
-            type="button"
-            onClick={() => {
-              if (step === 2) {
-                setStep(1);
-              } else {
-                router.push(isMerchantBooking ? '/merchant/dashboard' : '/customer/dashboard');
-              }
-            }}
-            className="sd-back-btn"
-            aria-label="Back"
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h1 className="sd-header-title">
-              {step === 1 ? 'Request a delivery' : 'Review & confirm your delivery'}
-            </h1>
-            <div className="sd-header-sub">
-              New delivery · Step {step} of 2 · Connected to SwiftDrop Order &amp; Organization Services
-            </div>
-          </div>
-        </div>
-      </header>
-
       {/* ---------------- MAIN CANVAS ---------------- */}
       <main className="sd-fullpage-body">
         <div className="sd-content-wrapper">

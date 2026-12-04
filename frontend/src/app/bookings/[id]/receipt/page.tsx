@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
   Printer,
   Download,
   Package,
@@ -87,20 +86,8 @@ export default function CustomerReceiptPage() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR (NO-PRINT) ---------------- */}
-      <header className="sd-fullpage-header no-print">
+      <div className="sd-page-actions no-print">
         <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <Link href={`/bookings/${id}`} className="sd-back-btn" aria-label={`Back to Order #${id}`}>
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">Official Booking Receipt</h1>
-              <div className="sd-header-sub">
-                Order #{id} {order?.trackingNumber ? `· ${order.trackingNumber}` : ''}
-              </div>
-            </div>
-          </div>
-
           {order && (
             <div className="sd-header-actions" style={{ flexWrap: 'wrap' }}>
               <Link
@@ -129,7 +116,7 @@ export default function CustomerReceiptPage() {
             </div>
           )}
         </div>
-      </header>
+      </div>
 
       {/* ---------------- BODY CONTENT ---------------- */}
       <div className="sd-fullpage-body">

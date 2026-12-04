@@ -121,24 +121,8 @@ export default function OrderDetailsPage() {
   return (
     <div className="sd-fullpage-root">
       {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
+      <div className="sd-page-actions">
         <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <Link href="/bookings" className="sd-back-btn" aria-label="Back to My Deliveries">
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">
-                {order ? `Delivery #${order.id}` : `Delivery Order #${id}`}
-              </h1>
-              <div className="sd-header-sub">
-                {order?.trackingNumber
-                  ? `Tracking ${order.trackingNumber} · Live status & shipment details`
-                  : 'Shipment lifecycle, route, and payment details'}
-              </div>
-            </div>
-          </div>
-
           {order && (
             <div className="sd-header-actions">
               {order.trackingNumber && (
@@ -175,7 +159,7 @@ export default function OrderDetailsPage() {
             </div>
           )}
         </div>
-      </header>
+      </div>
 
       {/* ---------------- BODY CONTENT ---------------- */}
       <div className="sd-fullpage-body">

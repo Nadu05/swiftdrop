@@ -20,7 +20,6 @@ import {
   Search,
   FileText,
   Mail,
-  ChevronRight,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { getCustomerOrders } from '@/api/services/orders.api';
@@ -478,11 +477,6 @@ export default function CustomerDashboardPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* Floating Carousel Next Arrow matching Screenshot */}
-        <div className="sd-floating-next-arrow" aria-hidden="true">
-          <ChevronRight size={22} />
         </div>
       </main>
 
@@ -1309,31 +1303,6 @@ export default function CustomerDashboardPage() {
 
         .sd-empty-cta:hover {
           background: #1d4ed8;
-        }
-
-        /* Floating Carousel Next Arrow matching Screenshot */
-        .sd-floating-next-arrow {
-          position: fixed;
-          right: 20px;
-          top: 50%;
-          transform: translateY(-50%);
-          width: 44px;
-          height: 44px;
-          border-radius: 50%;
-          background: rgba(148, 163, 184, 0.65);
-          color: #ffffff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          pointer-events: none;
-          z-index: 10;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-        }
-
-        @media (max-width: 1300px) {
-          .sd-floating-next-arrow {
-            display: none;
-          }
         }
 
         @keyframes pulse {

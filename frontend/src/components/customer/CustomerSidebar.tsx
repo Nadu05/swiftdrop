@@ -11,8 +11,6 @@ import {
   User,
   Menu,
   X,
-  ChevronLeft,
-  ChevronRight,
   LogOut,
   LogIn,
   Home,
@@ -24,11 +22,16 @@ import { getDashboardRouteForRole, resolvePrimaryRole } from '@/lib/auth/role-re
 const customerNavItems = [
   { name: 'Dashboard', href: '/customer/dashboard', icon: LayoutGrid },
   { name: 'Create Delivery', href: '/book', icon: PlusCircle },
-  { name: 'My Deliveries', href: '/bookings', icon: Package },
+  { name: 'My Bookings', href: '/bookings', icon: Package },
   { name: 'Track Parcel', href: '/tracking', icon: Compass },
   { name: 'My Profile', href: '/customer/profile', icon: User },
 ];
 
+/**
+ * Customer sidebar.
+ * Visual styling mirrors the Head Office (Organization) sidebar (.org-sidebar in globals.css):
+ * navy #142947 surface, slate link text, translucent blue active pill with a left accent bar.
+ */
 export default function CustomerSidebar() {
   const pathname = usePathname() || '';
   useCurrentUser();
@@ -49,7 +52,7 @@ export default function CustomerSidebar() {
       return pathname === '/customer/dashboard' || pathname === '/customer';
     }
     if (href === '/book') {
-      return pathname.startsWith('/book');
+      return pathname === '/book' || pathname.startsWith('/book/');
     }
     if (href === '/bookings') {
       return pathname.startsWith('/bookings');
@@ -63,66 +66,23 @@ export default function CustomerSidebar() {
     return false;
   };
 
-  const initials = user?.fullName
-    ? user.fullName
-        .split(' ')
-        .map((n) => n[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
-    : 'NP';
-
   const NavContent = (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: '100vh', justifyContent: 'space-between' }}>
+    <div className="cust-sb__inner">
       <div>
-        {/* Brand Header matching Screenshot */}
-        <div style={{ padding: '0 0.5rem 2rem 0.5rem' }}>
-          <Link href={dashboardHref} style={{ textDecoration: 'none' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.65rem',
-              }}
-            >
-              {/* Isometric 3D Cube Icon in pure white */}
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ flexShrink: 0 }}
-              >
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                <line x1="12" y1="22.08" x2="12" y2="12" />
-              </svg>
-              <span
-                style={{
-                  fontSize: '1.35rem',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.2,
-                }}
-              >
-                SwiftDrop
-              </span>
-            </div>
+        {/* Brand Header (matches Head Office sidebar brand) */}
+        <div className="cust-sb__header">
+          <Link href={dashboardHref} className="cust-sb__brand">
+            <span className="cust-sb__brand-name">SwiftDrop</span>
+            <span className="cust-sb__brand-subtitle">Customer Portal</span>
           </Link>
         </div>
 
         {/* Navigation Links */}
-        <nav style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+        <nav className="cust-sb__nav">
           {user ? (
             customerNavItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.href);
-              const isBookingAction = item.href === '/book';
               const targetHref =
                 item.href === '/customer/dashboard' ? dashboardHref : item.href;
 
@@ -130,190 +90,68 @@ export default function CustomerSidebar() {
                 <Link
                   key={item.name}
                   href={targetHref}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '0.7rem 0.95rem',
-                    borderRadius: '10px',
-                    fontSize: '0.875rem',
-                    fontWeight: active ? 600 : 500,
-                    color: active ? '#ffffff' : '#8fa0be',
-                    background: active ? '#1d68f2' : 'transparent',
-                    textDecoration: 'none',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className={`cust-sb__link${active ? ' cust-sb__link--active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <Icon
-                      size={18}
-                      color={active ? '#ffffff' : '#6b7f9e'}
-                      style={{ flexShrink: 0 }}
-                    />
-                    <span>{item.name}</span>
-                  </div>
-                  {isBookingAction && (
-                    <span
-                      style={{
-                        fontSize: '0.65rem',
-                        background: 'rgba(16, 185, 129, 0.15)',
-                        color: '#10b981',
-                        padding: '2px 7px',
-                        borderRadius: '4px',
-                        fontWeight: 700,
-                        letterSpacing: '0.02em',
-                      }}
-                    >
-                      New
-                    </span>
-                  )}
+                  <Icon className="cust-sb__icon" size={17} aria-hidden="true" />
+                  <span className="cust-sb__label">{item.name}</span>
                 </Link>
               );
             })
           ) : (
             <>
-              <Link
-                href="/"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.85rem',
-                  padding: '0.7rem 0.95rem',
-                  borderRadius: '10px',
-                  fontSize: '0.875rem',
-                  fontWeight: 500,
-                  color: '#8fa0be',
-                  textDecoration: 'none',
-                }}
-              >
-                <Home size={18} color="#6b7f9e" />
-                <span>Landing Page</span>
+              <Link href="/" className="cust-sb__link">
+                <Home className="cust-sb__icon" size={17} aria-hidden="true" />
+                <span className="cust-sb__label">Landing Page</span>
               </Link>
-              <Link
-                href="/tracking"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.85rem',
-                  padding: '0.7rem 0.95rem',
-                  borderRadius: '10px',
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
-                  color: '#ffffff',
-                  background: '#1d68f2',
-                  textDecoration: 'none',
-                }}
-              >
-                <Compass size={18} color="#ffffff" />
-                <span>Track Parcel</span>
+              <Link href="/tracking" className="cust-sb__link cust-sb__link--active">
+                <Compass className="cust-sb__icon" size={17} aria-hidden="true" />
+                <span className="cust-sb__label">Track Parcel</span>
               </Link>
             </>
           )}
         </nav>
       </div>
 
-      {/* Customer Account / Footer Section matching Screenshot */}
-      <div
-        style={{
-          marginTop: 'auto',
-          padding: '1rem 0 0 0',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.65rem',
-        }}
-      >
+      {/* Footer (matches Head Office sidebar footer) */}
+      <div className="cust-sb__footer">
         {user ? (
           <>
-            <Link
-              href="/customer/profile"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                padding: '0.65rem',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                textDecoration: 'none',
-              }}
-            >
-              <div
-                style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '6px',
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  fontWeight: 700,
-                  fontSize: '0.8rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
-              >
-                {initials}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div
-                  style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    color: '#ffffff',
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {user.fullName || 'Nimal Perera (Custo...'}
-                </div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                  Role: {primaryRole || 'UNRESOLVED'}
-                </div>
-              </div>
-            </Link>
-
             <button
               type="button"
               onClick={() => logoutMutation.mutate()}
               disabled={logoutMutation.isPending}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.45rem',
-                padding: '0.45rem 0.75rem',
-                borderRadius: '6px',
-                background: 'transparent',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                color: '#38bdf8',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'background 0.15s ease',
-              }}
+              className="cust-sb__link cust-sb__link--logout"
             >
-              <LogOut size={14} />
-              <span>{logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}</span>
+              <LogOut className="cust-sb__icon" size={17} aria-hidden="true" />
+              <span className="cust-sb__label">
+                {logoutMutation.isPending ? 'Logging out…' : 'Log out'}
+              </span>
             </button>
+
+            <Link href="/customer/profile" className="cust-sb__signed-in">
+              <span className="cust-sb__status-dot" aria-hidden="true" />
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.25 }}>
+                <span
+                  style={{
+                    color: '#e2e8f0',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {user.fullName || 'Nimal Perera (Custo...'}
+                </span>
+                <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                  Role: {primaryRole || 'UNRESOLVED'}
+                </span>
+              </div>
+            </Link>
           </>
         ) : (
-          <Link
-            href="/login"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.45rem',
-              padding: '0.6rem',
-              borderRadius: '8px',
-              background: '#2563eb',
-              color: '#ffffff',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
+          <Link href="/login" className="cust-sb__signin">
             <LogIn size={15} />
             <span>Sign In</span>
           </Link>
@@ -343,8 +181,18 @@ export default function CustomerSidebar() {
             {mobileOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
           <div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff' }}>SwiftDrop</div>
-            <div style={{ fontSize: '0.62rem', color: '#38bdf8', fontWeight: 700, textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.025em' }}>
+              SwiftDrop
+            </div>
+            <div
+              style={{
+                fontSize: '0.62rem',
+                color: '#64748b',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+              }}
+            >
               Customer Portal
             </div>
           </div>
@@ -358,54 +206,213 @@ export default function CustomerSidebar() {
         />
       )}
 
-      <aside
-        className={`customer-sidebar-root ${mobileOpen ? 'open' : ''}`}
-        style={{
-          width: '240px',
-          minWidth: '240px',
-          background: '#0b1329',
-          borderRight: '1px solid rgba(255, 255, 255, 0.06)',
-          padding: '1.5rem 1rem 1.5rem 1rem',
-          position: 'relative',
-        }}
-      >
+      <aside className={`customer-sidebar-root ${mobileOpen ? 'open' : ''}`}>
         {NavContent}
-
-        {/* Edge Collapse Button matching Screenshot */}
-        <button
-          type="button"
-          aria-label="Collapse Sidebar"
-          style={{
-            position: 'absolute',
-            right: '-14px',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            width: '28px',
-            height: '28px',
-            borderRadius: '50%',
-            background: '#0b1329',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
-            color: '#94a3b8',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
-            zIndex: 30,
-          }}
-        >
-          <ChevronLeft size={16} />
-        </button>
       </aside>
 
       <style jsx global>{`
+        /* ---- Customer sidebar: same tokens as Head Office .org-sidebar ---- */
+        .customer-sidebar-root {
+          width: 248px;
+          min-width: 248px;
+          background: #142947;
+          border-right: 1px solid #1e375d;
+          color: #cbd5e1;
+          position: sticky;
+          top: 0;
+          align-self: flex-start;
+          height: 100vh;
+          height: 100dvh;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .cust-sb__inner {
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          height: 100%;
+          min-height: 0;
+        }
+
+        .cust-sb__header {
+          padding: 1.5rem 1.35rem 1.15rem;
+        }
+
+        .cust-sb__brand {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          text-decoration: none;
+          color: #ffffff;
+          border-radius: 8px;
+        }
+
+        .cust-sb__brand-name {
+          font-size: 1.35rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          color: #f8fafc;
+          line-height: 1.15;
+        }
+
+        .cust-sb__brand-subtitle {
+          font-size: 0.6875rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: #64748b;
+        }
+
+        .cust-sb__nav {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          padding: 0.5rem 0.85rem 1rem;
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+        }
+
+        .cust-sb__link {
+          position: relative;
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          width: 100%;
+          padding: 0.62rem 0.85rem;
+          border-radius: 8px;
+          color: #94a3b8;
+          font-size: 0.875rem;
+          font-weight: 500;
+          font-family: inherit;
+          text-decoration: none;
+          transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .cust-sb__icon {
+          flex-shrink: 0;
+          color: #64748b;
+          transition: color 0.15s ease;
+        }
+
+        .cust-sb__label {
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .cust-sb__link:hover {
+          background: rgba(255, 255, 255, 0.06);
+          color: #f8fafc;
+        }
+
+        .cust-sb__link:hover .cust-sb__icon {
+          color: #cbd5e1;
+        }
+
+        .cust-sb__link--active,
+        .cust-sb__link--active:hover {
+          background: rgba(41, 99, 240, 0.24);
+          color: #ffffff;
+          font-weight: 600;
+        }
+
+        .cust-sb__link--active .cust-sb__icon,
+        .cust-sb__link--active:hover .cust-sb__icon {
+          color: #60a5fa;
+        }
+
+        .cust-sb__link--active::before {
+          content: '';
+          position: absolute;
+          top: 7px;
+          bottom: 7px;
+          left: 0;
+          width: 3px;
+          border-radius: 0 3px 3px 0;
+          background: #3b82f6;
+        }
+
+        .cust-sb__link--logout {
+          border: none;
+          background: rgba(239, 68, 68, 0.12);
+          cursor: pointer;
+          text-align: left;
+          margin-bottom: 0.85rem;
+          color: #f87171;
+        }
+
+        .cust-sb__link--logout .cust-sb__icon {
+          color: #f87171;
+        }
+
+        .cust-sb__link--logout:hover:not(:disabled) {
+          background: rgba(239, 68, 68, 0.2);
+          color: #fca5a5;
+        }
+
+        .cust-sb__link--logout:hover:not(:disabled) .cust-sb__icon {
+          color: #fca5a5;
+        }
+
+        .cust-sb__link--logout:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .cust-sb__footer {
+          margin-top: auto;
+          padding: 1rem 1.35rem 1.25rem;
+          border-top: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .cust-sb__signed-in {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: #64748b;
+          text-decoration: none;
+        }
+
+        .cust-sb__status-dot {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: #22c55e;
+          flex-shrink: 0;
+        }
+
+        .cust-sb__signin {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.45rem;
+          padding: 0.6rem;
+          border-radius: 8px;
+          background: #2963f0;
+          color: #ffffff;
+          font-size: 0.8rem;
+          font-weight: 600;
+          text-decoration: none;
+        }
+
+        .cust-sb__link:focus-visible,
+        .cust-sb__brand:focus-visible,
+        .cust-sb__signed-in:focus-visible {
+          outline: none;
+          box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.3);
+        }
+
         .customer-mobile-topbar {
           display: none;
           align-items: center;
           justify-content: space-between;
           padding: 0.85rem 1.25rem;
-          background: #0b1329;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+          background: #142947;
+          border-bottom: 1px solid #1e375d;
           position: sticky;
           top: 0;
           z-index: 50;
