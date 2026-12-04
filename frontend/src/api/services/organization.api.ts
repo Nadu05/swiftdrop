@@ -478,6 +478,35 @@ export async function resolveRouteBranches(
   }
 }
 
+/** Result of checking whether one postal code is covered by an active branch. */
+export type PostalCoverageResult =
+  | { covered: true; branch: BranchResolutionResponse }
+  | { covered: false; message: string };
+
+/**
+ * Check Branch Coverage for a single postal code (customer booking form).
+ *
+ * Endpoint: POST /api/v1/organization/branches/resolve  with { postalCode }
+ * A 422 (UnsupportedServiceAreaException) means no active branch covers the postal code.
+ */
+export async function checkPostalCodeCoverage(postalCode: string): Promise<PostalCoverageResult> {
+  try {
+    const response = await apiClient.post<BranchResolutionResponse>(BRANCH_RESOLUTION_PATH, {
+      postalCode,
+    });
+    return { covered: true, branch: response.data };
+  } catch (error: unknown) {
+    const apiError = buildOrganizationApiError(
+      error,
+      'Unable to check branch coverage for this postal code.'
+    );
+    if (apiError.status === 422) {
+      return { covered: false, message: apiError.message };
+    }
+    throw apiError;
+  }
+}
+
 /**
  * Submit a new merchant onboarding application to Organization Service.
  *

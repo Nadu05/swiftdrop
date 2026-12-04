@@ -10,6 +10,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Building2,
+  Home,
+  Mail,
+  Archive,
+  Minus,
+  Plus,
+  X,
   AlertCircle,
   Loader2,
   ShieldCheck,
@@ -18,11 +24,10 @@ import {
   Banknote,
   MapPin,
   Package,
-  Scale,
-  Route,
   LogIn,
 } from 'lucide-react';
 import { getOrderQuote, createOrder, OrderApiError } from '@/api/services/orders.api';
+import { checkPostalCodeCoverage } from '@/api/services/organization.api';
 import { getCurrentUserProfile } from '@/api/services/auth.api';
 import { useBookingStore } from '@/store/booking.store';
 import { useAuthStore } from '@/store/auth.store';
@@ -57,6 +62,13 @@ function getCoverageErrorDetails(
   };
 }
 
+/** Sri Lankan mobile number: +94 followed by 9 digits (spaces and dashes allowed). */
+const SL_MOBILE_REGEX = /^\+94\d{9}$/;
+const SL_MOBILE_MESSAGE = 'Enter a mobile number starting with +94, e.g. +94 77 123 4567';
+function isSriLankanMobile(value: string): boolean {
+  return SL_MOBILE_REGEX.test(value.replace(/[\s-]/g, ''));
+}
+
 const bookingSchema = z
   .object({
     pickupAddress: z
@@ -74,7 +86,8 @@ const bookingSchema = z
     pickupContactPhone: z
       .string()
       .trim()
-      .min(7, 'Please enter a valid sender phone number'),
+      .min(1, 'Please enter the sender mobile number')
+      .refine(isSriLankanMobile, SL_MOBILE_MESSAGE),
     dropoffAddress: z
       .string()
       .trim()
@@ -90,7 +103,8 @@ const bookingSchema = z
     dropoffContactPhone: z
       .string()
       .trim()
-      .min(7, 'Please enter a valid recipient phone number'),
+      .min(1, 'Please enter the recipient mobile number')
+      .refine(isSriLankanMobile, SL_MOBILE_MESSAGE),
     parcelDescription: z
       .string()
       .trim()
@@ -124,13 +138,26 @@ const PARCEL_SIZE_OPTIONS: {
   value: ParcelSize;
   label: string;
   hint: string;
-  defaultWeight: number;
+  limitLabel: string;
+  Icon: typeof Package;
+  /** Heaviest weight (kg) that still counts as this size. */
+  maxWeight: number;
 }[] = [
-  { value: 'SMALL', label: 'Small', hint: 'Documents & envelopes (≤ 2 kg)', defaultWeight: 0.5 },
-  { value: 'MEDIUM', label: 'Medium', hint: 'Standard shoebox parcel (≤ 10 kg)', defaultWeight: 2.0 },
-  { value: 'LARGE', label: 'Large', hint: 'Carton box / electronics (≤ 25 kg)', defaultWeight: 5.0 },
-  { value: 'EXTRA_LARGE', label: 'Extra Large', hint: 'Bulky freight item (> 25 kg)', defaultWeight: 12.0 },
+  { value: 'SMALL', label: 'Small', hint: 'Documents & envelopes', limitLabel: '≤ 2 kg', Icon: Mail, maxWeight: 2 },
+  { value: 'MEDIUM', label: 'Medium', hint: 'Standard shoebox parcel', limitLabel: '≤ 10 kg', Icon: Archive, maxWeight: 10 },
+  { value: 'LARGE', label: 'Large', hint: 'Carton box / electronics', limitLabel: '≤ 25 kg', Icon: Package, maxWeight: 25 },
+  { value: 'EXTRA_LARGE', label: 'Extra Large', hint: 'Bulky freight item', limitLabel: '> 25 kg', Icon: Truck, maxWeight: Infinity },
 ];
+
+/** The size form factor is set from the weight: the first size whose limit covers it. */
+function sizeForWeight(weightKg: number): ParcelSize {
+  return (PARCEL_SIZE_OPTIONS.find((opt) => weightKg <= opt.maxWeight) ?? PARCEL_SIZE_OPTIONS[3]).value;
+}
+
+const MIN_WEIGHT_KG = 0.1;
+const MAX_WEIGHT_KG = 500;
+const ADDRESS_MAX = 500;
+const INSTRUCTIONS_MAX = 250;
 
 export default function RequestDeliveryPage() {
   const router = useRouter();
@@ -155,6 +182,7 @@ export default function RequestDeliveryPage() {
     handleSubmit,
     watch,
     setValue,
+    getValues,
     trigger,
     formState: { errors },
   } = useForm<BookingFormValues>({
@@ -181,6 +209,8 @@ export default function RequestDeliveryPage() {
   });
 
   const watchedValues = watch();
+  // "Continue to review" is enabled only when every compulsory field is filled in and valid.
+  const isFormComplete = bookingSchema.safeParse(watchedValues).success;
 
   // Reset step to 1 on initial mount
   useEffect(() => {
@@ -348,18 +378,41 @@ export default function RequestDeliveryPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Branch Coverage is checked for each postal code on its own as soon as it is selected, so both
+  // branch cards can show "outside coverage" at once (the quote stops at the first uncovered side).
+  const pickupPostalToCheck = POSTAL_CODE_REGEX.test(watchedValues.pickupPostalCode?.trim() || '')
+    ? watchedValues.pickupPostalCode.trim()
+    : '';
+  const dropoffPostalToCheck = POSTAL_CODE_REGEX.test(watchedValues.dropoffPostalCode?.trim() || '')
+    ? watchedValues.dropoffPostalCode.trim()
+    : '';
+  const { data: pickupCoverage, isFetching: isCheckingPickupCoverage } = useQuery({
+    queryKey: ['postal-coverage', pickupPostalToCheck],
+    queryFn: () => checkPostalCodeCoverage(pickupPostalToCheck),
+    enabled: Boolean(pickupPostalToCheck),
+    retry: false,
+    staleTime: 30_000,
+  });
+  const { data: dropoffCoverage, isFetching: isCheckingDropoffCoverage } = useQuery({
+    queryKey: ['postal-coverage', dropoffPostalToCheck],
+    queryFn: () => checkPostalCodeCoverage(dropoffPostalToCheck),
+    enabled: Boolean(dropoffPostalToCheck),
+    retry: false,
+    staleTime: 30_000,
+  });
+
   const pickupCoverageUnsupported =
-    quoteError?.status === 422 && quoteError.locationType?.toUpperCase() === 'PICKUP';
+    pickupCoverage?.covered === false ||
+    (quoteError?.status === 422 && quoteError.locationType?.toUpperCase() === 'PICKUP');
   const destinationCoverageUnsupported =
-    quoteError?.status === 422 && quoteError.locationType?.toUpperCase() === 'DESTINATION';
-  const quoteCoverageDetails =
-    quoteError?.status === 422
-      ? getCoverageErrorDetails(
-          quoteError.locationType,
-          watchedValues.pickupPostalCode,
-          watchedValues.dropoffPostalCode
-        )
-      : null;
+    dropoffCoverage?.covered === false ||
+    (quoteError?.status === 422 && quoteError.locationType?.toUpperCase() === 'DESTINATION');
+  const originBranch =
+    quote?.originBranch ?? (pickupCoverage?.covered ? pickupCoverage.branch : undefined);
+  const destinationBranch =
+    quote?.destinationBranch ?? (dropoffCoverage?.covered ? dropoffCoverage.branch : undefined);
+  const isResolvingOrigin = isLoadingQuote || isCheckingPickupCoverage;
+  const isResolvingDestination = isLoadingQuote || isCheckingDropoffCoverage;
   const submitCoverageDetails =
     submitError?.status === 422
       ? getCoverageErrorDetails(
@@ -368,6 +421,23 @@ export default function RequestDeliveryPage() {
           watchedValues.dropoffPostalCode
         )
       : null;
+
+  // Size form factor follows the entered weight; the customer cannot pick it.
+  const enteredWeight = Number(watchedValues.weightKg);
+  useEffect(() => {
+    if (!Number.isFinite(enteredWeight) || enteredWeight <= 0) return;
+    const size = sizeForWeight(enteredWeight);
+    if (getValues('parcelSize') !== size) {
+      setValue('parcelSize', size, { shouldValidate: true });
+    }
+  }, [enteredWeight, getValues, setValue]);
+
+  /** Weight stepper (- / +), kept within the allowed range. */
+  const stepWeight = (delta: number) => {
+    const current = Number(watchedValues.weightKg) || 0;
+    const next = Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, Math.round((current + delta) * 10) / 10));
+    setValue('weightKg', next, { shouldValidate: true });
+  };
 
   const onConfirmSubmit = (values: BookingFormValues) => {
     createOrderMutation.mutate(values);
@@ -382,65 +452,61 @@ export default function RequestDeliveryPage() {
           <form onSubmit={handleSubmit(onConfirmSubmit)} noValidate>
             {/* ---------------- STEP 1: REQUEST A DELIVERY ---------------- */}
             {step === 1 && (
-              <div className="sd-step1-grid">
-                {/* Left Column: Addresses, Contacts, Parcel, Pickup & Payment Options */}
-                <div className="sd-card-panel">
-                  <div className="sd-intro-block">
-                    <h2 className="sd-section-heading">Where are we delivering?</h2>
-                    <p className="sd-section-subheading">
-                      Enter sender, recipient, parcel, pickup, and payment details.
-                    </p>
-                  </div>
+              <div className="sd-details-column">
+                <div className="sd-intro-block">
+                  <h2 className="sd-section-heading">Where are we delivering?</h2>
+                  <p className="sd-section-subheading">
+                    Enter sender, recipient, parcel, pickup, and payment details.
+                  </p>
+                </div>
 
-                  {/* Sender & Pickup Section */}
-                  <div className="sd-subsection-box">
-                    <div className="sd-subsection-title">
-                      <MapPin size={16} color="#2563eb" />
-                      <span>1. Pickup &amp; Sender Information</span>
+                {/* Pickup Details (left) and Delivery Destination (right) side by side */}
+                <div className="sd-pair-grid">
+                  {/* ---------------- Pickup Details ---------------- */}
+                  <div className="sd-card-panel">
+                    <div className="sd-section-head">
+                      <div className="sd-section-icon">
+                        <MapPin size={18} />
+                      </div>
+                      <div>
+                        <div className="sd-section-title">Pickup Details</div>
+                        <div className="sd-section-sub">Where should our courier collect the parcel?</div>
+                      </div>
                     </div>
 
                     <div className="sd-field-group">
-                      <label htmlFor="pickupAddress" className="sd-field-label">
-                        Pickup address *
-                      </label>
-                      <input
-                        id="pickupAddress"
-                        type="text"
-                        placeholder="e.g. 120 Galle Road, Colombo 03"
-                        {...register('pickupAddress')}
-                        className={`sd-text-input ${errors.pickupAddress ? 'has-error' : ''}`}
-                      />
+                      <div className="sd-label-row">
+                        <label htmlFor="pickupAddress" className="sd-field-label">
+                          Street Address &amp; Landmark <span className="sd-required">*</span>
+                        </label>
+                        <span className="sd-counter">
+                          {(watchedValues.pickupAddress || '').length}/{ADDRESS_MAX}
+                        </span>
+                      </div>
+                      <div className="sd-input-wrap">
+                        <MapPin size={16} className="sd-input-icon" />
+                        <input
+                          id="pickupAddress"
+                          type="text"
+                          maxLength={ADDRESS_MAX}
+                          placeholder="e.g. 120 Galle Road, Colombo 03"
+                          {...register('pickupAddress')}
+                          className={`sd-text-input with-icon ${errors.pickupAddress ? 'has-error' : ''}`}
+                        />
+                        {watchedValues.pickupAddress && (
+                          <button
+                            type="button"
+                            className="sd-clear-btn"
+                            aria-label="Clear pickup address"
+                            onClick={() => setValue('pickupAddress', '', { shouldValidate: true })}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
                       {errors.pickupAddress && (
                         <div className="sd-error-hint">{errors.pickupAddress.message}</div>
                       )}
-                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('pickupAddress', '120 Galle Road, Colombo 03', {
-                              shouldValidate: true,
-                            });
-                            setValue('pickupPostalCode', '00300', { shouldValidate: true });
-                            setSelectedPickupArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Colombo 03 (00300) ↗
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('pickupAddress', '45 Nawala Road, Rajagiriya', {
-                              shouldValidate: true,
-                            });
-                            setValue('pickupPostalCode', '10107', { shouldValidate: true });
-                            setSelectedPickupArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Rajagiriya (10107) ↗
-                        </button>
-                      </div>
                     </div>
 
                     <PostalAreaCombobox
@@ -457,10 +523,10 @@ export default function RequestDeliveryPage() {
                       error={errors.pickupPostalCode?.message}
                     />
 
-                    <div className="sd-two-col-fields">
+                    <div className="sd-two-col">
                       <div className="sd-field-group">
                         <label htmlFor="pickupContactName" className="sd-field-label">
-                          Sender name *
+                          Sender Full Name <span className="sd-required">*</span>
                         </label>
                         <input
                           id="pickupContactName"
@@ -476,7 +542,7 @@ export default function RequestDeliveryPage() {
 
                       <div className="sd-field-group">
                         <label htmlFor="pickupContactPhone" className="sd-field-label">
-                          Sender phone *
+                          Sender Mobile Contact <span className="sd-required">*</span>
                         </label>
                         <input
                           id="pickupContactPhone"
@@ -492,55 +558,51 @@ export default function RequestDeliveryPage() {
                     </div>
                   </div>
 
-                  {/* Recipient & Destination Section */}
-                  <div className="sd-subsection-box">
-                    <div className="sd-subsection-title">
-                      <MapPin size={16} color="#16a34a" />
-                      <span>2. Destination &amp; Recipient Information</span>
+                  {/* ---------------- Delivery Destination ---------------- */}
+                  <div className="sd-card-panel">
+                    <div className="sd-section-head">
+                      <div className="sd-section-icon">
+                        <MapPin size={18} />
+                      </div>
+                      <div>
+                        <div className="sd-section-title">Delivery Destination</div>
+                        <div className="sd-section-sub">Provide precise recipient dispatch destination</div>
+                      </div>
                     </div>
 
                     <div className="sd-field-group">
-                      <label htmlFor="dropoffAddress" className="sd-field-label">
-                        Destination address *
-                      </label>
-                      <input
-                        id="dropoffAddress"
-                        type="text"
-                        placeholder="e.g. 45 Peradeniya Road, Kandy"
-                        {...register('dropoffAddress')}
-                        className={`sd-text-input ${errors.dropoffAddress ? 'has-error' : ''}`}
-                      />
+                      <div className="sd-label-row">
+                        <label htmlFor="dropoffAddress" className="sd-field-label">
+                          Drop-off Street Address <span className="sd-required">*</span>
+                        </label>
+                        <span className="sd-counter">
+                          {(watchedValues.dropoffAddress || '').length}/{ADDRESS_MAX}
+                        </span>
+                      </div>
+                      <div className="sd-input-wrap">
+                        <MapPin size={16} className="sd-input-icon" />
+                        <input
+                          id="dropoffAddress"
+                          type="text"
+                          maxLength={ADDRESS_MAX}
+                          placeholder="e.g. 45 Peradeniya Road, Kandy"
+                          {...register('dropoffAddress')}
+                          className={`sd-text-input with-icon ${errors.dropoffAddress ? 'has-error' : ''}`}
+                        />
+                        {watchedValues.dropoffAddress && (
+                          <button
+                            type="button"
+                            className="sd-clear-btn"
+                            aria-label="Clear destination address"
+                            onClick={() => setValue('dropoffAddress', '', { shouldValidate: true })}
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
                       {errors.dropoffAddress && (
                         <div className="sd-error-hint">{errors.dropoffAddress.message}</div>
                       )}
-                      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('dropoffAddress', '45 Peradeniya Road, Kandy', {
-                              shouldValidate: true,
-                            });
-                            setValue('dropoffPostalCode', '20000', { shouldValidate: true });
-                            setSelectedDropoffArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Kandy City (20000) ↗
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('dropoffAddress', '18 Wakwella Road, Galle', {
-                              shouldValidate: true,
-                            });
-                            setValue('dropoffPostalCode', '80000', { shouldValidate: true });
-                            setSelectedDropoffArea(null);
-                          }}
-                          className="sd-location-btn"
-                        >
-                          Galle Fort (80000) ↗
-                        </button>
-                      </div>
                     </div>
 
                     <PostalAreaCombobox
@@ -557,10 +619,10 @@ export default function RequestDeliveryPage() {
                       error={errors.dropoffPostalCode?.message}
                     />
 
-                    <div className="sd-two-col-fields">
+                    <div className="sd-two-col">
                       <div className="sd-field-group">
                         <label htmlFor="dropoffContactName" className="sd-field-label">
-                          Recipient name *
+                          Recipient Full Name <span className="sd-required">*</span>
                         </label>
                         <input
                           id="dropoffContactName"
@@ -576,7 +638,7 @@ export default function RequestDeliveryPage() {
 
                       <div className="sd-field-group">
                         <label htmlFor="dropoffContactPhone" className="sd-field-label">
-                          Recipient phone *
+                          Recipient Mobile <span className="sd-required">*</span>
                         </label>
                         <input
                           id="dropoffContactPhone"
@@ -591,330 +653,357 @@ export default function RequestDeliveryPage() {
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  {/* Parcel Details Section */}
-                  <div className="sd-subsection-box">
-                    <div className="sd-subsection-title">
-                      <Package size={16} color="#7c3aed" />
-                      <span>3. Parcel Details (Size, Weight &amp; Contents)</span>
+                {/* ---------------- Cargo Specifications ---------------- */}
+                <div className="sd-card-panel">
+                  <div className="sd-section-head">
+                    <div className="sd-section-icon">
+                      <Package size={18} />
                     </div>
-
-                    <div className="sd-field-group">
-                      <label htmlFor="parcelDescription" className="sd-field-label">
-                        Parcel contents description *
-                      </label>
-                      <input
-                        id="parcelDescription"
-                        type="text"
-                        placeholder="e.g. Legal contracts, Laptop charger, Apparel box"
-                        {...register('parcelDescription')}
-                        className={`sd-text-input ${errors.parcelDescription ? 'has-error' : ''}`}
-                      />
-                      {errors.parcelDescription && (
-                        <div className="sd-error-hint">{errors.parcelDescription.message}</div>
-                      )}
-                    </div>
-
-                    <div className="sd-field-group">
-                      <label className="sd-field-label">Parcel size *</label>
-                      <div className="sd-parcel-grid-4">
-                        {PARCEL_SIZE_OPTIONS.map((opt) => {
-                          const isSelected = watchedValues.parcelSize === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => {
-                                setValue('parcelSize', opt.value, { shouldValidate: true });
-                                setValue('weightKg', opt.defaultWeight, { shouldValidate: true });
-                              }}
-                              className={`sd-parcel-btn ${isSelected ? 'selected' : ''}`}
-                            >
-                              <div style={{ fontWeight: 700 }}>{opt.label}</div>
-                              <div style={{ fontSize: '0.7rem', opacity: 0.8, marginTop: '2px' }}>
-                                {opt.hint}
-                              </div>
-                            </button>
-                          );
-                        })}
+                    <div>
+                      <div className="sd-section-title">Cargo Specifications</div>
+                      <div className="sd-section-sub">
+                        Accurate physical dimensions ensure calibrated rate calculation
                       </div>
                     </div>
+                  </div>
 
-                    <div className="sd-two-col-fields">
-                      <div className="sd-field-group">
-                        <label htmlFor="weightKg" className="sd-field-label">
-                          Parcel weight (kg) *
-                        </label>
+                  <div className="sd-field-group">
+                    <label htmlFor="parcelDescription" className="sd-field-label">
+                      Cargo Item Manifest Description <span className="sd-required">*</span>
+                    </label>
+                    <input
+                      id="parcelDescription"
+                      type="text"
+                      placeholder="e.g. Legal contracts, Laptop charger, Apparel box"
+                      {...register('parcelDescription')}
+                      className={`sd-text-input ${errors.parcelDescription ? 'has-error' : ''}`}
+                    />
+                    {errors.parcelDescription && (
+                      <div className="sd-error-hint">{errors.parcelDescription.message}</div>
+                    )}
+                  </div>
+
+                  <div className="sd-field-group">
+                    <div className="sd-label-row">
+                      <span className="sd-field-label" id="parcelSizeLabel">
+                        Size Form Factor <span className="sd-required">*</span>
+                      </span>
+                      <span className="sd-counter">Set automatically from the weight</span>
+                    </div>
+                    <div className="sd-size-grid" role="group" aria-labelledby="parcelSizeLabel">
+                      {PARCEL_SIZE_OPTIONS.map((opt) => {
+                        const isSelected = watchedValues.parcelSize === opt.value;
+                        const SizeIcon = opt.Icon;
+                        return (
+                          <div
+                            key={opt.value}
+                            aria-current={isSelected ? 'true' : undefined}
+                            className={`sd-size-card sd-size-card--auto ${isSelected ? 'selected' : ''}`}
+                          >
+                            <span className="sd-size-top">
+                              <SizeIcon size={18} className="sd-size-icon" />
+                              <span className={`sd-size-radio ${isSelected ? 'selected' : ''}`}>
+                                {isSelected && <Check size={11} strokeWidth={3.5} color="#ffffff" />}
+                              </span>
+                            </span>
+                            <span className="sd-size-name">{opt.label}</span>
+                            <span className="sd-size-hint">{opt.hint}</span>
+                            <span className="sd-size-limit">{opt.limitLabel}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sd-field-group">
+                    <label htmlFor="weightKg" className="sd-field-label">
+                      Verified Gross Weight <span className="sd-required">*</span>
+                    </label>
+                    <div className="sd-weight-row">
+                      <button
+                        type="button"
+                        className="sd-step-btn"
+                        aria-label="Decrease weight"
+                        onClick={() => stepWeight(-0.1)}
+                      >
+                        <Minus size={16} />
+                      </button>
+                      <div className={`sd-weight-box ${errors.weightKg ? 'has-error' : ''}`}>
                         <input
                           id="weightKg"
                           type="number"
+                          inputMode="decimal"
                           step="0.1"
-                          min="0.1"
-                          max="500"
+                          min={MIN_WEIGHT_KG}
+                          max={MAX_WEIGHT_KG}
                           {...register('weightKg', { valueAsNumber: true })}
-                          className={`sd-text-input ${errors.weightKg ? 'has-error' : ''}`}
+                          className="sd-weight-input"
                         />
-                        {errors.weightKg && (
-                          <div className="sd-error-hint">{errors.weightKg.message}</div>
-                        )}
+                        <span className="sd-weight-unit">kg</span>
                       </div>
-
-                      <div className="sd-field-group">
-                        <label htmlFor="deliveryInstructions" className="sd-field-label">
-                          Delivery instructions (optional)
-                        </label>
-                        <input
-                          id="deliveryInstructions"
-                          type="text"
-                          placeholder="Gate code, call on arrival, fragile..."
-                          {...register('deliveryInstructions')}
-                          className="sd-text-input"
-                        />
-                      </div>
+                      <button
+                        type="button"
+                        className="sd-step-btn"
+                        aria-label="Increase weight"
+                        onClick={() => stepWeight(0.1)}
+                      >
+                        <Plus size={16} />
+                      </button>
                     </div>
+                    {errors.weightKg ? (
+                      <div className="sd-error-hint">{errors.weightKg.message}</div>
+                    ) : (
+                      <div className="sd-hint">Max cargo limit per unit: {MAX_WEIGHT_KG} kg</div>
+                    )}
                   </div>
 
-                  {/* Pickup Method & Payment Method Section */}
-                  <div className="sd-subsection-box">
-                    <div className="sd-subsection-title">
-                      <Truck size={16} color="#0891b2" />
-                      <span>4. Pickup Method &amp; Payment Selection</span>
+                  <div className="sd-field-group">
+                    <div className="sd-label-row">
+                      <label htmlFor="deliveryInstructions" className="sd-field-label">
+                        Special Delivery Instructions <span className="sd-optional">(Optional)</span>
+                      </label>
+                      <span className="sd-counter">
+                        {(watchedValues.deliveryInstructions || '').length}/{INSTRUCTIONS_MAX}
+                      </span>
                     </div>
-
-                    <div className="sd-field-group">
-                      <label className="sd-field-label">Pickup method (BD-04) *</label>
-                      <div className="sd-two-col-fields">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setValue('pickupMethod', 'COURIER_PICKUP', { shouldValidate: true })
-                          }
-                          className={`sd-parcel-btn ${
-                            watchedValues.pickupMethod === 'COURIER_PICKUP' ? 'selected' : ''
-                          }`}
-                        >
-                          <div style={{ fontWeight: 700 }}>Courier Pickup</div>
-                          <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '2px' }}>
-                            Courier collects from your pickup address
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setValue('pickupMethod', 'BRANCH_DROPOFF', { shouldValidate: true })
-                          }
-                          className={`sd-parcel-btn ${
-                            watchedValues.pickupMethod === 'BRANCH_DROPOFF' ? 'selected' : ''
-                          }`}
-                        >
-                          <div style={{ fontWeight: 700 }}>Branch Drop-Off</div>
-                          <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '2px' }}>
-                            Drop off parcel directly at origin branch
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="sd-field-group">
-                      <label className="sd-field-label">Payment method (BD-01) *</label>
-                      <div className="sd-two-col-fields">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setValue('paymentMethod', 'PREPAID', { shouldValidate: true });
-                            setValue('codAmount', 0, { shouldValidate: true });
-                          }}
-                          className={`sd-parcel-btn ${
-                            watchedValues.paymentMethod === 'PREPAID' ? 'selected' : ''
-                          }`}
-                        >
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700 }}>
-                            <CreditCard size={15} /> Prepaid Online
-                          </div>
-                          <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '2px' }}>
-                            Sender pays delivery charge upfront
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setValue('paymentMethod', 'COD', { shouldValidate: true })
-                          }
-                          className={`sd-parcel-btn ${
-                            watchedValues.paymentMethod === 'COD' ? 'selected' : ''
-                          }`}
-                        >
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700 }}>
-                            <Banknote size={15} /> Cash on Delivery (COD)
-                          </div>
-                          <div style={{ fontSize: '0.72rem', opacity: 0.85, marginTop: '2px' }}>
-                            Courier collects payment upon delivery
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-
-                    {watchedValues.paymentMethod === 'COD' && (
-                      <div className="sd-field-group">
-                        <label htmlFor="codAmount" className="sd-field-label">
-                          COD collection amount from recipient (LKR) *
-                        </label>
-                        <input
-                          id="codAmount"
-                          type="number"
-                          step="50"
-                          min="1"
-                          placeholder="e.g. 4500.00"
-                          {...register('codAmount', { valueAsNumber: true })}
-                          className={`sd-text-input ${errors.codAmount ? 'has-error' : ''}`}
-                        />
-                        {errors.codAmount && (
-                          <div className="sd-error-hint">{errors.codAmount.message}</div>
-                        )}
-                      </div>
-                    )}
-
-                    {watchedValues.paymentMethod === 'PREPAID' && (
-                      <div className="sd-field-group">
-                        <label htmlFor="paymentConfirmationToken" className="sd-field-label">
-                          Verified payment reference token (optional)
-                        </label>
-                        <input
-                          id="paymentConfirmationToken"
-                          type="text"
-                          placeholder="e.g. PAY-VERIFIED-1001 (leave blank to pay later)"
-                          {...register('paymentConfirmationToken')}
-                          className="sd-text-input"
-                        />
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                          Without a verified token (`PAY-*` / `TXN-*`), the order is created as{' '}
-                          <strong>PENDING_PAYMENT</strong> and can be confirmed afterwards.
-                        </div>
-                      </div>
-                    )}
+                    <textarea
+                      id="deliveryInstructions"
+                      rows={3}
+                      maxLength={INSTRUCTIONS_MAX}
+                      placeholder="Gate code, call on arrival, fragile..."
+                      {...register('deliveryInstructions')}
+                      className="sd-text-input sd-textarea"
+                    />
                   </div>
                 </div>
 
-                {/* Right Column: Resolved Origin/Destination Branches & Live Quotation Card */}
+                {/* ---------------- Pickup Method & Payment ---------------- */}
+                <div className="sd-card-panel">
+                  <div className="sd-section-head">
+                    <div className="sd-section-icon">
+                      <Truck size={18} />
+                    </div>
+                    <div>
+                      <div className="sd-section-title">Pickup Method &amp; Payment</div>
+                      <div className="sd-section-sub">
+                        How the parcel reaches us and how the delivery is paid
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sd-field-group">
+                    <label className="sd-field-label">
+                      Pickup Method <span className="sd-required">*</span>
+                    </label>
+                    <div className="sd-option-grid">
+                      {(
+                        [
+                          {
+                            value: 'COURIER_PICKUP',
+                            label: 'Courier Pickup',
+                            hint: 'Courier collects from your pickup address',
+                            Icon: Truck,
+                          },
+                          {
+                            value: 'BRANCH_DROPOFF',
+                            label: 'Branch Drop-Off',
+                            hint: 'Drop off parcel directly at origin branch',
+                            Icon: Building2,
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const isSelected = watchedValues.pickupMethod === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => setValue('pickupMethod', opt.value, { shouldValidate: true })}
+                            className={`sd-size-card ${isSelected ? 'selected' : ''}`}
+                          >
+                            <span className="sd-size-top">
+                              <opt.Icon size={18} className="sd-size-icon" />
+                              <span className={`sd-size-radio ${isSelected ? 'selected' : ''}`}>
+                                {isSelected && <Check size={11} strokeWidth={3.5} color="#ffffff" />}
+                              </span>
+                            </span>
+                            <span className="sd-size-name">{opt.label}</span>
+                            <span className="sd-size-hint">{opt.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sd-field-group">
+                    <label className="sd-field-label">
+                      Payment Method <span className="sd-required">*</span>
+                    </label>
+                    <div className="sd-option-grid">
+                      {(
+                        [
+                          {
+                            value: 'PREPAID',
+                            label: 'Prepaid',
+                            hint: 'Pay at branch drop-off or to the courier at pickup',
+                            Icon: CreditCard,
+                          },
+                          {
+                            value: 'COD',
+                            label: 'Cash on Delivery (COD)',
+                            hint: 'Courier collects payment upon delivery',
+                            Icon: Banknote,
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const isSelected = watchedValues.paymentMethod === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => {
+                              setValue('paymentMethod', opt.value, { shouldValidate: true });
+                              if (opt.value === 'PREPAID') {
+                                setValue('codAmount', 0, { shouldValidate: true });
+                              }
+                            }}
+                            className={`sd-size-card ${isSelected ? 'selected' : ''}`}
+                          >
+                            <span className="sd-size-top">
+                              <opt.Icon size={18} className="sd-size-icon" />
+                              <span className={`sd-size-radio ${isSelected ? 'selected' : ''}`}>
+                                {isSelected && <Check size={11} strokeWidth={3.5} color="#ffffff" />}
+                              </span>
+                            </span>
+                            <span className="sd-size-name">{opt.label}</span>
+                            <span className="sd-size-hint">{opt.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {watchedValues.paymentMethod === 'COD' && (
+                    <div className="sd-field-group">
+                      <label htmlFor="codAmount" className="sd-field-label">
+                        COD Collection Amount from Recipient (LKR) <span className="sd-required">*</span>
+                      </label>
+                      <input
+                        id="codAmount"
+                        type="number"
+                        step="50"
+                        min="1"
+                        placeholder="e.g. 4500.00"
+                        {...register('codAmount', { valueAsNumber: true })}
+                        className={`sd-text-input ${errors.codAmount ? 'has-error' : ''}`}
+                      />
+                      {errors.codAmount && (
+                        <div className="sd-error-hint">{errors.codAmount.message}</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* ---------------- Branch Selection & Fee ---------------- */}
                 <div className="sd-card-panel">
                   <div className="sd-field-group">
                     <div className="sd-branch-header-title">
-                      Authoritative Route &amp; Branch Resolution
+                      Branches handling this delivery
                     </div>
                     <div className="sd-branch-sub">
-                      Resolved live by postal code from Organization Service (<code>POST /api/v1/orders/quote</code>).
+                      The branches covering your pickup and destination postal areas are selected for you.
                     </div>
 
-                    {/* Quotation Error Alert (e.g. 422 Outside Active Branch Coverage) */}
-                    {quoteError && (
-                      <div role="alert" className="sd-screenshot-error" style={{ marginBottom: '0.75rem' }}>
+                    {/* Quotation Error Alert: only for non-coverage errors. Coverage problems
+                        (422) are shown in red on the branch cards themselves. */}
+                    {quoteError && quoteError.status !== 422 && (
+                      <div role="alert" className="sd-screenshot-error" style={{ marginBottom: '0.25rem' }}>
                         <AlertCircle size={18} color="#e11d48" style={{ flexShrink: 0, marginTop: '2px' }} />
                         <div>
-                          <div style={{ fontWeight: 700 }}>
-                            {quoteCoverageDetails ? quoteCoverageDetails.title : 'Quotation Error'}
-                          </div>
+                          <div style={{ fontWeight: 700 }}>Quotation Error</div>
                           <div>{quoteError.message}</div>
-                          {quoteCoverageDetails && (
-                            <div style={{ marginTop: '0.35rem', fontSize: '0.78rem' }}>
-                              {quoteCoverageDetails.guidance}
-                            </div>
-                          )}
                         </div>
                       </div>
                     )}
 
-                    {/* Resolved Origin & Destination Branch Cards */}
                     <div className="sd-branch-list">
                       <div
-                        className={`sd-branch-card ${quote?.originBranch ? 'selected' : ''}`}
-                        style={
-                          pickupCoverageUnsupported
-                            ? { borderColor: '#ef4444', background: '#fef2f2' }
-                            : undefined
-                        }
+                        className={`sd-branch-card ${originBranch && !pickupCoverageUnsupported ? 'selected' : ''} ${
+                          pickupCoverageUnsupported ? 'unsupported' : ''
+                        }`}
                       >
                         <div className="sd-branch-left">
-                          <div
-                            className={`sd-branch-icon ${quote?.originBranch ? 'selected' : ''}`}
-                            style={
-                              pickupCoverageUnsupported
-                                ? { background: '#fee2e2', color: '#dc2626' }
-                                : undefined
-                            }
-                          >
-                            <Building2 size={18} />
+                          <div className={`sd-branch-icon ${originBranch && !pickupCoverageUnsupported ? 'selected' : ''}`}>
+                            <Home size={18} />
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: pickupCoverageUnsupported ? '#dc2626' : '#2563eb', textTransform: 'uppercase' }}>
-                              Origin Pickup Branch
-                            </div>
+                            <div className="sd-branch-kicker">Origin Pickup Branch</div>
                             <div className="sd-branch-name">
-                              {isLoadingQuote
-                                ? 'Resolving origin branch by postal code...'
-                                : pickupCoverageUnsupported
-                                  ? 'Outside active Branch Coverage'
-                                  : quote?.originBranch?.branchName || 'Select pickup Postal Area to resolve'}
+                              {pickupCoverageUnsupported
+                                ? 'Outside active Branch Coverage'
+                                : isResolvingOrigin
+                                  ? 'Resolving origin branch by postal code...'
+                                  : originBranch?.branchName ||
+                                    (destinationCoverageUnsupported && pickupPostalToCheck
+                                      ? 'Waiting for the destination branch'
+                                      : 'Select pickup Postal Area to resolve')}
                             </div>
                             <div className="sd-branch-addr">
-                              {quote?.originBranch
-                                ? `Code: ${quote.originBranch.branchCode} · Postal Code ${watchedValues.pickupPostalCode}`
-                                : pickupCoverageUnsupported
-                                  ? `Postal code ${watchedValues.pickupPostalCode} has no active branch coverage`
-                                  : 'Validated against active Branch Coverage'}
+                              {pickupCoverageUnsupported
+                                ? getCoverageErrorDetails('PICKUP', watchedValues.pickupPostalCode, watchedValues.dropoffPostalCode).guidance
+                                : originBranch
+                                  ? `Code: ${originBranch.branchCode} · Postal Code ${watchedValues.pickupPostalCode}`
+                                  : destinationCoverageUnsupported && pickupPostalToCheck
+                                    ? `Postal code ${watchedValues.pickupPostalCode} · confirmed once the destination postal area is covered`
+                                    : 'Validated against active Branch Coverage'}
                             </div>
                           </div>
                         </div>
-                        {quote?.originBranch?.eligible && (
+                        {originBranch?.eligible && !pickupCoverageUnsupported && (
                           <div className="sd-branch-check">
-                            <Check size={18} color="#16a34a" strokeWidth={3} />
+                            <Check size={16} color="#16a34a" strokeWidth={3} />
                           </div>
                         )}
                       </div>
 
                       <div
-                        className={`sd-branch-card ${quote?.destinationBranch ? 'selected' : ''}`}
-                        style={
-                          destinationCoverageUnsupported
-                            ? { borderColor: '#ef4444', background: '#fef2f2' }
-                            : undefined
-                        }
+                        className={`sd-branch-card ${destinationBranch && !destinationCoverageUnsupported ? 'selected' : ''} ${
+                          destinationCoverageUnsupported ? 'unsupported' : ''
+                        }`}
                       >
                         <div className="sd-branch-left">
-                          <div
-                            className={`sd-branch-icon ${quote?.destinationBranch ? 'selected' : ''}`}
-                            style={
-                              destinationCoverageUnsupported
-                                ? { background: '#fee2e2', color: '#dc2626' }
-                                : undefined
-                            }
-                          >
-                            <Building2 size={18} />
+                          <div className={`sd-branch-icon ${destinationBranch && !destinationCoverageUnsupported ? 'selected' : ''}`}>
+                            <Home size={18} />
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.7rem', fontWeight: 700, color: destinationCoverageUnsupported ? '#dc2626' : '#16a34a', textTransform: 'uppercase' }}>
-                              Destination Delivery Branch
-                            </div>
+                            <div className="sd-branch-kicker">Destination Delivery Branch</div>
                             <div className="sd-branch-name">
-                              {isLoadingQuote
-                                ? 'Resolving destination branch by postal code...'
-                                : destinationCoverageUnsupported
-                                  ? 'Outside active Branch Coverage'
-                                  : quote?.destinationBranch?.branchName || 'Select destination Postal Area to resolve'}
+                              {destinationCoverageUnsupported
+                                ? 'Outside active Branch Coverage'
+                                : isResolvingDestination
+                                  ? 'Resolving destination branch by postal code...'
+                                  : destinationBranch?.branchName ||
+                                    (pickupCoverageUnsupported && dropoffPostalToCheck
+                                      ? 'Waiting for the pickup branch'
+                                      : 'Select destination Postal Area to resolve')}
                             </div>
                             <div className="sd-branch-addr">
-                              {quote?.destinationBranch
-                                ? `Code: ${quote.destinationBranch.branchCode} · Postal Code ${watchedValues.dropoffPostalCode}`
-                                : destinationCoverageUnsupported
-                                  ? `Postal code ${watchedValues.dropoffPostalCode} has no active branch coverage`
-                                  : 'Validated against active Branch Coverage'}
+                              {destinationCoverageUnsupported
+                                ? getCoverageErrorDetails('DESTINATION', watchedValues.pickupPostalCode, watchedValues.dropoffPostalCode).guidance
+                                : destinationBranch
+                                  ? `Code: ${destinationBranch.branchCode} · Postal Code ${watchedValues.dropoffPostalCode}`
+                                  : pickupCoverageUnsupported && dropoffPostalToCheck
+                                    ? `Postal code ${watchedValues.dropoffPostalCode} · checked once the pickup postal area is covered`
+                                    : 'Validated against active Branch Coverage'}
                             </div>
                           </div>
                         </div>
-                        {quote?.destinationBranch?.eligible && (
+                        {destinationBranch?.eligible && !destinationCoverageUnsupported && (
                           <div className="sd-branch-check">
-                            <Check size={18} color="#16a34a" strokeWidth={3} />
+                            <Check size={16} color="#16a34a" strokeWidth={3} />
                           </div>
                         )}
                       </div>
@@ -924,10 +1013,7 @@ export default function RequestDeliveryPage() {
                   {/* Quotation Breakdown Summary */}
                   <div className="sd-quote-breakdown-box">
                     <div className="sd-quote-meta-row">
-                      <span>
-                        <Route size={13} style={{ display: 'inline', marginRight: '4px' }} />
-                        Estimated Distance:
-                      </span>
+                      <span>Estimated Distance:</span>
                       <strong>
                         {quote?.estimatedDistanceKm !== undefined
                           ? `${Number(quote.estimatedDistanceKm).toFixed(2)} km`
@@ -935,10 +1021,7 @@ export default function RequestDeliveryPage() {
                       </strong>
                     </div>
                     <div className="sd-quote-meta-row">
-                      <span>
-                        <Scale size={13} style={{ display: 'inline', marginRight: '4px' }} />
-                        Parcel Size &amp; Weight:
-                      </span>
+                      <span>Parcel Size &amp; Weight:</span>
                       <strong>
                         {watchedValues.parcelSize} · {watchedValues.weightKg || 0} kg
                       </strong>
@@ -956,7 +1039,7 @@ export default function RequestDeliveryPage() {
                       <strong>
                         {watchedValues.paymentMethod === 'COD'
                           ? `Cash on Delivery (COD: LKR ${Number(watchedValues.codAmount || 0).toFixed(2)})`
-                          : 'Prepaid Online'}
+                          : 'Prepaid'}
                       </strong>
                     </div>
 
@@ -991,13 +1074,13 @@ export default function RequestDeliveryPage() {
                     )}
                   </div>
 
-                  {/* Pricing & CTA Box */}
+                  {/* Estimated fee */}
                   <div className="sd-price-box">
                     <div className="sd-fee-row">
-                      <span className="sd-fee-label">Estimated delivery charge</span>
+                      <span className="sd-fee-label">Estimated delivery fee</span>
                       <span className="sd-fee-amount">
                         {isLoadingQuote ? (
-                          <span style={{ fontSize: '0.95rem', color: '#64748b' }}>
+                          <span style={{ fontSize: '0.9rem', color: '#64748b' }}>
                             <Loader2 size={15} className="animate-spin" style={{ display: 'inline', marginRight: '4px' }} />
                             Calculating...
                           </span>
@@ -1007,26 +1090,23 @@ export default function RequestDeliveryPage() {
                             maximumFractionDigits: 2,
                           })}`
                         ) : (
-                          'Enter route details'
+                          <span className="sd-fee-placeholder">Enter route details</span>
                         )}
                       </span>
                     </div>
-
-                    {quote?.provisionalPricing && (
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        Quote Ref: <code>{quote.quoteReference}</code> · Configurable Order Service rate
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={handleContinueToReview}
-                      disabled={isLoadingQuote || Boolean(quoteError) || !quote}
-                      className="sd-submit-btn"
-                    >
-                      Continue to review →
-                    </button>
                   </div>
+                </div>
+
+                {/* Continue to review */}
+                <div className="sd-next-row">
+                  <button
+                    type="button"
+                    onClick={handleContinueToReview}
+                    disabled={isLoadingQuote || Boolean(quoteError) || !quote || !isFormComplete}
+                    className="sd-submit-btn"
+                  >
+                    Continue to review
+                  </button>
                 </div>
               </div>
             )}
@@ -1146,7 +1226,7 @@ export default function RequestDeliveryPage() {
                           ? `Cash on Delivery (COD Collection: LKR ${Number(
                               watchedValues.codAmount || 0
                             ).toFixed(2)})`
-                          : 'Prepaid Online'}
+                          : 'Prepaid'}
                       </span>
                     </div>
                     <div className="sd-review-divider" />
@@ -1211,9 +1291,17 @@ export default function RequestDeliveryPage() {
       </main>
 
       <style jsx global>{`
+        .sd-fullpage-root button,
+        .sd-fullpage-root input,
+        .sd-fullpage-root select,
+        .sd-fullpage-root textarea {
+          font-family: inherit;
+        }
         .sd-fullpage-root {
           width: 100%;
           min-height: 100vh;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #1a263b;
           background: #f4f7fb;
           display: flex;
           flex-direction: column;
@@ -1263,11 +1351,24 @@ export default function RequestDeliveryPage() {
           max-width: 1200px;
           margin: 0 auto;
         }
-        .sd-step1-grid {
-          display: grid;
-          grid-template-columns: 1.3fr 1fr;
-          gap: 2rem;
-          align-items: flex-start;
+        .sd-section-heading {
+          font-size: 1.75rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.2;
+          color: #1a263b;
+          margin: 0;
+        }
+        .sd-section-subheading {
+          font-size: 0.875rem;
+          color: #64748b;
+          margin: 0;
+        }
+        /* ---- Step 1: Pickup / Delivery / Cargo / Branch cards ---- */
+        .sd-details-column {
+          display: flex;
+          flex-direction: column;
+          gap: 1.5rem;
         }
         .sd-card-panel {
           background: #ffffff;
@@ -1279,38 +1380,38 @@ export default function RequestDeliveryPage() {
           flex-direction: column;
           gap: 1.25rem;
         }
-        .sd-subsection-box {
-          border: 1px solid #e2e8f0;
-          background: #f8fafc;
-          border-radius: 12px;
-          padding: 1.15rem;
-          display: flex;
-          flex-direction: column;
-          gap: 0.9rem;
-        }
-        .sd-subsection-title {
-          display: flex;
-          align-items: center;
-          gap: 0.45rem;
-          font-size: 0.88rem;
-          font-weight: 700;
-          color: #0f172a;
-        }
-        .sd-two-col-fields {
+        .sd-pair-grid {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 0.85rem;
+          gap: 1.5rem;
+          align-items: flex-start;
         }
-        .sd-section-heading {
-          font-size: 1.45rem;
-          font-weight: 800;
-          color: #0f172a;
-          margin: 0;
+        .sd-section-head {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          min-width: 0;
         }
-        .sd-section-subheading {
-          font-size: 0.88rem;
+        .sd-section-icon {
+          width: 38px;
+          height: 38px;
+          border-radius: 10px;
+          background: #e0ecfe;
+          color: #2563eb;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .sd-section-title {
+          font-size: 1rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .sd-section-sub {
+          font-size: 0.8125rem;
           color: #64748b;
-          margin: 0;
+          margin-top: 2px;
         }
         .sd-field-group {
           display: flex;
@@ -1318,71 +1419,271 @@ export default function RequestDeliveryPage() {
           gap: 0.35rem;
         }
         .sd-field-label {
-          font-size: 0.82rem;
+          font-size: 0.8125rem;
           font-weight: 700;
-          color: #1e293b;
+          color: #334155;
+        }
+        .sd-label-row {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 0.75rem;
+        }
+        .sd-counter {
+          font-size: 0.74rem;
+          font-weight: 600;
+          color: #94a3b8;
+        }
+        .sd-required {
+          color: #dc2626;
+          font-weight: 800;
+        }
+        .sd-optional {
+          font-size: 0.74rem;
+          font-weight: 500;
+          color: #64748b;
+        }
+        .sd-hint {
+          font-size: 0.74rem;
+          color: #64748b;
+          line-height: 1.4;
+        }
+        .sd-two-col {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          gap: 1rem;
         }
         .sd-text-input {
           width: 100%;
           background: #ffffff;
-          border: 1px solid #cbd5e1;
+          border: 1px solid #e2e8f0;
           border-radius: 10px;
-          padding: 0.72rem 0.95rem;
-          font-size: 0.88rem;
-          color: #0f172a;
+          padding: 0.8rem 1rem;
+          font-size: 0.85rem;
+          color: #1a263b;
           outline: none;
+          transition: all 0.15s ease;
+          font-family: inherit;
+        }
+        .sd-text-input::placeholder {
+          color: #94a3b8;
         }
         .sd-text-input:focus {
           border-color: #2563eb;
           box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .sd-text-input:-webkit-autofill,
+        .sd-text-input:-webkit-autofill:hover,
+        .sd-text-input:-webkit-autofill:focus {
+          -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+          -webkit-text-fill-color: #1a263b;
+          transition: background-color 9999s ease-out;
         }
         .sd-text-input.has-error {
           border-color: #ef4444;
           background: #fef2f2;
         }
         .sd-error-hint {
-          font-size: 0.75rem;
+          font-size: 0.76rem;
           color: #dc2626;
-          font-weight: 500;
+          font-weight: 600;
+          line-height: 1.35;
         }
-        .sd-location-btn {
+        .sd-input-wrap {
+          position: relative;
+        }
+        .sd-input-icon {
+          position: absolute;
+          left: 0.9rem;
+          top: 50%;
+          transform: translateY(-50%);
+          color: #94a3b8;
+          pointer-events: none;
+        }
+        .sd-text-input.with-icon {
+          padding-left: 2.5rem;
+          padding-right: 2.4rem;
+        }
+        .sd-clear-btn {
+          position: absolute;
+          right: 0.7rem;
+          top: 50%;
+          transform: translateY(-50%);
           background: transparent;
           border: none;
-          color: #2563eb;
-          font-size: 0.75rem;
-          font-weight: 600;
+          color: #64748b;
           cursor: pointer;
-          padding: 0.1rem 0;
+          display: flex;
+          align-items: center;
+          padding: 0.2rem;
+          border-radius: 6px;
         }
-        .sd-parcel-grid-4 {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 0.65rem;
-        }
-        .sd-parcel-btn {
-          border: 1px solid #cbd5e1;
-          background: #ffffff;
-          color: #334155;
-          font-size: 0.82rem;
-          border-radius: 10px;
-          padding: 0.7rem 0.65rem;
-          cursor: pointer;
-          text-align: left;
-        }
-        .sd-parcel-btn.selected {
-          background: #e0ecfe;
-          border: 1.5px solid #2563eb;
-          color: #1d4ed8;
-        }
-        .sd-branch-header-title {
-          font-size: 0.95rem;
-          font-weight: 700;
+        .sd-clear-btn:hover {
+          background: #f1f5f9;
           color: #0f172a;
         }
-        .sd-branch-sub {
-          font-size: 0.775rem;
+        .sd-textarea {
+          resize: vertical;
+          min-height: 84px;
+          line-height: 1.45;
+        }
+        .sd-size-grid {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 0.75rem;
+        }
+        .sd-option-grid {
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
+          gap: 0.75rem;
+        }
+        .sd-size-card {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.15rem;
+          border: 1px solid #e2e8f0;
+          background: #ffffff;
+          border-radius: 12px;
+          padding: 0.85rem;
+          cursor: pointer;
+          text-align: left;
+          font-family: inherit;
+          transition: all 0.15s ease;
+        }
+        .sd-size-card:hover {
+          border-color: #cbd5e1;
+        }
+        .sd-size-card.selected {
+          background: #f5f9ff;
+          border: 1.5px solid #93c5fd;
+        }
+        /* Size form factor cards are display-only (set from the weight) */
+        .sd-size-card--auto {
+          cursor: default;
+        }
+        .sd-size-card--auto:not(.selected) {
+          opacity: 0.6;
+        }
+        .sd-size-card--auto:not(.selected):hover {
+          border-color: #e2e8f0;
+        }
+        .sd-size-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          width: 100%;
+          margin-bottom: 0.4rem;
+        }
+        .sd-size-icon {
           color: #64748b;
-          margin-bottom: 0.5rem;
+        }
+        .sd-size-card.selected .sd-size-icon {
+          color: #2563eb;
+        }
+        .sd-size-radio {
+          width: 16px;
+          height: 16px;
+          border-radius: 999px;
+          border: 1.5px solid #cbd5e1;
+          background: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .sd-size-radio.selected {
+          background: #2563eb;
+          border-color: #2563eb;
+        }
+        .sd-size-name {
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .sd-size-hint {
+          font-size: 0.74rem;
+          color: #64748b;
+        }
+        .sd-size-limit {
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: #1d4ed8;
+          margin-top: 0.25rem;
+        }
+        .sd-weight-row {
+          display: flex;
+          align-items: stretch;
+          gap: 0.6rem;
+        }
+        .sd-step-btn {
+          width: 46px;
+          flex-shrink: 0;
+          border: 1px solid #e2e8f0;
+          background: #f1f5f9;
+          color: #334155;
+          border-radius: 10px;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.15s ease;
+        }
+        .sd-step-btn:hover {
+          background: #e2e8f0;
+          color: #0f172a;
+        }
+        .sd-weight-box {
+          flex: 1;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.4rem;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+          padding: 0 1rem;
+        }
+        .sd-weight-box:focus-within {
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .sd-weight-box.has-error {
+          border-color: #ef4444;
+          background: #fef2f2;
+        }
+        .sd-weight-input {
+          width: 5.5rem;
+          border: none;
+          outline: none;
+          background: transparent;
+          text-align: center;
+          font-size: 1.1rem;
+          font-weight: 700;
+          color: #0f172a;
+          font-family: inherit;
+          padding: 0.7rem 0;
+          -moz-appearance: textfield;
+        }
+        .sd-weight-input::-webkit-outer-spin-button,
+        .sd-weight-input::-webkit-inner-spin-button {
+          -webkit-appearance: none;
+          margin: 0;
+        }
+        .sd-weight-unit {
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #64748b;
+        }
+        .sd-branch-header-title {
+          font-size: 1rem;
+          font-weight: 700;
+          color: #1a263b;
+          margin-bottom: 2px;
+        }
+        .sd-branch-sub {
+          font-size: 0.8125rem;
+          color: #64748b;
+          margin-bottom: 0.6rem;
         }
         .sd-branch-list {
           display: flex;
@@ -1392,15 +1693,19 @@ export default function RequestDeliveryPage() {
         .sd-branch-card {
           border: 1px solid #e2e8f0;
           border-radius: 12px;
-          padding: 0.9rem 1.1rem;
+          padding: 0.95rem 1.15rem;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          background: #f8fafc;
+          background: #ffffff;
         }
         .sd-branch-card.selected {
-          border: 1.5px solid #2563eb;
-          background: #ffffff;
+          border: 1.5px solid #93c5fd;
+          background: #fcfdfe;
+        }
+        .sd-branch-card.unsupported {
+          border-color: #ef4444;
+          background: #fef2f2;
         }
         .sd-branch-left {
           display: flex;
@@ -1411,25 +1716,50 @@ export default function RequestDeliveryPage() {
           width: 38px;
           height: 38px;
           border-radius: 10px;
-          background: #e2e8f0;
+          background: #f1f5f9;
           color: #64748b;
           display: flex;
           align-items: center;
           justify-content: center;
+          flex-shrink: 0;
         }
         .sd-branch-icon.selected {
           background: #e0ecfe;
           color: #2563eb;
         }
-        .sd-branch-name {
-          font-size: 0.9rem;
+        .sd-branch-card.unsupported .sd-branch-icon {
+          background: #fee2e2;
+          color: #dc2626;
+        }
+        .sd-branch-kicker {
+          font-size: 0.72rem;
           font-weight: 700;
-          color: #0f172a;
+          color: #2563eb;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .sd-branch-card.unsupported .sd-branch-kicker {
+          color: #dc2626;
+        }
+        .sd-branch-name {
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #1a263b;
         }
         .sd-branch-addr {
-          font-size: 0.75rem;
+          font-size: 0.8125rem;
           color: #64748b;
           margin-top: 2px;
+        }
+        .sd-branch-check {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          width: 32px;
+          height: 32px;
+          border-radius: 999px;
+          background: #dcfce7;
+          flex-shrink: 0;
         }
         .sd-quote-breakdown-box {
           background: #f8fafc;
@@ -1439,18 +1769,19 @@ export default function RequestDeliveryPage() {
           display: flex;
           flex-direction: column;
           gap: 0.45rem;
-          font-size: 0.82rem;
+          font-size: 0.8125rem;
           color: #334155;
         }
         .sd-quote-meta-row {
           display: flex;
           justify-content: space-between;
           align-items: center;
+          gap: 1rem;
         }
         .sd-price-box {
           display: flex;
           flex-direction: column;
-          gap: 0.85rem;
+          gap: 0.5rem;
           padding-top: 0.75rem;
           border-top: 1px solid #f1f5f9;
         }
@@ -1460,14 +1791,30 @@ export default function RequestDeliveryPage() {
           justify-content: space-between;
         }
         .sd-fee-label {
-          font-size: 0.9rem;
+          font-size: 0.875rem;
           color: #64748b;
-          font-weight: 600;
+          font-weight: 500;
         }
         .sd-fee-amount {
-          font-size: 1.4rem;
+          font-size: 1.6rem;
           font-weight: 800;
-          color: #0f172a;
+          color: #1a263b;
+          letter-spacing: -0.02em;
+        }
+        .sd-fee-placeholder {
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #64748b;
+          letter-spacing: 0;
+        }
+        .sd-next-row {
+          display: flex;
+          justify-content: flex-end;
+        }
+        .sd-next-row .sd-submit-btn {
+          width: auto;
+          min-width: 220px;
+          padding: 0.9rem 2.25rem;
         }
         .sd-submit-btn {
           width: 100%;
@@ -1476,8 +1823,8 @@ export default function RequestDeliveryPage() {
           border: none;
           border-radius: 11px;
           padding: 0.9rem;
-          font-size: 0.95rem;
-          font-weight: 600;
+          font-size: 0.85rem;
+          font-weight: 700;
           cursor: pointer;
         }
         .sd-submit-btn:disabled {
@@ -1562,16 +1909,30 @@ export default function RequestDeliveryPage() {
           border: 1px solid #e2e8f0;
           border-radius: 11px;
           padding: 0.85rem;
-          font-size: 0.9rem;
+          font-size: 0.8125rem;
           font-weight: 600;
           cursor: pointer;
         }
-        @media (max-width: 992px) {
-          .sd-step1-grid,
-          .sd-review-grid,
-          .sd-two-col-fields,
-          .sd-parcel-grid-4 {
+        @media (max-width: 1180px) {
+          .sd-pair-grid {
             grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 992px) {
+          .sd-review-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 640px) {
+          .sd-size-grid,
+          .sd-option-grid {
+            grid-template-columns: 1fr 1fr;
+          }
+          .sd-next-row .sd-submit-btn {
+            width: 100%;
+          }
+          .sd-card-panel {
+            padding: 1.35rem 1.15rem;
           }
         }
       `}</style>
