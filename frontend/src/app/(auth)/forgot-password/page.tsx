@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { forgotPasswordSchema, type ForgotPasswordFormValues } from '@/schema/user.schema';
 import { useForgotPassword } from '@/hooks/api/use-password';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { getApiErrorMessage } from '@/api/services/auth.api';
 import { Box, Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -61,9 +62,7 @@ export default function ForgotPasswordPage() {
         <div style={cardStyle}>
           {/* Brand & Logo */}
           <div style={brandRowStyle}>
-            <div style={logoIconBoxStyle}>
-              <Box size={22} color="#ffffff" strokeWidth={2.4} />
-            </div>
+            <SwiftDropLogo size={40} borderRadius={10} />
             <div>
               <div style={brandNameStyle}>
                 Swift<span style={{ color: '#2563eb' }}>Drop</span>

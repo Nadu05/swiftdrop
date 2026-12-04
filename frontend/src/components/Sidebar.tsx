@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
@@ -87,20 +88,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarPr
           onClick={onCloseMobile}
           style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', textDecoration: 'none' }}
         >
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
-            }}
-          >
-            <Box size={20} color="#ffffff" />
-          </div>
+          <SwiftDropLogo size={36} borderRadius={10} />
           <div>
             <h1 style={{ fontSize: '1.15rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#ffffff', margin: 0 }}>
               Swift<span style={{ color: '#38bdf8' }}>Drop</span>

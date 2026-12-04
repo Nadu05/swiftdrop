@@ -130,13 +130,12 @@ export interface OrganizationDashboardMetrics extends BranchSummaryMetrics {
 }
 
 /**
- * Request payload for resolving the nearest eligible branch for a pickup location.
+ * Request payload for resolving the active branch covering a parcel pickup postal code.
  * Strictly aligned with `com.swiftdrop.organization.dto.BranchResolutionRequest`:
  * - POST /api/v1/organization/branches/resolve
  */
 export interface BranchResolutionRequest {
-  latitude: number;
-  longitude: number;
+  postalCode: string;
 }
 
 /**

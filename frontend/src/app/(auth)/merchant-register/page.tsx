@@ -8,7 +8,6 @@ import { z } from 'zod';
 import {
   Store,
   ArrowLeft,
-  ArrowRight,
   Eye,
   EyeOff,
   CheckCircle2,
@@ -19,26 +18,38 @@ import {
   Lock,
 } from 'lucide-react';
 import { register as registerUser, login as loginUser, logout as logoutUser } from '@/api/services/auth.api';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { submitMerchantApplication } from '@/api/services/organization.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { MerchantApplicationCreateRequest } from '@/types/organization.types';
 
 // ─── Zod Schemas ─────────────────────────────────────────────────────────────
 
-const step1Schema = z.object({
-  businessName: z.string().min(2, 'Business name is required'),
-  legalName: z.string().optional(),
-  businessRegistrationNumber: z.string().min(3, 'Registration number is required'),
-  category: z.enum([
-    'GROCERY_FOOD',
-    'PHARMACY',
-    'RETAIL',
-    'OTHER',
-  ] as const),
-  contactEmail: z.string().email('Valid business email required'),
-  contactPhone: z.string().min(9, 'Phone number is required'),
-  website: z.string().url('Enter a valid URL').optional().or(z.literal('')),
-});
+const step1Schema = z
+  .object({
+    businessName: z.string().min(2, 'Business name is required'),
+    legalName: z.string().optional(),
+    businessRegistrationNumber: z.string().min(3, 'Registration number is required'),
+    category: z.enum([
+      'GROCERY_FOOD',
+      'PHARMACY',
+      'RETAIL',
+      'OTHER',
+    ] as const),
+    customBusinessType: z.string().optional(),
+    contactEmail: z.string().email('Valid business email required'),
+    contactPhone: z.string().min(9, 'Phone number is required'),
+    website: z.string().url('Enter a valid URL').optional().or(z.literal('')),
+  })
+  .superRefine((data, ctx) => {
+    if (data.category === 'OTHER' && (!data.customBusinessType || data.customBusinessType.trim().length < 2)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Please specify your business type',
+        path: ['customBusinessType'],
+      });
+    }
+  });
 
 const step2Schema = z.object({
   contactFullName: z.string().min(2, 'Contact name is required'),
@@ -99,7 +110,14 @@ export default function MerchantRegisterPage() {
   const [step2Data, setStep2Data] = useState<Partial<Step2Values>>({});
   const [step3Data, setStep3Data] = useState<Partial<Step3Values>>({});
 
-  const form1 = useForm<Step1Values>({ resolver: zodResolver(step1Schema), defaultValues: step1Data as Step1Values });
+  const form1 = useForm<Step1Values>({
+    resolver: zodResolver(step1Schema),
+    defaultValues: {
+      ...step1Data,
+      category: (step1Data.category ?? '') as Step1Values['category'],
+    },
+  });
+  const selectedCategory = form1.watch('category');
   const form2 = useForm<Step2Values>({ resolver: zodResolver(step2Schema), defaultValues: step2Data as Step2Values });
   const form3 = useForm<Step3Values>({ resolver: zodResolver(step3Schema), defaultValues: step3Data as Step3Values });
   const form4 = useForm<Step4Values>({ resolver: zodResolver(step4Schema) });
@@ -299,9 +317,7 @@ export default function MerchantRegisterPage() {
 
           {/* Brand */}
           <div style={brandRowStyle}>
-            <div style={logoBgStyle}>
-              <Store size={20} color="#fff" />
-            </div>
+            <SwiftDropLogo size={40} borderRadius={10} />
             <div>
               <div style={brandNameStyle}>Swift<span style={{ color: '#2563eb' }}>Drop</span></div>
               <div style={brandSubStyle}>Merchant Partner Registration</div>
@@ -361,12 +377,22 @@ export default function MerchantRegisterPage() {
 
               <FormField label="Business Type *" error={form1.formState.errors.category?.message}>
                 <select {...form1.register('category')} style={selectStyle(!!form1.formState.errors.category)}>
-                  <option value="">Select business type...</option>
+                  <option value="" hidden>Select a business category</option>
                   {BUSINESS_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>{c.label}</option>
                   ))}
                 </select>
               </FormField>
+
+              {selectedCategory === 'OTHER' && (
+                <FormField label="Specify Business Type *" error={form1.formState.errors.customBusinessType?.message}>
+                  <input
+                    {...form1.register('customBusinessType')}
+                    placeholder="e.g. Electronics, Fashion, Wholesale"
+                    style={inputStyle(!!form1.formState.errors.customBusinessType)}
+                  />
+                </FormField>
+              )}
 
               <FormField label="Business Email *" error={form1.formState.errors.contactEmail?.message}>
                 <input {...form1.register('contactEmail')} type="email" placeholder="info@acmelanka.com" style={inputStyle(!!form1.formState.errors.contactEmail)} />
@@ -381,7 +407,7 @@ export default function MerchantRegisterPage() {
               </FormField>
 
               <button type="submit" style={primaryBtnStyle(false)}>
-                Next: Contact Person <ArrowRight size={15} />
+                Next
               </button>
             </form>
           )}
@@ -404,7 +430,7 @@ export default function MerchantRegisterPage() {
                   <ArrowLeft size={14} /> Back
                 </button>
                 <button type="submit" style={{ ...primaryBtnStyle(false), flex: 1 }}>
-                  Next: Business Address <ArrowRight size={15} />
+                  Next
                 </button>
               </div>
             </form>
@@ -440,7 +466,7 @@ export default function MerchantRegisterPage() {
                   <ArrowLeft size={14} /> Back
                 </button>
                 <button type="submit" style={{ ...primaryBtnStyle(false), flex: 1 }}>
-                  Next: Account Setup <ArrowRight size={15} />
+                  Next
                 </button>
               </div>
             </form>

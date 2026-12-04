@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useDispatcherNotifications } from '@/hooks/api/use-dispatcher-notifications';
 import {
   ArrowLeftRight,
@@ -195,9 +196,7 @@ function DispatcherSidebar({
             aria-label="SwiftDrop Dispatch Portal – go to overview"
             onClick={onNavigate}
           >
-            <span className="dispatcher-sidebar__logo-rail" aria-hidden="true">
-              SD
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
               <span className="dispatcher-sidebar__brand-subtitle">DISPATCH PORTAL</span>

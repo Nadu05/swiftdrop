@@ -33,6 +33,7 @@ interface DashboardTopBarProps {
   portalLabel?: string;
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
+  hideGuestSignIn?: boolean;
   mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
   /** When provided, clicking the bell navigates directly to this route instead of opening the dropdown. */
   notificationsHref?: string;
@@ -82,6 +83,7 @@ export function DashboardTopBar({
   portalLabel,
   theme = 'dark',
   onMobileMenuToggle,
+  hideGuestSignIn = false,
   mobileMenuButtonRef,
   notificationsHref,
   profileHref = '/profile',
@@ -404,14 +406,14 @@ export function DashboardTopBar({
               </div>
             )}
           </div>
-        ) : (
+        ) : !hideGuestSignIn ? (
           <Link
             href="/login"
             className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500"
           >
             Sign In
           </Link>
-        )}
+        ) : null}
       </div>
     </header>
   );
