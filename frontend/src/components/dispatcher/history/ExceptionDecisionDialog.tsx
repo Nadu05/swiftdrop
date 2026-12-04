@@ -72,15 +72,29 @@ export default function ExceptionDecisionDialog({
     }
   }, [exceptionItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!exceptionItem) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !decideMutation.isPending) onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [exceptionItem, decideMutation.isPending, onClose]);
+
   if (!exceptionItem) return null;
 
   const onSubmit = handleSubmit(async (values) => {
-    const updated = await decideMutation.mutateAsync({
-      id: exceptionItem.id,
-      payload: values,
-    });
-    onResolved(updated);
-    onClose();
+    if (decideMutation.isPending) return;
+    try {
+      const updated = await decideMutation.mutateAsync({
+        id: exceptionItem.id,
+        payload: values,
+      });
+      onResolved(updated);
+      onClose();
+    } catch {
+      // Handled via decideMutation.isError inline banner
+    }
   });
 
   return (
@@ -122,12 +136,26 @@ export default function ExceptionDecisionDialog({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="dispatcher-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '0.75rem 1rem', fontSize: '0.82rem', color: '#991b1b' }}>
+        <form
+          onSubmit={onSubmit}
+          className="dispatcher-modal-body"
+          style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}
+        >
+          <div
+            style={{
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: '10px',
+              padding: '0.8rem 1rem',
+              fontSize: '0.82rem',
+              lineHeight: 1.5,
+              color: '#991b1b',
+            }}
+          >
             <strong>Latest Courier Failure:</strong>{' '}
             {exceptionItem.lastFailureReason || 'Maximum delivery retry limit reached (3/3).'}
             {exceptionItem.deliveryAddress && (
-              <div style={{ color: '#7f1d1d', marginTop: '0.2rem' }}>
+              <div style={{ color: '#7f1d1d', marginTop: '0.25rem' }}>
                 Address: {exceptionItem.deliveryAddress}
               </div>
             )}
@@ -147,47 +175,85 @@ export default function ExceptionDecisionDialog({
             </div>
           )}
 
-          <div>
-            <span className="dispatcher-label" style={{ display: 'block', marginBottom: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+            <span
+              className="dispatcher-label"
+              style={{
+                display: 'block',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: '#1e293b',
+              }}
+            >
               Select Operational Resolution <span style={{ color: '#dc2626' }}>*</span>
             </span>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {DECISION_OPTIONS.map((opt) => (
-                <label
-                  key={opt.value}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '0.6rem',
-                    padding: '0.7rem 0.85rem',
-                    borderRadius: '8px',
-                    border:
-                      selectedAction === opt.value
-                        ? '1.5px solid #2563eb'
-                        : '1px solid #e2e8f0',
-                    background: selectedAction === opt.value ? '#eff6ff' : '#ffffff',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    value={opt.value}
-                    {...register('decisionAction')}
-                    style={{ marginTop: '3px' }}
-                  />
-                  <div>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
-                      {opt.label}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              {DECISION_OPTIONS.map((opt) => {
+                const isSelected = selectedAction === opt.value;
+                return (
+                  <label
+                    key={opt.value}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '0.7rem',
+                      padding: '0.8rem 0.95rem',
+                      borderRadius: '10px',
+                      border: isSelected ? '1.5px solid #2563eb' : '1px solid #e2e8f0',
+                      background: isSelected ? '#eff6ff' : '#ffffff',
+                      cursor: 'pointer',
+                      transition: 'border-color 0.15s ease, background-color 0.15s ease',
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      value={opt.value}
+                      {...register('decisionAction')}
+                      style={{
+                        marginTop: '3px',
+                        flexShrink: 0,
+                        accentColor: '#2563eb',
+                        cursor: 'pointer',
+                      }}
+                    />
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                      <div
+                        style={{
+                          fontSize: '0.86rem',
+                          fontWeight: 700,
+                          color: '#0f172a',
+                          lineHeight: 1.3,
+                        }}
+                      >
+                        {opt.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '0.76rem',
+                          color: '#475569',
+                          lineHeight: 1.4,
+                        }}
+                      >
+                        {opt.description}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{opt.description}</div>
-                  </div>
-                </label>
-              ))}
+                  </label>
+                );
+              })}
             </div>
           </div>
 
-          <div>
-            <label htmlFor="decision-reason" className="dispatcher-label">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <label
+              htmlFor="decision-reason"
+              className="dispatcher-label"
+              style={{
+                display: 'block',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: '#1e293b',
+              }}
+            >
               Audit Justification &amp; Dispatcher Notes <span style={{ color: '#dc2626' }}>*</span>
             </label>
             <textarea
@@ -195,14 +261,43 @@ export default function ExceptionDecisionDialog({
               rows={3}
               placeholder="Document customer contact verification, branch supervisor approval, or return instruction..."
               className="dispatcher-input"
+              style={{
+                display: 'block',
+                width: '100%',
+                boxSizing: 'border-box',
+                minHeight: '88px',
+                padding: '0.65rem 0.85rem',
+                fontSize: '0.84rem',
+                lineHeight: 1.5,
+                color: '#0f172a',
+                backgroundColor: '#ffffff',
+                border: errors.decisionReason ? '1px solid #dc2626' : '1px solid #cbd5e1',
+                borderRadius: '8px',
+                resize: 'vertical',
+                fontFamily: 'inherit',
+              }}
               {...register('decisionReason')}
             />
             {errors.decisionReason && (
-              <p className="mt-1 text-xs text-red-600">{errors.decisionReason.message}</p>
+              <p style={{ margin: 0, fontSize: '0.75rem', color: '#dc2626', fontWeight: 500 }}>
+                {errors.decisionReason.message}
+              </p>
             )}
           </div>
 
-          <div className="dispatcher-modal-footer" style={{ padding: 0, borderTop: 'none' }}>
+          <div
+            className="dispatcher-modal-footer"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: '0.75rem',
+              padding: '1rem 0 0 0',
+              marginTop: '0.25rem',
+              borderTop: '1px solid #e2e8f0',
+              background: 'transparent',
+            }}
+          >
             <button
               type="button"
               className="dispatcher-modal-btn-cancel"

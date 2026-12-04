@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Package, Clock, Users, CheckCircle2 } from 'lucide-react';
 import StatsCard from '@/components/dispatcher/overview/StatsCard';
 import type { ReportSummaryMetrics } from './types';

@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { RefreshCw, Clock } from 'lucide-react';
 import CourierSummaryCards from '@/components/dispatcher/couriers/CourierSummaryCards';
 import CourierFilters from '@/components/dispatcher/couriers/CourierFilters';
 import CourierTable from '@/components/dispatcher/couriers/CourierTable';
 import CourierDetailsModal from '@/components/dispatcher/couriers/CourierDetailsModal';
 import {
-  getCourierProfiles,
+  mapCourierProfileToFleetRecord,
   calculateCourierSummaryMetrics,
 } from '@/components/dispatcher/couriers/couriersApi';
 import type {
@@ -16,16 +16,20 @@ import type {
   WorkloadFilter,
   SortOption,
 } from '@/components/dispatcher/couriers/types';
-import { dispatchQueryKeys } from '@/hooks/api/use-dispatch';
+import { useDispatchCouriers } from '@/hooks/api/use-dispatch';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 
-export default function CourierManagementPage() {
-  const couriersQuery = useQuery({
-    queryKey: dispatchQueryKeys.couriers(),
-    queryFn: getCourierProfiles,
-    refetchInterval: 15_000,
-  });
+function CourierManagementContent() {
+  const searchParams = useSearchParams();
+  const deepLinkCourierId = searchParams.get('id');
+  const handledDeepLinkRef = useRef<string | null>(null);
 
-  const couriers: CourierProfile[] = couriersQuery.data ?? [];
+  const couriersQuery = useDispatchCouriers();
+
+  const couriers: CourierProfile[] = useMemo(
+    () => (couriersQuery.data ?? []).map(mapCourierProfileToFleetRecord),
+    [couriersQuery.data]
+  );
   const isLoading = couriersQuery.isLoading;
   const isRefreshing = couriersQuery.isFetching;
   const error = couriersQuery.isError
@@ -33,13 +37,7 @@ export default function CourierManagementPage() {
       ? couriersQuery.error.message
       : 'Unable to load couriers data. Please try again.'
     : null;
-  const lastUpdated = couriersQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(couriersQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(couriersQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');
@@ -52,6 +50,21 @@ export default function CourierManagementPage() {
 
   // Selected courier for details dialog
   const [selectedCourier, setSelectedCourier] = useState<CourierProfile | null>(null);
+
+  // Open courier details modal when navigated via deep link (/dispatcher/couriers?id=...)
+  useEffect(() => {
+    if (!deepLinkCourierId || couriers.length === 0) return;
+    if (handledDeepLinkRef.current === deepLinkCourierId) return;
+    const match = couriers.find(
+      (c) =>
+        String(c.id) === deepLinkCourierId ||
+        String(c.courierCode).toLowerCase() === deepLinkCourierId.toLowerCase()
+    );
+    handledDeepLinkRef.current = deepLinkCourierId;
+    if (match) {
+      setSelectedCourier(match);
+    }
+  }, [deepLinkCourierId, couriers]);
 
   const handleRefresh = () => {
     couriersQuery.refetch();
@@ -150,17 +163,14 @@ export default function CourierManagementPage() {
       {/* 1. Page Header matching standard Dispatcher design */}
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">Courier Management</h1>
-          <p className="dispatcher-overview__subtitle">
-            Monitor courier availability, workloads and delivery performance.
-          </p>
+          <h1 className="dispatcher-overview__title">Couriers</h1>
         </div>
 
         <div className="dispatcher-overview__actions">
           {lastUpdated && (
             <div className="dispatcher-overview__date-badge" title="Live data last sync time">
               <Clock size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
-              <span>Last updated: {lastUpdated}</span>
+              <span>Updated {lastUpdated}</span>
             </div>
           )}
 
@@ -172,13 +182,13 @@ export default function CourierManagementPage() {
             aria-label="Refresh courier workforce data"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -220,5 +230,13 @@ export default function CourierManagementPage() {
         onClose={() => setSelectedCourier(null)}
       />
     </div>
+  );
+}
+
+export default function CourierManagementPage() {
+  return (
+    <Suspense fallback={<div className="dispatcher-overview" />}>
+      <CourierManagementContent />
+    </Suspense>
   );
 }
