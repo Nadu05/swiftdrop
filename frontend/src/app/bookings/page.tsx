@@ -210,7 +210,7 @@ export default function CustomerBookingsPage() {
             <div className="sd-card sd-loading-state">
               <Loader2 size={36} color="#2563eb" className="animate-spin" />
               <div className="sd-loading-title">Loading your deliveries...</div>
-              <p className="sd-loading-sub">Fetching live records from SwiftDrop Order Service</p>
+              <p className="sd-loading-sub">Loading your delivery history and active orders</p>
             </div>
           )}
 
@@ -277,7 +277,7 @@ export default function CustomerBookingsPage() {
                               {primaryActiveOrder.courierName ||
                                 (primaryActiveOrder.pickupMethod === 'BRANCH_DROPOFF'
                                   ? 'Branch Drop-Off Parcel'
-                                  : 'Courier Assignment Managed by Dispatch Service')}
+                                  : 'Courier assignment in progress')}
                             </div>
                             <div className="sd-courier-vehicle">
                               {primaryActiveOrder.courierVehicle ||
@@ -1330,11 +1330,80 @@ export default function CustomerBookingsPage() {
           margin: 0;
         }
 
-        .sd-empty-sub {
+          .sd-empty-sub {
           font-size: 0.825rem;
           color: #64748b;
           max-width: 420px;
           margin: 0;
+        }
+
+        @media (max-width: 768px) {
+          .sd-fullpage-header {
+            padding: 1.15rem 1.25rem;
+          }
+
+          .sd-fullpage-body {
+            padding: 1.25rem 1.25rem 2.5rem 1.25rem;
+          }
+
+          .sd-courier-strip {
+            flex-wrap: wrap;
+          }
+
+          .sd-address-card-header {
+            flex-wrap: wrap;
+            gap: 0.75rem;
+          }
+        }
+
+        @media (max-width: 640px) {
+          .sd-fullpage-header {
+            padding: 1rem 1rem;
+          }
+
+          .sd-fullpage-body {
+            padding: 1rem 1rem 2.5rem 1rem;
+          }
+
+          .sd-tabs-capsule {
+            display: flex;
+            width: 100%;
+            overflow-x: auto;
+          }
+
+          .sd-tab {
+            flex: 1;
+            white-space: nowrap;
+            padding: 0.55rem 0.75rem;
+          }
+
+          .sd-primary-card,
+          .sd-recent-card,
+          .sd-shortcuts-card,
+          .sd-history-item-card,
+          .sd-address-card,
+          .sd-locations-card {
+            padding: 1.1rem;
+          }
+
+          .sd-code-wrap {
+            flex-wrap: wrap;
+          }
+
+          .sd-recent-row {
+            flex-wrap: wrap;
+            gap: 0.35rem;
+          }
+
+          .sd-recent-info {
+            flex-wrap: wrap;
+          }
+        }
+
+        @media (max-width: 480px) {
+          .sd-shortcuts-grid {
+            grid-template-columns: 1fr;
+          }
         }
       `}</style>
     </div>
