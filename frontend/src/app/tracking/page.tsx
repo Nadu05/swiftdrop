@@ -1,13 +1,12 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, type FormEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Search,
   Check,
   AlertCircle,
   Loader2,
@@ -28,6 +27,9 @@ const trackingSearchSchema = z.object({
 
 type TrackingSearchForm = z.infer<typeof trackingSearchSchema>;
 
+/** Same shape the Order Service accepts for a tracking number (case-insensitive). */
+const TRACKING_NUMBER_PATTERN = /^[A-Z0-9][A-Z0-9-]{5,29}$/i;
+
 function DeliveryTrackingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,11 +37,13 @@ function DeliveryTrackingContent() {
 
   const [currentTrackingNumber, setCurrentTrackingNumber] = useState<string>(initialNumber);
   const [copied, setCopied] = useState<boolean>(false);
-  const { recentTrackingSearches, addRecentTrackingSearch } = useBookingStore();
+  const [showEntry, setShowEntry] = useState<boolean>(false);
+  const [entryValue, setEntryValue] = useState<string>('');
+  const entryTrimmed = entryValue.trim();
+  const entryValid = TRACKING_NUMBER_PATTERN.test(entryTrimmed);
+  const { addRecentTrackingSearch } = useBookingStore();
 
   const {
-    register,
-    handleSubmit,
     setValue,
     formState: { errors },
   } = useForm<TrackingSearchForm>({
@@ -81,6 +85,14 @@ function DeliveryTrackingContent() {
     router.replace(`/tracking?trackingNumber=${encodeURIComponent(clean)}`);
   };
 
+  const handleEntrySubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!entryValid) return;
+    const clean = entryTrimmed.toUpperCase();
+    setValue('trackingNumber', clean);
+    onSearchSubmit({ trackingNumber: clean });
+  };
+
   const handleCopy = () => {
     if (trackingData?.trackingNumber) {
       navigator.clipboard.writeText(trackingData.trackingNumber);
@@ -114,27 +126,6 @@ function DeliveryTrackingContent() {
 
   return (
     <div className="sd-fullpage-root">
-      {/* ---------------- TOP HEADER BAR ---------------- */}
-      <div className="sd-page-actions">
-        <div className="sd-header-inner">
-          {/* Quick Header Search */}
-          <div className="sd-header-search-wrap">
-            <form onSubmit={handleSubmit(onSearchSubmit)} className="sd-hdr-search-form" noValidate>
-              <Search size={14} color="#8fa3bf" />
-              <input
-                type="text"
-                placeholder="Enter SD-XXXXX..."
-                {...register('trackingNumber')}
-                className="sd-hdr-search-inp"
-              />
-              <button type="submit" className="sd-hdr-search-btn">
-                Track
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
-
       {/* ---------------- MAIN TRACKING CANVAS ---------------- */}
       <main className="sd-fullpage-body">
         <div className="sd-content-wrapper">
@@ -144,34 +135,56 @@ function DeliveryTrackingContent() {
             </div>
           )}
 
+          {/* PAGE HEADING (hidden once a parcel's details are shown) */}
+          {!(!isLoading && !error && trackingData) && (
+            <div className="cust-track-heading">
+              <h2 className="cust-track-heading__title">Delivery Tracking</h2>
+              <p className="cust-track-heading__sub">Follow your parcel from pickup to your doorstep in real time.</p>
+            </div>
+          )}
+
           {/* EMPTY PROMPT WHEN NO TRACKING NUMBER SPECIFIED */}
           {!currentTrackingNumber && !isLoading && (
-            <div className="sd-white-panel" style={{ padding: '3rem 2rem', textAlign: 'center', maxWidth: '640px', margin: '0 auto' }}>
-              <Package size={38} color="#2563eb" style={{ margin: '0 auto 0.75rem auto' }} />
-              <h2 className="sd-hero-title" style={{ fontSize: '1.35rem', marginBottom: '0.5rem' }}>
-                Track a SwiftDrop Parcel
-              </h2>
-              <p className="sd-hero-sub" style={{ marginBottom: '1.25rem' }}>
-                Enter your tracking number (e.g. <code>SD-XXXXX</code>) above to view live parcel status and public milestone history.
+            <div className="cust-track-entry">
+              <div className="cust-state-box" role="status">
+              <div className="cust-state-box__icon">
+                <Truck size={22} />
+              </div>
+              <h3 className="cust-state-box__title">Track your delivery</h3>
+              <p className="cust-state-box__desc">
+                Enter the tracking number from your booking to see the live status of your delivery.
               </p>
-              {recentTrackingSearches.length > 0 && (
-                <div className="sd-quick-badges-row" style={{ justifyContent: 'center' }}>
-                  <span className="sd-quick-lbl">Recent lookups:</span>
-                  {recentTrackingSearches.map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => {
-                        setValue('trackingNumber', num);
-                        setCurrentTrackingNumber(num);
-                      }}
-                      className="sd-quick-pill"
-                    >
-                      {num}
-                    </button>
-                  ))}
+              {!showEntry ? (
+                <div className="cust-state-box__actions">
+                  <button type="button" className="cust-state-box__btn" onClick={() => setShowEntry(true)}>
+                    Enter your tracking number
+                  </button>
                 </div>
+              ) : (
+                <form className="cust-track-entry__form" onSubmit={handleEntrySubmit} noValidate>
+                  <div className="cust-track-entry__row">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={entryValue}
+                      onChange={(e) => setEntryValue(e.target.value)}
+                      placeholder="e.g. SD-261114-4TLZHCQF"
+                      className={`cust-track-entry__input ${entryTrimmed && !entryValid ? 'invalid' : ''}`}
+                      aria-label="Tracking number"
+                      aria-invalid={entryTrimmed !== '' && !entryValid}
+                    />
+                    <button type="submit" className="cust-state-box__btn cust-track-entry__submit" disabled={!entryValid}>
+                      Track
+                    </button>
+                  </div>
+                  {entryTrimmed && !entryValid && (
+                    <span className="cust-track-entry__hint">
+                      Use 6–30 letters, numbers or dashes, like SD-261114-4TLZHCQF.
+                    </span>
+                  )}
+                </form>
               )}
+              </div>
             </div>
           )}
 
@@ -1001,6 +1014,95 @@ function DeliveryTrackingContent() {
           font-size: 0.825rem;
           font-weight: 600;
           cursor: pointer;
+        }
+
+        /* Page heading + "Track your delivery" entry card (same fonts as My Bookings) */
+        .cust-track-heading,
+        .cust-track-entry {
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .cust-track-heading {
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .cust-track-heading__title {
+          font-size: 1.75rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.2;
+          color: #1a263b;
+          margin: 0;
+        }
+
+        .cust-track-heading__sub {
+          font-size: 0.875rem;
+          font-weight: 400;
+          color: #64748b;
+          margin: 0;
+        }
+
+        /* White card wrapping the Head Office style dashed state box (.cust-state-box in customer-shell.css) */
+        .cust-track-entry {
+          background: #ffffff;
+          border: 1px solid #e0e5ed;
+          border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+          padding: 1.5rem;
+        }
+
+        .cust-state-box__btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .cust-track-entry__submit {
+          flex-shrink: 0;
+        }
+
+        .cust-track-entry__form {
+          width: 100%;
+          max-width: 440px;
+          margin-top: 0.5rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+        }
+
+        .cust-track-entry__row {
+          display: flex;
+          gap: 0.5rem;
+        }
+
+        .cust-track-entry__input {
+          flex: 1;
+          min-width: 0;
+          font-family: inherit;
+          padding: 0.55rem 0.85rem;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          font-size: 0.8125rem;
+          color: #1a263b;
+          background: #ffffff;
+          outline: none;
+        }
+
+        .cust-track-entry__input:focus {
+          border-color: #2963f0;
+          box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.12);
+        }
+
+        .cust-track-entry__input.invalid {
+          border-color: #dc2626;
+        }
+
+        .cust-track-entry__hint {
+          font-size: 0.75rem;
+          color: #dc2626;
+          text-align: left;
         }
 
         /* Responsive Breakpoints */
