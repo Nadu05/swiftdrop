@@ -1,30 +1,26 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   Package,
   PlusCircle,
   Clock,
-  Compass,
-  User,
   Truck,
   CheckCircle2,
   AlertCircle,
   Loader2,
-  ArrowRight,
   MapPin,
-  Box,
   Search,
-  FileText,
+  Calendar,
   Mail,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { getCustomerOrders } from '@/api/services/orders.api';
 import { getCurrentUserProfile } from '@/api/services/auth.api';
 import type { DeliveryOrder } from '@/types/order.types';
+import DeliveriesTable from '@/components/customer/DeliveriesTable';
 import type { UserProfile, CustomerDeliveryStats } from '@/types/auth.types';
 
 const ACTIVE_ORDER_STATUSES = new Set([
@@ -43,6 +39,31 @@ const ACTIVE_ORDER_STATUSES = new Set([
   'PENDING_DISPATCHER_DECISION',
 ]);
 
+/** Status filter options (same list as the Head Office orders table). */
+const ORDER_STATUS_OPTIONS = [
+  'ALL',
+  'CREATED',
+  'CONFIRMED',
+  'PENDING_ASSIGNMENT',
+  'ASSIGNED',
+  'PICKED_UP',
+  'AT_ORIGIN_BRANCH',
+  'IN_TRANSIT',
+  'AT_DESTINATION_BRANCH',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'CANCELLED',
+] as const;
+
+type DateFilterPreset = 'ALL' | 'TODAY' | 'LAST_7_DAYS' | 'LAST_30_DAYS' | 'CUSTOM';
+
+/** 'OUT_FOR_DELIVERY' -> 'Out for delivery' */
+function formatStatusOption(status: string): string {
+  const text = status.replace(/_/g, ' ').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const EXCEPTION_ORDER_STATUSES = new Set([
   'FAILED',
   'CANCELLED',
@@ -53,8 +74,13 @@ const EXCEPTION_ORDER_STATUSES = new Set([
 ]);
 
 export default function CustomerDashboardPage() {
-  const router = useRouter();
-  const [quickTrackingInput, setQuickTrackingInput] = useState<string>('');
+
+  // Recent Deliveries search & filters (same controls as the Head Office orders table)
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [datePreset, setDatePreset] = useState<DateFilterPreset>('ALL');
+  const [customStartDate, setCustomStartDate] = useState<string>('');
+  const [customEndDate, setCustomEndDate] = useState<string>('');
 
   const user = useAuthStore((s) => s.user);
 
@@ -94,18 +120,69 @@ export default function CustomerDashboardPage() {
     }).length,
   };
 
-  // Find the most recent active order to spotlight if one exists
-  const activeOrder = orders.find((o) => {
-    const s = (o.status || '').toUpperCase();
-    return ACTIVE_ORDER_STATUSES.has(s);
-  });
+  // Recent deliveries, narrowed by the search box and filters
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const now = new Date();
+    const list = Array.isArray(ordersQuery.data) ? ordersQuery.data : [];
 
-  // Recent 4 deliveries for the table/cards
-  const recentOrders = orders.slice(0, 4);
+    return list.filter((order) => {
+      if (statusFilter !== 'ALL' && (order.status || '').toUpperCase() !== statusFilter) {
+        return false;
+      }
+
+      if (datePreset !== 'ALL' && order.createdAt) {
+        const created = new Date(order.createdAt);
+        if (!Number.isNaN(created.getTime())) {
+          const diffDays = (now.getTime() - created.getTime()) / (1000 * 60 * 60 * 24);
+          if (datePreset === 'TODAY') {
+            const sameDay =
+              created.getFullYear() === now.getFullYear() &&
+              created.getMonth() === now.getMonth() &&
+              created.getDate() === now.getDate();
+            if (!sameDay) return false;
+          } else if (datePreset === 'LAST_7_DAYS') {
+            if (diffDays > 7) return false;
+          } else if (datePreset === 'LAST_30_DAYS') {
+            if (diffDays > 30) return false;
+          } else if (datePreset === 'CUSTOM') {
+            if (customStartDate && created < new Date(`${customStartDate}T00:00:00`)) return false;
+            if (customEndDate && created > new Date(`${customEndDate}T23:59:59`)) return false;
+          }
+        }
+      }
+
+      if (q.length > 0) {
+        return [
+          order.trackingNumber,
+          String(order.id),
+          order.dropoffContactName,
+          order.pickupAddress,
+          order.dropoffAddress,
+          order.parcelDescription,
+          order.originBranchName,
+          order.destinationBranchName,
+        ].some((value) => (value || '').toLowerCase().includes(q));
+      }
+
+      return true;
+    });
+  }, [ordersQuery.data, searchQuery, statusFilter, datePreset, customStartDate, customEndDate]);
+
+  const hasActiveFilters =
+    searchQuery !== '' || statusFilter !== 'ALL' || datePreset !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('ALL');
+    setDatePreset('ALL');
+    setCustomStartDate('');
+    setCustomEndDate('');
+  };
 
   // User display metadata formatted exactly matching reference target
   const rawName = user?.fullName || profile?.name || 'Nimal Perera';
-  const displayName = rawName.includes('Customer') ? rawName : `${rawName} (Customer)`;
+  const displayName = rawName.replace(/\s*\(Customer\)\s*$/i, '');
   const email = user?.email || profile?.email || 'customer@swiftdrop.lk';
   const address = profile?.address || 'Colombo, Sri Lanka';
 
@@ -117,15 +194,6 @@ export default function CustomerDashboardPage() {
       return (parts[0][0] + parts[1][0]).toUpperCase();
     }
     return name.slice(0, 2).toUpperCase();
-  };
-
-  const handleQuickTrackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (quickTrackingInput.trim()) {
-      router.push(`/tracking?trackingNumber=${encodeURIComponent(quickTrackingInput.trim())}`);
-    } else {
-      router.push('/tracking');
-    }
   };
 
   return (
@@ -166,11 +234,11 @@ export default function CustomerDashboardPage() {
                     {getInitials(user?.fullName || profile?.name)}
                   </div>
                   <div>
+                    <h2 className="sd-hero-name">Welcome back, {displayName}</h2>
                     <div className="sd-badge-row">
                       <span className="sd-badge-verified">VERIFIED CUSTOMER</span>
-                      <span className="sd-badge-role">ROLE-CUSTOMER</span>
+                      <span className="sd-badge-role">ACTIVE ACCOUNT</span>
                     </div>
-                    <h2 className="sd-hero-name">Welcome back, {displayName}</h2>
                     <div className="sd-hero-meta">
                       <Mail size={13} color="#94a3b8" />
                       <span>{email}</span>
@@ -181,300 +249,188 @@ export default function CustomerDashboardPage() {
                   </div>
                 </div>
 
-                <div className="sd-hero-stats-pill">
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">TOTAL ORDERS</span>
-                    <span className="sd-pill-value">{stats.total}</span>
-                  </div>
-                  <div className="sd-pill-divider"></div>
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">IN TRANSIT</span>
-                    <span className="sd-pill-value active">{stats.active}</span>
-                  </div>
-                  <div className="sd-pill-divider"></div>
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">DELIVERED</span>
-                    <span className="sd-pill-value success">{stats.delivered}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* QUICK ACTION HUBS (4-CARD GRID) */}
-              <div className="sd-action-grid">
-                <Link href="/book" className="sd-card sd-action-card">
-                  <div className="sd-action-icon-wrap blue">
-                    <PlusCircle size={20} color="#2563eb" />
-                  </div>
-                  <div className="sd-action-text">
-                    <div className="sd-action-title">Create Delivery</div>
-                    <div className="sd-action-sub">Calculate fee, select branch &amp; dispatch parcel</div>
-                  </div>
-                  <ArrowRight size={14} className="sd-action-arrow" />
-                </Link>
-
-                <Link href="/bookings" className="sd-card sd-action-card">
-                  <div className="sd-action-icon-wrap green">
-                    <Package size={20} color="#16a34a" />
-                  </div>
-                  <div className="sd-action-text">
-                    <div className="sd-action-title">My Deliveries</div>
-                    <div className="sd-action-sub">View active bookings, history &amp; receipts</div>
-                  </div>
-                  <ArrowRight size={14} className="sd-action-arrow" />
-                </Link>
-
-                <Link href="/tracking" className="sd-card sd-action-card">
-                  <div className="sd-action-icon-wrap cyan">
-                    <Compass size={20} color="#0891b2" />
-                  </div>
-                  <div className="sd-action-text">
-                    <div className="sd-action-title">Track Parcel</div>
-                    <div className="sd-action-sub">Live route map, courier info &amp; milestones</div>
-                  </div>
-                  <ArrowRight size={14} className="sd-action-arrow" />
-                </Link>
-
-                <Link href="/customer/profile" className="sd-card sd-action-card">
-                  <div className="sd-action-icon-wrap purple">
-                    <User size={20} color="#9333ea" />
-                  </div>
-                  <div className="sd-action-text">
-                    <div className="sd-action-title">My Profile</div>
-                    <div className="sd-action-sub">Account settings, address &amp; preferences</div>
-                  </div>
-                  <ArrowRight size={14} className="sd-action-arrow" />
+                <Link href="/book" className="cust-state-box__btn">
+                  <PlusCircle size={16} /> Create Delivery
                 </Link>
               </div>
 
-              {/* LIVE TRACKING SEARCH BAR STRIP */}
-              <div className="sd-card sd-tracking-search-bar">
-                <div className="sd-tracking-search-left">
-                  <div className="sd-tracking-search-icon">
-                    <Search size={18} color="#2563eb" />
-                  </div>
-                  <div>
-                    <div className="sd-tracking-search-title">Track any delivery with tracking code</div>
-                    <div className="sd-tracking-search-desc">Instant courier location, dispatch, milestones, and ETA</div>
-                  </div>
-                </div>
-
-                <form onSubmit={handleQuickTrackSubmit} className="sd-tracking-form">
-                  <input
-                    type="text"
-                    value={quickTrackingInput}
-                    onChange={(e) => setQuickTrackingInput(e.target.value)}
-                    placeholder="Enter tracking # (e.g. SD-12518)"
-                    className="sd-tracking-input"
-                  />
-                  <button type="submit" className="sd-tracking-btn">
-                    Track Live
-                  </button>
-                </form>
-              </div>
-
-              {/* DELIVERY SUMMARY METRICS (4 CARDS) */}
-              <div className="sd-metrics-grid">
-                <div className="sd-card sd-metric-card">
-                  <div className="sd-metric-header">
-                    <span className="sd-metric-title">TOTAL BOOKINGS</span>
-                    <div className="sd-metric-icon blue">
-                      <Package size={14} color="#2563eb" />
+              {/* DELIVERY SUMMARY METRICS (Head Office summary card style) */}
+              <section className="org-summary-grid cust-summary-grid" aria-label="Delivery summary metrics">
+                <article className="org-summary-card">
+                  <div className="org-summary-card__top">
+                    <div className="org-summary-card__info">
+                      <span className="org-summary-card__title">Total Bookings</span>
+                      <span className="org-summary-card__value">{stats.total}</span>
+                    </div>
+                    <div className="org-summary-card__icon org-summary-card__icon--blue" aria-hidden="true">
+                      <Package size={20} />
                     </div>
                   </div>
-                  <div className="sd-metric-number">{stats.total}</div>
-                  <div className="sd-metric-caption">All recorded parcels</div>
-                </div>
+                  <div className="org-summary-card__bottom">
+                    <span className="org-summary-card__desc">All recorded parcels</span>
+                  </div>
+                </article>
 
-                <div className="sd-card sd-metric-card">
-                  <div className="sd-metric-header">
-                    <span className="sd-metric-title">ACTIVE SHIPMENTS</span>
-                    <div className="sd-metric-icon amber">
-                      <Truck size={14} color="#d97706" />
+                <article className="org-summary-card">
+                  <div className="org-summary-card__top">
+                    <div className="org-summary-card__info">
+                      <span className="org-summary-card__title">Active Shipments</span>
+                      <span className="org-summary-card__value">{stats.active}</span>
+                    </div>
+                    <div className="org-summary-card__icon org-summary-card__icon--indigo" aria-hidden="true">
+                      <Truck size={20} />
                     </div>
                   </div>
-                  <div className="sd-metric-number amber">{stats.active}</div>
-                  <div className="sd-metric-caption">In transit or pickup</div>
-                </div>
+                  <div className="org-summary-card__bottom">
+                    <span className="org-summary-card__desc">In transit or pickup</span>
+                  </div>
+                </article>
 
-                <div className="sd-card sd-metric-card">
-                  <div className="sd-metric-header">
-                    <span className="sd-metric-title">DELIVERED</span>
-                    <div className="sd-metric-icon green">
-                      <CheckCircle2 size={14} color="#16a34a" />
+                <article className="org-summary-card">
+                  <div className="org-summary-card__top">
+                    <div className="org-summary-card__info">
+                      <span className="org-summary-card__title">Delivered</span>
+                      <span className="org-summary-card__value">{stats.delivered}</span>
+                    </div>
+                    <div className="org-summary-card__icon org-summary-card__icon--green" aria-hidden="true">
+                      <CheckCircle2 size={20} />
                     </div>
                   </div>
-                  <div className="sd-metric-number green">{stats.delivered}</div>
-                  <div className="sd-metric-caption">Handed over to recipient</div>
-                </div>
+                  <div className="org-summary-card__bottom">
+                    <span className="org-summary-card__desc">Handed over to recipient</span>
+                  </div>
+                </article>
 
-                <div className="sd-card sd-metric-card">
-                  <div className="sd-metric-header">
-                    <span className="sd-metric-title">ACTION REQUIRED</span>
-                    <div className="sd-metric-icon red">
-                      <AlertCircle size={14} color="#dc2626" />
+                <article className="org-summary-card">
+                  <div className="org-summary-card__top">
+                    <div className="org-summary-card__info">
+                      <span className="org-summary-card__title">Action Required</span>
+                      <span className="org-summary-card__value">{stats.failed}</span>
+                    </div>
+                    <div className="org-summary-card__icon org-summary-card__icon--slate" aria-hidden="true">
+                      <AlertCircle size={20} />
                     </div>
                   </div>
-                  <div className="sd-metric-number red">{stats.failed}</div>
-                  <div className="sd-metric-caption">Returned or cancelled</div>
-                </div>
-              </div>
-
-              {/* ACTIVE SHIPMENT SPOTLIGHT (If an active order exists) */}
-              {activeOrder && (
-                <div className="sd-card sd-spotlight-card">
-                  <div className="sd-spotlight-top">
-                    <div className="sd-spotlight-badge-wrap">
-                      <span className="sd-spotlight-tag">
-                        <span className="sd-pulse-dot"></span> ACTIVE SHIPMENT SPOTLIGHT
-                      </span>
-                      <code className="sd-spotlight-code">{activeOrder.trackingNumber || `#${activeOrder.id}`}</code>
-                    </div>
-
-                    <div className="sd-spotlight-actions">
-                      <Link
-                        href={`/tracking?trackingNumber=${encodeURIComponent(activeOrder.trackingNumber || '')}`}
-                        className="sd-spotlight-btn primary"
-                      >
-                        <Compass size={14} /> Track on Map
-                      </Link>
-                      <Link
-                        href={`/bookings/${activeOrder.id}`}
-                        className="sd-spotlight-btn secondary"
-                      >
-                        Milestones <ArrowRight size={13} />
-                      </Link>
-                      <Link
-                        href={`/bookings/${activeOrder.id}/receipt`}
-                        className="sd-spotlight-btn secondary"
-                      >
-                        <FileText size={13} /> Receipt
-                      </Link>
-                    </div>
+                  <div className="org-summary-card__bottom">
+                    <span className="org-summary-card__desc">Returned or cancelled</span>
                   </div>
+                </article>
+              </section>
 
-                  <div className="sd-spotlight-route-grid">
-                    <div className="sd-spotlight-loc">
-                      <div className="sd-loc-label">PICKUP ORIGIN</div>
-                      <div className="sd-loc-val">{activeOrder.pickupAddress || '—'}</div>
-                    </div>
-                    <div className="sd-spotlight-loc">
-                      <div className="sd-loc-label">DESTINATION DROP-OFF</div>
-                      <div className="sd-loc-val">{activeOrder.dropoffAddress || '—'}</div>
-                    </div>
-                    <div className="sd-spotlight-loc">
-                      <div className="sd-loc-label">CURRENT STATUS</div>
-                      <span className="sd-status-badge active">{activeOrder.statusLabel || activeOrder.status || 'In Transit'}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* RECENT DELIVERIES CARD */}
-              <div className="sd-card sd-recent-deliveries-card">
-                <div className="sd-recent-header">
-                  <div>
-                    <h3 className="sd-recent-title">
-                      <Clock size={18} color="#2563eb" /> Recent Deliveries
-                    </h3>
-                    <p className="sd-recent-subtitle">
-                      Your latest courier bookings recorded in the Order database
-                    </p>
-                  </div>
-
-                  {orders.length > 0 && (
-                    <Link href="/bookings" className="sd-view-all-btn">
-                      View All ({orders.length}) →
-                    </Link>
-                  )}
-                </div>
-
-                {orders.length === 0 ? (
-                  /* EMPTY STATE MATCHING SCREENSHOT */
-                  <div className="sd-empty-state">
-                    <div className="sd-empty-icon-box">
-                      <Box size={28} color="#2563eb" />
-                    </div>
-                    <h4 className="sd-empty-title">No deliveries recorded yet</h4>
-                    <p className="sd-empty-subtitle">
-                      You haven&apos;t requested any deliveries yet. Book your first courier shipment today!
-                    </p>
-                    <Link href="/book" className="sd-empty-cta">
+              {/* RECENT DELIVERIES (same table as My Bookings, Head Office search & filters) */}
+              <DeliveriesTable
+                key={`${searchQuery}|${statusFilter}|${datePreset}|${customStartDate}|${customEndDate}`}
+                orders={filteredOrders}
+                pageSize={4}
+                emptyIcon={hasActiveFilters ? 'search' : 'list'}
+                emptyTitle={hasActiveFilters ? 'No matching bookings' : 'No bookings yet'}
+                emptyDescription={
+                  hasActiveFilters
+                    ? 'Try adjusting your search query or filters.'
+                    : "You haven't requested any deliveries yet. Book your first courier shipment today!"
+                }
+                emptyAction={
+                  hasActiveFilters ? undefined : (
+                    <Link href="/book" className="cust-state-box__btn">
                       <PlusCircle size={15} /> Create Your First Delivery
                     </Link>
-                  </div>
-                ) : (
-                  /* ORDERS LIST */
-                  <div className="sd-orders-list">
-                    {recentOrders.map((order) => {
-                      const isDelivered = (order.status || '').toUpperCase() === 'DELIVERED';
-                      return (
-                        <div key={order.id} className="sd-order-item">
-                          <div className="sd-order-item-left">
-                            <div className="sd-order-item-icon">
-                              <Package size={18} color="#2563eb" />
-                            </div>
-                            <div>
-                              <div className="sd-order-title-row">
-                                <code className="sd-order-code">
-                                  {order.trackingNumber || `#${order.id}`}
-                                </code>
-                                <span className={`sd-status-badge ${isDelivered ? 'delivered' : 'active'}`}>
-                                  {order.statusLabel || order.status || 'Created'}
-                                </span>
-                                {order.paymentMethod && (
-                                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748b' }}>
-                                    {order.paymentMethod} · {order.paymentStatus || 'UNPAID'}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="sd-order-route">
-                                {order.pickupAddress} <span style={{ color: '#94a3b8' }}>→</span> {order.dropoffAddress}
-                              </div>
-                              {(order.originBranchName || order.destinationBranchName) && (
-                                <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '2px' }}>
-                                  Hubs: {order.originBranchName || 'Origin Hub'} → {order.destinationBranchName || 'Destination Hub'}
-                                </div>
-                              )}
-                            </div>
-                          </div>
+                  )
+                }
+                header={
+                  <>
+                    <div className="sd-recent-header">
+                      <h3 className="sd-recent-title">
+                        <Clock size={18} color="#2563eb" /> Recent Deliveries
+                      </h3>
 
-                          <div className="sd-order-item-right">
-                            <div className="sd-order-fee">
-                              <div className="sd-fee-val">
-                                {order.currency || 'LKR'} {Number(order.deliveryFee || 0).toFixed(2)}
-                              </div>
-                              {order.parcelDescription && (
-                                <div className="sd-fee-desc">{order.parcelDescription}</div>
-                              )}
-                            </div>
+                      {orders.length > 0 && (
+                        <Link href="/bookings" className="sd-view-all-btn">
+                          View All ({orders.length})
+                        </Link>
+                      )}
+                    </div>
 
-                            <div className="sd-order-actions-row">
-                              <Link
-                                href={`/tracking?trackingNumber=${encodeURIComponent(order.trackingNumber || '')}`}
-                                className="sd-action-chip"
-                              >
-                                Track
-                              </Link>
-                              <Link
-                                href={`/bookings/${order.id}`}
-                                className="sd-action-chip"
-                              >
-                                Details
-                              </Link>
-                              <Link
-                                href={`/bookings/${order.id}/receipt`}
-                                className="sd-action-chip"
-                              >
-                                Receipt
-                              </Link>
-                            </div>
-                          </div>
+                    {/* Search, Status & Date Filters (Head Office orders table style) */}
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="relative min-w-[240px] flex-1">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                          <input
+                            type="search"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search by tracking ID, recipient, pickup, destination, or parcel..."
+                            aria-label="Search bookings"
+                            className="w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] py-2 pl-9 pr-3 text-xs text-[#111827] placeholder-[#64748B] focus:border-[#1677E8] focus:bg-white focus:outline-none"
+                          />
                         </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+
+                        <select
+                          aria-label="Filter by parcel status"
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+                        >
+                          {ORDER_STATUS_OPTIONS.map((status) => (
+                            <option key={status} value={status}>
+                              {status === 'ALL' ? 'All Parcel Statuses' : formatStatusOption(status)}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          aria-label="Filter by date range"
+                          value={datePreset}
+                          onChange={(e) => setDatePreset(e.target.value as DateFilterPreset)}
+                          className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+                        >
+                          <option value="ALL">All Dates</option>
+                          <option value="TODAY">Today</option>
+                          <option value="LAST_7_DAYS">Last 7 Days</option>
+                          <option value="LAST_30_DAYS">Last 30 Days</option>
+                          <option value="CUSTOM">Custom Date Range</option>
+                        </select>
+                      </div>
+
+                      {datePreset === 'CUSTOM' && (
+                        <div className="flex flex-wrap items-center gap-3 border-t border-[#E5EAF0] pt-3 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#64748B]">
+                            <Calendar className="h-3.5 w-3.5" />
+                            Date Range:
+                          </span>
+                          <input
+                            type="date"
+                            value={customStartDate}
+                            onChange={(e) => setCustomStartDate(e.target.value)}
+                            aria-label="Start date"
+                            className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#111827]"
+                          />
+                          <span className="text-[#64748B]">to</span>
+                          <input
+                            type="date"
+                            value={customEndDate}
+                            onChange={(e) => setCustomEndDate(e.target.value)}
+                            aria-label="End date"
+                            className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs text-[#111827]"
+                          />
+                        </div>
+                      )}
+
+                      {hasActiveFilters && (
+                        <div className="flex items-center justify-end text-xs">
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="font-semibold text-[#1677E8] hover:underline"
+                          >
+                            Reset all filters
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                }
+              />
             </div>
           )}
         </div>
@@ -612,7 +568,7 @@ export default function CustomerDashboardPage() {
           display: flex;
           align-items: center;
           gap: 0.5rem;
-          margin-bottom: 0.35rem;
+          margin-top: 0.45rem;
         }
 
         .sd-badge-verified {
@@ -657,450 +613,6 @@ export default function CustomerDashboardPage() {
           color: #cbd5e1;
         }
 
-        .sd-hero-stats-pill {
-          display: flex;
-          align-items: center;
-          gap: 1.25rem;
-          background: #fafbfc;
-          border: 1px solid #e5e7eb;
-          border-radius: 8px;
-          padding: 0.65rem 1.25rem;
-        }
-
-        .sd-pill-stat {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          min-width: 65px;
-        }
-
-        .sd-pill-label {
-          font-size: 0.625rem;
-          font-weight: 700;
-          color: #64748b;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-
-        .sd-pill-value {
-          font-size: 1.25rem;
-          font-weight: 800;
-          color: #0f172a;
-          margin-top: 2px;
-          line-height: 1.1;
-        }
-
-        .sd-pill-value.active {
-          color: #d97706;
-        }
-
-        .sd-pill-value.success {
-          color: #16a34a;
-        }
-
-        .sd-pill-divider {
-          width: 1px;
-          height: 30px;
-          background: #e5e7eb;
-        }
-
-        /* 4-Card Quick Action Grid */
-        .sd-action-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 1rem;
-        }
-
-        @media (max-width: 1024px) {
-          .sd-action-grid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-        }
-
-        @media (max-width: 600px) {
-          .sd-action-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .sd-action-card {
-          padding: 1rem 1.15rem;
-          text-decoration: none;
-          display: flex;
-          align-items: center;
-          gap: 0.85rem;
-          transition: all 0.15s ease;
-        }
-
-        .sd-action-card:hover {
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-          border-color: #cbd5e1;
-        }
-
-        .sd-action-icon-wrap {
-          width: 40px;
-          height: 40px;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
-        .sd-action-icon-wrap.blue {
-          background: #eff6ff;
-        }
-
-        .sd-action-icon-wrap.green {
-          background: #f0fdf4;
-        }
-
-        .sd-action-icon-wrap.cyan {
-          background: #ecfeff;
-        }
-
-        .sd-action-icon-wrap.purple {
-          background: #faf5ff;
-        }
-
-        .sd-action-text {
-          flex: 1;
-          min-width: 0;
-        }
-
-        .sd-action-title {
-          font-size: 0.925rem;
-          font-weight: 700;
-          color: #0f172a;
-          line-height: 1.25;
-        }
-
-        .sd-action-sub {
-          font-size: 0.72rem;
-          color: #64748b;
-          margin-top: 2px;
-          line-height: 1.35;
-        }
-
-        .sd-action-arrow {
-          color: #cbd5e1;
-          flex-shrink: 0;
-        }
-
-        /* Live Tracking Search Bar Strip */
-        .sd-tracking-search-bar {
-          padding: 0.85rem 1.25rem;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 1rem;
-          border-color: #dbeafe;
-          background: #f0f6ff;
-        }
-
-        .sd-tracking-search-left {
-          display: flex;
-          align-items: center;
-          gap: 0.85rem;
-        }
-
-        .sd-tracking-search-icon {
-          width: 38px;
-          height: 38px;
-          border-radius: 8px;
-          background: #dbeafe;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
-        .sd-tracking-search-title {
-          font-size: 0.925rem;
-          font-weight: 700;
-          color: #0f172a;
-        }
-
-        .sd-tracking-search-desc {
-          font-size: 0.75rem;
-          color: #64748b;
-          margin-top: 2px;
-        }
-
-        .sd-tracking-form {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .sd-tracking-input {
-          padding: 0.5rem 0.85rem;
-          border-radius: 8px;
-          border: 1px solid #cbd5e1;
-          background: #ffffff;
-          font-size: 0.825rem;
-          color: #0f172a;
-          outline: none;
-          width: 230px;
-          height: 38px;
-          box-sizing: border-box;
-        }
-
-        .sd-tracking-input:focus {
-          border-color: #2563eb;
-        }
-
-        .sd-tracking-btn {
-          background: #2563eb;
-          color: #ffffff;
-          border: none;
-          height: 38px;
-          padding: 0 1.15rem;
-          border-radius: 8px;
-          font-size: 0.825rem;
-          font-weight: 600;
-          cursor: pointer;
-          box-sizing: border-box;
-          transition: background 0.15s;
-        }
-
-        .sd-tracking-btn:hover {
-          background: #1d4ed8;
-        }
-
-        /* 4 Metrics Grid */
-        .sd-metrics-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 1rem;
-        }
-
-        @media (max-width: 1024px) {
-          .sd-metrics-grid {
-            grid-template-columns: repeat(2, 1fr);
-          }
-        }
-
-        @media (max-width: 540px) {
-          .sd-metrics-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .sd-metric-card {
-          padding: 1.1rem 1.25rem;
-        }
-
-        .sd-metric-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 0.25rem;
-        }
-
-        .sd-metric-title {
-          font-size: 0.65rem;
-          font-weight: 700;
-          color: #64748b;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
-        }
-
-        .sd-metric-icon {
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .sd-metric-icon.blue {
-          background: #eff6ff;
-        }
-
-        .sd-metric-icon.amber {
-          background: #fffbeb;
-        }
-
-        .sd-metric-icon.green {
-          background: #f0fdf4;
-        }
-
-        .sd-metric-icon.red {
-          background: #fef2f2;
-        }
-
-        .sd-metric-number {
-          font-size: 1.75rem;
-          font-weight: 800;
-          color: #0f172a;
-          line-height: 1.15;
-          margin: 0.2rem 0;
-        }
-
-        .sd-metric-number.amber {
-          color: #d97706;
-        }
-
-        .sd-metric-number.green {
-          color: #16a34a;
-        }
-
-        .sd-metric-number.red {
-          color: #dc2626;
-        }
-
-        .sd-metric-caption {
-          font-size: 0.72rem;
-          color: #64748b;
-        }
-
-        /* Active Shipment Spotlight Card */
-        .sd-spotlight-card {
-          padding: 1.5rem 1.75rem;
-          border-color: #fed7aa;
-          background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
-          display: flex;
-          flex-direction: column;
-          gap: 1.15rem;
-        }
-
-        .sd-spotlight-top {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 0.75rem;
-        }
-
-        .sd-spotlight-badge-wrap {
-          display: flex;
-          align-items: center;
-          gap: 0.65rem;
-        }
-
-        .sd-spotlight-tag {
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.05em;
-          padding: 3px 9px;
-          border-radius: 9999px;
-          background: #fef3c7;
-          color: #b45309;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-        }
-
-        .sd-pulse-dot {
-          width: 6px;
-          height: 6px;
-          border-radius: 50%;
-          background: #d97706;
-          animation: pulse 1.5s infinite;
-        }
-
-        .sd-spotlight-code {
-          font-size: 0.95rem;
-          font-weight: 700;
-          color: #0f172a;
-        }
-
-        .sd-spotlight-actions {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          flex-wrap: wrap;
-        }
-
-        .sd-spotlight-btn {
-          font-size: 0.8rem;
-          padding: 0.45rem 0.85rem;
-          border-radius: 7px;
-          text-decoration: none;
-          font-weight: 600;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          transition: background 0.15s;
-        }
-
-        .sd-spotlight-btn.primary {
-          background: #2563eb;
-          color: #ffffff;
-        }
-
-        .sd-spotlight-btn.primary:hover {
-          background: #1d4ed8;
-        }
-
-        .sd-spotlight-btn.secondary {
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
-          color: #334155;
-        }
-
-        .sd-spotlight-btn.secondary:hover {
-          background: #f8fafc;
-        }
-
-        .sd-spotlight-route-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 1rem;
-          background: #ffffff;
-          padding: 1rem 1.25rem;
-          border-radius: 10px;
-          border: 1px solid #fed7aa;
-        }
-
-        @media (max-width: 680px) {
-          .sd-spotlight-route-grid {
-            grid-template-columns: 1fr;
-          }
-        }
-
-        .sd-spotlight-loc {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-
-        .sd-loc-label {
-          font-size: 0.68rem;
-          font-weight: 700;
-          color: #64748b;
-          text-transform: uppercase;
-        }
-
-        .sd-loc-val {
-          font-size: 0.85rem;
-          font-weight: 600;
-          color: #0f172a;
-        }
-
-        /* Status Badges */
-        .sd-status-badge {
-          display: inline-block;
-          font-size: 0.7rem;
-          font-weight: 700;
-          padding: 2px 8px;
-          border-radius: 9999px;
-          width: fit-content;
-        }
-
-        .sd-status-badge.active {
-          background: #eff6ff;
-          color: #1d4ed8;
-        }
-
-        .sd-status-badge.delivered {
-          background: #ecfdf5;
-          color: #15803d;
-        }
-
         /* Recent Deliveries Card */
         .sd-recent-deliveries-card {
           padding: 1.25rem 1.5rem;
@@ -1110,7 +622,7 @@ export default function CustomerDashboardPage() {
           display: flex;
           justify-content: space-between;
           align-items: center;
-          margin-bottom: 1.25rem;
+          margin-bottom: 0;
           flex-wrap: wrap;
           gap: 0.5rem;
         }
@@ -1303,17 +815,6 @@ export default function CustomerDashboardPage() {
 
         .sd-empty-cta:hover {
           background: #1d4ed8;
-        }
-
-        @keyframes pulse {
-          0%, 100% {
-            opacity: 1;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 0.4;
-            transform: scale(1.3);
-          }
         }
       `}</style>
     </div>

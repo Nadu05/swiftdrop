@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Package, ClipboardList, SearchX, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DeliveryOrder, ParcelSize } from '@/types/order.types';
@@ -16,6 +16,12 @@ interface DeliveriesTableProps {
   emptyDescription: string;
   /** Icon for the empty state: a list (no records yet), or a "nothing found" search icon. */
   emptyIcon?: 'list' | 'search';
+  /** Optional button/link under the empty-state text. */
+  emptyAction?: ReactNode;
+  /** Optional heading row rendered inside the card, above the rows. */
+  header?: ReactNode;
+  /** Show the "Showing x to y" footer with Previous/Next (default true). */
+  showPagination?: boolean;
   pageSize?: number;
 }
 
@@ -58,6 +64,9 @@ export default function DeliveriesTable({
   emptyTitle,
   emptyDescription,
   emptyIcon = 'list',
+  emptyAction,
+  header,
+  showPagination = true,
   pageSize = 6,
 }: DeliveriesTableProps) {
   const [page, setPage] = useState(1);
@@ -73,6 +82,7 @@ export default function DeliveriesTable({
 
   return (
     <div className="sd-card cust-list-card">
+      {header}
       {rows.length === 0 ? (
         <div className="cust-state-box" role="status">
           <div className="cust-state-box__icon">
@@ -80,6 +90,7 @@ export default function DeliveriesTable({
           </div>
           <h3 className="cust-state-box__title">{emptyTitle}</h3>
           <p className="cust-state-box__desc">{emptyDescription}</p>
+          {emptyAction && <div className="cust-state-box__actions">{emptyAction}</div>}
         </div>
       ) : (
         <div className="cust-orders-list">
@@ -139,7 +150,7 @@ export default function DeliveriesTable({
         </div>
       )}
 
-      {orders.length > 0 && (
+      {showPagination && orders.length > 0 && (
       <div className="cust-pagination">
         <div className="cust-pagination-info">
           Showing <strong>{orders.length > 0 ? start + 1 : 0}</strong> to{' '}

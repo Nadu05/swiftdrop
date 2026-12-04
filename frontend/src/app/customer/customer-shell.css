@@ -70,6 +70,7 @@
 /* My Bookings list card + empty/loading/error box: same sizes as the Head Office
    directory card (.org-directory-card) and .org-state-box. */
 .sd-card.cust-list-card {
+  font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   padding: 1.5rem;
   display: flex;
   flex-direction: column;
@@ -142,9 +143,19 @@
   font-family: inherit;
   font-size: 0.875rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .cust-state-box__btn:hover {
   background: #1d4ed8;
+}
+
+/* Head Office summary cards (.org-summary-card in globals.css) on the customer dashboard:
+   the --org-* colours are defined only inside .org-shell, so set them here. */
+.cust-summary-grid {
+  --org-surface: #ffffff;
+  --org-border: #E0E5ED;
+  --org-text: #1A263B;
+  --org-text-muted: #64748b;
 }
