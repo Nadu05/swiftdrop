@@ -19,6 +19,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { register as registerUser, login as loginUser, logout as logoutUser } from '@/api/services/auth.api';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { submitMerchantApplication } from '@/api/services/organization.api';
 import { useAuthStore } from '@/store/auth.store';
 import type { MerchantApplicationCreateRequest } from '@/types/organization.types';
@@ -299,9 +300,7 @@ export default function MerchantRegisterPage() {
 
           {/* Brand */}
           <div style={brandRowStyle}>
-            <div style={logoBgStyle}>
-              <Store size={20} color="#fff" />
-            </div>
+            <SwiftDropLogo size={40} borderRadius={10} />
             <div>
               <div style={brandNameStyle}>Swift<span style={{ color: '#2563eb' }}>Drop</span></div>
               <div style={brandSubStyle}>Merchant Partner Registration</div>

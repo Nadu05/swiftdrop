@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
@@ -188,9 +189,7 @@ function MerchantSidebar({
             aria-label="SwiftDrop Merchant Portal – go to dashboard"
             onClick={onNavigate}
           >
-            <span className="merchant-sidebar__logo" aria-hidden="true">
-              <Store size={19} color="#ffffff" strokeWidth={2.2} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">
                 Swift<span style={{ color: '#38bdf8' }}>Drop</span>

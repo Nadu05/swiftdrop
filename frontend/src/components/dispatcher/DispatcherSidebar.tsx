@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import {
   ArrowLeftRight,
   Bike,
@@ -175,22 +176,7 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
             aria-label="SwiftDrop Dispatch Management – go to overview"
             onClick={onNavigate}
           >
-            <span
-              className="dispatcher-sidebar__logo"
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)',
-                boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-hidden="true"
-            >
-              <Box size={20} color="#ffffff" strokeWidth={2.4} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">
                 Swift<span style={{ color: '#38bdf8' }}>Drop</span>

@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useVerifyEmail, useResendVerification } from '@/hooks/api/use-password';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { getApiErrorMessage } from '@/api/services/auth.api';
 import { Box, CheckCircle2, AlertCircle, Loader2, ArrowRight, Send } from 'lucide-react';
 
@@ -60,19 +61,7 @@ function VerifyEmailContent() {
     >
       {/* Brand */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
-        <div
-          style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Box size={22} color="#fff" />
-        </div>
+        <SwiftDropLogo size={40} borderRadius={10} />
         <div style={{ textAlign: 'left' }}>
           <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff' }}>
             Swift<span style={{ color: '#60a5fa' }}>Drop</span>

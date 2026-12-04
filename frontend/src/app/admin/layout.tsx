@@ -24,6 +24,7 @@ import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
 import { normalizeRoleName, resolvePrimaryRole, ROLE_LABELS } from '@/lib/auth/role-resolver';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 
 type AdminNavItem = {
   name: string;
@@ -91,9 +92,7 @@ export default function AdminLayout({
         {/* Brand */}
         <div className="flex items-center justify-between px-2 pb-6 border-b border-white/10">
           <Link href="/admin/dashboard" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
-              <ShieldCheck className="h-5 w-5 text-white" />
-            </div>
+            <SwiftDropLogo size={40} borderRadius={12} />
             <div>
               <span className="text-lg font-extrabold text-white tracking-tight">
                 Swift<span className="text-sky-400">Drop</span>

@@ -27,6 +27,7 @@ import { HowItWorksSection } from '@/components/landing/how-it-works/HowItWorksS
 import { OurServicesSection } from '@/components/landing/services/OurServicesSection';
 import { MerchantsSection } from '@/components/landing/merchants/MerchantsSection';
 import { ServiceCoverageSection } from '@/components/landing/coverage/ServiceCoverageSection';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 
 export default function SwiftDropLandingPage() {
   const router = useRouter();
@@ -65,9 +66,7 @@ export default function SwiftDropLandingPage() {
         <div style={headerContainerStyle}>
           {/* Logo & Brand */}
           <Link href="/" style={logoLinkStyle}>
-            <div style={logoBoxStyle}>
-              <Box size={22} color="#ffffff" strokeWidth={2.4} />
-            </div>
+            <SwiftDropLogo size={36} borderRadius={8} />
             <span style={logoTextStyle}>SwiftDrop</span>
           </Link>
 
@@ -190,9 +189,7 @@ export default function SwiftDropLandingPage() {
       <footer id="support" style={footerStyle}>
         <div style={footerContainerStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={logoBoxStyle}>
-              <Box size={20} color="#ffffff" />
-            </div>
+            <SwiftDropLogo size={36} borderRadius={8} />
             <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#ffffff' }}>SwiftDrop</span>
           </div>
           <p style={{ color: '#64748b', fontSize: '0.8rem', margin: 0 }}>

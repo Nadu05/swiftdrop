@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useLogout } from '@/hooks/api/use-auth';
 import { resolveOrganizationPermissions } from '@/lib/auth/branch-admin-permissions';
 
@@ -252,8 +253,13 @@ function OrganizationSidebar({
             aria-label="SwiftDrop — Administration Dashboard"
             onClick={onNavigate}
           >
-            <span className="org-sidebar__brand-name">SwiftDrop</span>
-            <span className="org-sidebar__brand-subtitle">{brandSubtitle}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <SwiftDropLogo size={34} borderRadius={9} />
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span className="org-sidebar__brand-name">SwiftDrop</span>
+                <span className="org-sidebar__brand-subtitle">{brandSubtitle}</span>
+              </div>
+            </div>
           </Link>
 
           <button

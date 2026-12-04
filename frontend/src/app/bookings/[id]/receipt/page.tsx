@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { getOrderById } from '@/api/services/orders.api';
 import type { DeliveryOrder } from '@/types/order.types';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 
 /**
  * Member 06: Customer Booking Receipt View + Print/Download
@@ -209,9 +210,7 @@ export default function CustomerReceiptPage() {
               {/* Receipt Top Header */}
               <div className="receipt-header">
                 <div className="brand-block">
-                  <div className="brand-logo">
-                    <FileText size={24} color="#ffffff" />
-                  </div>
+                  <SwiftDropLogo size={44} borderRadius={10} />
                   <div>
                     <div className="brand-title">
                       Swift<span>Drop</span> Logistics
