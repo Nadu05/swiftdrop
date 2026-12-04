@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -162,6 +163,8 @@ class OrderServiceTest {
     void createOrder_MerchantCodWithBranchDropoff_SeparatesCodAmountFromDeliveryFeeAndAssociatesMerchantOrg() {
         when(organizationServiceClient.resolveRoute(anyString(), anyString()))
                 .thenReturn(mockRouteResolution());
+        when(organizationServiceClient.checkMerchantApproval("org-apex-77"))
+                .thenReturn(new MerchantApprovalStatusDto("org-apex-77", "APPROVED", true));
         when(trackingNumberGenerator.generateUniqueTrackingNumber()).thenReturn("SD-91002");
         when(orderRepository.save(any(DeliveryOrder.class))).thenAnswer(inv -> {
             DeliveryOrder o = inv.getArgument(0);
@@ -199,6 +202,40 @@ class OrderServiceTest {
         assertThat(response.getStatus()).isEqualTo("CONFIRMED");
         assertThat(response.getCodAmount()).isEqualByComparingTo("18500.00");
         assertThat(response.getDeliveryFee()).isNotEqualByComparingTo(response.getCodAmount());
+    }
+
+    @Test
+    void createOrder_UnapprovedOrSuspendedMerchant_ThrowsAccessDeniedException() {
+        when(organizationServiceClient.resolveRoute(anyString(), anyString()))
+                .thenReturn(mockRouteResolution());
+        when(organizationServiceClient.checkMerchantApproval("org-suspended-99"))
+                .thenReturn(new MerchantApprovalStatusDto("org-suspended-99", "SUSPENDED", false));
+
+        CreateOrderRequest request = new CreateOrderRequest();
+        request.setPickupContactName("Suspended Store");
+        request.setPickupContactPhone("+94 11 234 5678");
+        request.setPickupAddress("50 Duplication Road, Colombo 04");
+        request.setPickupPostalCode("00400");
+        request.setDropoffContactName("Amali Fernando");
+        request.setDropoffContactPhone("+94 71 987 6543");
+        request.setDropoffAddress("18 Dalada Veediya, Kandy");
+        request.setDropoffPostalCode("20000");
+        request.setParcelDescription("Retail order #9009");
+        request.setParcelSize("MEDIUM");
+        request.setWeightKg(new BigDecimal("2.0"));
+        request.setPaymentMethod("COD");
+        request.setCodAmount(new BigDecimal("5000.00"));
+        request.setPickupMethod("COURIER_PICKUP");
+
+        OrderUserPrincipal suspendedMerchant = new OrderUserPrincipal(
+                "merch-user-99", "ops@suspended.lk", "org-suspended-99", List.of("MERCHANT")
+        );
+
+        assertThatThrownBy(() -> orderService.createOrder(request, suspendedMerchant))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("SUSPENDED");
+
+        verify(orderRepository, never()).save(any(DeliveryOrder.class));
     }
 
     @Test

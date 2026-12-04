@@ -100,6 +100,7 @@ export interface MerchantSidebarProps {
   onClose?: () => void;
   onNavigate?: () => void;
   onLogout?: () => void;
+  isLoggingOut?: boolean;
 }
 
 function MerchantSidebar({
@@ -108,6 +109,7 @@ function MerchantSidebar({
   onClose,
   onNavigate,
   onLogout,
+  isLoggingOut,
 }: MerchantSidebarProps) {
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
@@ -134,6 +136,7 @@ function MerchantSidebar({
   }, [isOpen]);
 
   const handleLogout = onLogout ?? (() => logoutMutation.mutate());
+  const isSigningOut = isLoggingOut ?? logoutMutation.isPending;
 
   const renderItem = (item: MerchantNavItem) => {
     const Icon = item.icon;
@@ -245,12 +248,12 @@ function MerchantSidebar({
             type="button"
             className="merchant-sidebar__signout-btn"
             onClick={handleLogout}
-            disabled={logoutMutation.isPending}
+            disabled={isSigningOut}
             title="Sign Out"
           >
             <LogOut size={15} aria-hidden="true" />
             <span className="merchant-sidebar__signout-label">
-              {logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}
+              {isSigningOut ? 'Signing out…' : 'Sign Out'}
             </span>
           </button>
         </div>

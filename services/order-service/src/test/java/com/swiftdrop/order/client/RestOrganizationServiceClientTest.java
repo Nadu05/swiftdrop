@@ -1,6 +1,7 @@
 package com.swiftdrop.order.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.swiftdrop.order.dto.MerchantApprovalStatusDto;
 import com.swiftdrop.order.dto.RouteBranchResolutionDto;
 import com.swiftdrop.order.exception.ExternalServiceUnavailableException;
 import com.swiftdrop.order.exception.InvalidBranchCoverageException;
@@ -109,6 +110,56 @@ class RestOrganizationServiceClientTest {
         assertThatThrownBy(() -> client.resolveRoute("00100", "20000"))
                 .isInstanceOf(ExternalServiceUnavailableException.class)
                 .hasMessageContaining("Unable to verify branch coverage with Organization Service");
+
+        mockServer.verify();
+    }
+
+    @Test
+    void checkMerchantApproval_ReturnsApprovedAndSuspendedStatuses() {
+        String approvedJson = """
+                {
+                  "merchantId": "APP-2026-0812",
+                  "status": "APPROVED",
+                  "approved": true,
+                  "businessName": "Ceylon Organic Tea Exports"
+                }
+                """;
+        mockServer.expect(requestTo("http://organization-service:8082/api/v1/merchants/applications/status/APP-2026-0812"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(approvedJson, MediaType.APPLICATION_JSON));
+
+        MerchantApprovalStatusDto approved = client.checkMerchantApproval("APP-2026-0812");
+        assertThat(approved.isApproved()).isTrue();
+        assertThat(approved.getStatus()).isEqualTo("APPROVED");
+        mockServer.verify();
+
+        mockServer.reset();
+        String suspendedJson = """
+                {
+                  "merchantId": "APP-2026-0900",
+                  "status": "SUSPENDED",
+                  "approved": false
+                }
+                """;
+        mockServer.expect(requestTo("http://organization-service:8082/api/v1/merchants/applications/status/APP-2026-0900"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess(suspendedJson, MediaType.APPLICATION_JSON));
+
+        MerchantApprovalStatusDto suspended = client.checkMerchantApproval("APP-2026-0900");
+        assertThat(suspended.isApproved()).isFalse();
+        assertThat(suspended.getStatus()).isEqualTo("SUSPENDED");
+        mockServer.verify();
+    }
+
+    @Test
+    void checkMerchantApproval_WhenOrganizationServiceUnavailable_ThrowsExternalServiceUnavailableException() {
+        mockServer.expect(requestTo("http://organization-service:8082/api/v1/merchants/applications/status/APP-2026-0812"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withServiceUnavailable());
+
+        assertThatThrownBy(() -> client.checkMerchantApproval("APP-2026-0812"))
+                .isInstanceOf(ExternalServiceUnavailableException.class)
+                .hasMessageContaining("Unable to verify merchant approval status");
 
         mockServer.verify();
     }
