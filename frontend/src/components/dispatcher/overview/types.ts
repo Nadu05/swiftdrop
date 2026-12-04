@@ -15,6 +15,7 @@ export interface StatItem {
   iconColor: string;
   iconBg: string;
   trend?: StatTrend;
+  href?: string;
 }
 
 export interface DailyActivityData {

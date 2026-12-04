@@ -46,7 +46,7 @@ export default function CourierWorkloadCard({ courier }: CourierWorkloadCardProp
 
         <span
           style={{
-            fontSize: '0.6875rem',
+            fontSize: '0.74rem',
             fontWeight: 700,
             padding: '0.2rem 0.55rem',
             borderRadius: '9999px',

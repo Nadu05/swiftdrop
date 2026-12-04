@@ -19,6 +19,8 @@ public interface MerchantApplicationRepository extends JpaRepository<MerchantApp
 
     List<MerchantApplication> findByApplicantUserIdOrderBySubmittedAtDesc(String applicantUserId);
 
+    List<MerchantApplication> findByApplicantEmailIgnoreCaseOrderBySubmittedAtDesc(String applicantEmail);
+
     List<MerchantApplication> findByStatusOrderBySubmittedAtDesc(MerchantApplicationStatus status);
 
     long countByStatus(MerchantApplicationStatus status);

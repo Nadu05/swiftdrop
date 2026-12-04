@@ -15,11 +15,9 @@ import {
   AlertCircle,
   Loader2,
   ArrowRight,
-  MapPin,
   Box,
   Search,
   FileText,
-  Mail,
   ChevronRight,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
@@ -104,22 +102,6 @@ export default function CustomerDashboardPage() {
   // Recent 4 deliveries for the table/cards
   const recentOrders = orders.slice(0, 4);
 
-  // User display metadata formatted exactly matching reference target
-  const rawName = user?.fullName || profile?.name || 'Nimal Perera';
-  const displayName = rawName.includes('Customer') ? rawName : `${rawName} (Customer)`;
-  const email = user?.email || profile?.email || 'customer@swiftdrop.lk';
-  const address = profile?.address || 'Colombo, Sri Lanka';
-
-  // User initials for avatar
-  const getInitials = (name?: string) => {
-    if (!name) return 'NP';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
-
   const handleQuickTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (quickTrackingInput.trim()) {
@@ -139,7 +121,7 @@ export default function CustomerDashboardPage() {
             <div className="sd-card sd-loading-state">
               <Loader2 size={36} color="#2563eb" className="animate-spin" />
               <div className="sd-loading-title">Loading your customer dashboard...</div>
-              <p className="sd-loading-sub">Synchronizing account profile and order records from Order Service</p>
+              <p className="sd-loading-sub">Loading your profile and recent deliveries</p>
             </div>
           )}
 
@@ -160,46 +142,6 @@ export default function CustomerDashboardPage() {
           {/* ---------------- MAIN DASHBOARD CONTENT ---------------- */}
           {!isLoading && !error && (
             <div className="sd-dashboard-layout">
-              {/* CUSTOMER HERO CARD MATCHING SCREENSHOT */}
-              <div className="sd-card sd-hero-card">
-                <div className="sd-hero-left">
-                  <div className="sd-avatar-circle">
-                    {getInitials(user?.fullName || profile?.name)}
-                  </div>
-                  <div>
-                    <div className="sd-badge-row">
-                      <span className="sd-badge-verified">VERIFIED CUSTOMER</span>
-                      <span className="sd-badge-role">ROLE-CUSTOMER</span>
-                    </div>
-                    <h2 className="sd-hero-name">Welcome back, {displayName}</h2>
-                    <div className="sd-hero-meta">
-                      <Mail size={13} color="#94a3b8" />
-                      <span>{email}</span>
-                      <span className="sd-dot">·</span>
-                      <MapPin size={13} color="#94a3b8" />
-                      <span>{address}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sd-hero-stats-pill">
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">TOTAL ORDERS</span>
-                    <span className="sd-pill-value">{stats.total}</span>
-                  </div>
-                  <div className="sd-pill-divider"></div>
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">IN TRANSIT</span>
-                    <span className="sd-pill-value active">{stats.active}</span>
-                  </div>
-                  <div className="sd-pill-divider"></div>
-                  <div className="sd-pill-stat">
-                    <span className="sd-pill-label">DELIVERED</span>
-                    <span className="sd-pill-value success">{stats.delivered}</span>
-                  </div>
-                </div>
-              </div>
-
               {/* QUICK ACTION HUBS (4-CARD GRID) */}
               <div className="sd-action-grid">
                 <Link href="/book" className="sd-card sd-action-card">
@@ -378,7 +320,7 @@ export default function CustomerDashboardPage() {
                       <Clock size={18} color="#2563eb" /> Recent Deliveries
                     </h3>
                     <p className="sd-recent-subtitle">
-                      Your latest courier bookings recorded in the Order database
+                      Your latest parcel bookings and delivery updates
                     </p>
                   </div>
 
@@ -1333,6 +1275,63 @@ export default function CustomerDashboardPage() {
         @media (max-width: 1300px) {
           .sd-floating-next-arrow {
             display: none;
+          }
+        }
+
+        @media (max-width: 768px) {
+          .sd-fullpage-body {
+            padding: 1.25rem 1.25rem 2.5rem 1.25rem;
+          }
+
+          .sd-tracking-form {
+            width: 100%;
+          }
+
+          .sd-tracking-input {
+            flex: 1;
+            min-width: 0;
+            width: auto;
+          }
+        }
+
+        @media (max-width: 640px) {
+          .sd-fullpage-body {
+            padding: 1rem 1rem 2.5rem 1rem;
+          }
+
+          .sd-tracking-search-bar,
+          .sd-spotlight-card,
+          .sd-recent-deliveries-card {
+            padding: 1rem 1.1rem;
+          }
+
+          .sd-order-item {
+            padding: 0.85rem 1rem;
+            align-items: flex-start;
+          }
+
+          .sd-order-item-left {
+            width: 100%;
+            min-width: 0;
+          }
+
+          .sd-order-title-row {
+            flex-wrap: wrap;
+          }
+
+          .sd-order-route {
+            word-break: break-word;
+          }
+
+          .sd-order-item-right {
+            width: 100%;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+          }
+
+          .sd-order-fee {
+            text-align: left;
           }
         }
 

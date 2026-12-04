@@ -197,7 +197,7 @@ export default function OrderDetailsPage() {
                 Loading delivery details...
               </div>
               <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
-                Fetching Order #{id} from Order Service
+                Loading order #{id} details
               </p>
             </div>
           )}
@@ -292,7 +292,7 @@ export default function OrderDetailsPage() {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+                    <h2 style={{ fontSize: 'clamp(1.2rem, 4vw, 1.55rem)', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0, wordBreak: 'break-word' }}>
                       Tracking:{' '}
                       <span style={{ color: '#2563eb', fontFamily: 'monospace' }}>
                         {order.trackingNumber}
@@ -312,6 +312,7 @@ export default function OrderDetailsPage() {
                 </div>
 
                 <div
+                  className="sd-order-fee-box"
                   style={{
                     background: '#f8fafc',
                     border: '1px solid #e2e8f0',
@@ -449,7 +450,7 @@ export default function OrderDetailsPage() {
                   Payment &amp; Branch Resolution Details
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 100%), 1fr))', gap: '1rem' }}>
                   <div className="sd-info-tile">
                     <div className="sd-info-label">Payment Method</div>
                     <div className="sd-info-value">{order.paymentMethod || 'PREPAID'}</div>
@@ -530,7 +531,7 @@ export default function OrderDetailsPage() {
               </div>
 
               {/* Details 2-Column Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: '1.5rem' }}>
                 {/* Pickup Details Card */}
                 <div className="sd-card-panel" style={{ padding: '1.5rem', gap: '0.85rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#2563eb', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
@@ -592,7 +593,7 @@ export default function OrderDetailsPage() {
                   <Package size={16} /> Parcel Specifications
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))', gap: '1rem' }}>
                   <div className="sd-info-tile">
                     <div className="sd-info-label">Contents</div>
                     <div className="sd-info-value">{order.parcelDescription || 'General Cargo'}</div>
@@ -833,6 +834,14 @@ export default function OrderDetailsPage() {
         .sd-btn-danger-outline:disabled {
           opacity: 0.6;
           cursor: not-allowed;
+        }
+
+        @media (max-width: 640px) {
+          .sd-order-fee-box {
+            width: 100%;
+            min-width: 0 !important;
+            text-align: left !important;
+          }
         }
 
         @keyframes spin {

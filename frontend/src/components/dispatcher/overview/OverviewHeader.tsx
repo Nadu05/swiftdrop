@@ -25,14 +25,11 @@ export default function OverviewHeader({
     <header className="dispatcher-overview__header">
       <div className="dispatcher-overview__title-group">
         <h1 className="dispatcher-overview__title">Dispatch Overview</h1>
-        <p className="dispatcher-overview__subtitle">
-          Monitor your daily delivery operations.
-        </p>
       </div>
 
       <div className="dispatcher-overview__actions">
         <div className="dispatcher-overview__date-badge" title="Current operations date">
-          <Calendar size={15} className="dispatcher-overview__date-icon" aria-hidden="true" />
+          <Calendar size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
           <span>{currentDate}</span>
         </div>
 
@@ -44,13 +41,13 @@ export default function OverviewHeader({
           aria-label="Refresh dashboard data"
         >
           <RefreshCw
-            size={15}
+            size={14}
             className={`dispatcher-overview__refresh-icon ${
               isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
             }`}
             aria-hidden="true"
           />
-          <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+          <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
         </button>
       </div>
     </header>

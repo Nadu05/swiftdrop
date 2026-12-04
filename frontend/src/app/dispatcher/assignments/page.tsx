@@ -160,10 +160,7 @@ export default function AssignmentsPage() {
       {/* 1. Header */}
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">Delivery Assignments</h1>
-          <p className="dispatcher-overview__subtitle">
-            Monitor, manage and reassign courier delivery assignments.
-          </p>
+          <h1 className="dispatcher-overview__title">Assignments</h1>
         </div>
 
         <div className="dispatcher-overview__actions">
@@ -175,13 +172,13 @@ export default function AssignmentsPage() {
             aria-label="Refresh assignments"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>

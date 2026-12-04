@@ -20,7 +20,7 @@ const SCROLL_LOCK_CLASS = 'dispatcher-scroll-lock';
 export default function MerchantShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const { mutate: triggerLogout } = useLogout();
+  const { mutate: triggerLogout, isPending: isLoggingOut } = useLogout();
 
   const toggleSidebar = useCallback(() => setIsSidebarOpen((open) => !open), []);
   const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
@@ -71,6 +71,7 @@ export default function MerchantShell({ children }: { children: React.ReactNode 
           onClose={dismissSidebar}
           onNavigate={closeSidebar}
           onLogout={handleLogout}
+          isLoggingOut={isLoggingOut}
         />
 
         <div className="merchant-shell__body dispatcher-shell__body">
@@ -78,6 +79,10 @@ export default function MerchantShell({ children }: { children: React.ReactNode 
             portalLabel="Merchant Portal"
             theme="light"
             onMobileMenuToggle={toggleSidebar}
+            profileHref="/merchant/profile"
+            accountSettingsHref="/merchant/settings"
+            securitySettingsHref="/merchant/settings/security"
+            trackingHref="/merchant/tracking"
           />
           <main
             id={MAIN_ID}

@@ -1,21 +1,10 @@
 import { dispatchApi, type AssignmentRecordDto } from '@/api/services/dispatch.api';
-import type { DeliveryPriority } from '../deliveries/types';
-import type {
-  AssignmentRecord,
-  AssignmentStatus,
-  AssignmentSummaryMetrics,
-  ReassignCourierPayload,
-} from './types';
+import { normalizePriority } from '@/components/dispatcher/formatUtils';
+import type { AssignmentRecord, AssignmentStatus } from './types';
 
 function normalizeVehicle(value?: string): 'Motorcycle' | 'Van' | 'Bicycle' {
   if (value === 'Van' || value === 'Bicycle') return value;
   return 'Motorcycle';
-}
-
-function normalizePriority(value?: string): DeliveryPriority {
-  if (value === 'URGENT' || value === 'EXPRESS') return 'URGENT';
-  if (value === 'HIGH') return 'HIGH';
-  return 'NORMAL';
 }
 
 function normalizeAssignmentStatus(value?: string): AssignmentStatus {
@@ -79,43 +68,4 @@ export function mapAssignmentDto(dto: AssignmentRecordDto): AssignmentRecord {
 export async function getAssignments(): Promise<AssignmentRecord[]> {
   const list = await dispatchApi.getAssignments();
   return list.map(mapAssignmentDto);
-}
-
-export async function getAssignmentById(id: string): Promise<AssignmentRecord> {
-  const dto = await dispatchApi.getAssignmentById(id);
-  return mapAssignmentDto(dto);
-}
-
-export async function getAssignmentSummaryMetrics(): Promise<AssignmentSummaryMetrics> {
-  const assignments = await getAssignments();
-  const totalAssignments = assignments.length;
-  const activeAssignments = assignments.filter((a) =>
-    ['ASSIGNED', 'ACCEPTED', 'IN_TRANSIT'].includes(a.deliveryStatus)
-  ).length;
-  const completedAssignments = assignments.filter(
-    (a) => a.deliveryStatus === 'DELIVERED'
-  ).length;
-  const reassignedDeliveries = assignments.filter(
-    (a) => (a.history || []).some((h) => Boolean(h.fromCourierName)) || a.deliveryStatus === 'REASSIGNED'
-  ).length;
-
-  return {
-    totalAssignments,
-    activeAssignments,
-    completedAssignments,
-    reassignedDeliveries,
-  };
-}
-
-export async function reassignCourier(
-  payload: ReassignCourierPayload
-): Promise<AssignmentRecord> {
-  const updated = await dispatchApi.reassignCourier(payload.assignmentId, {
-    assignmentId: payload.assignmentId,
-    orderId: payload.orderId,
-    currentCourierId: payload.currentCourierId,
-    newCourierId: payload.newCourierId,
-    reason: payload.reason,
-  });
-  return mapAssignmentDto(updated);
 }

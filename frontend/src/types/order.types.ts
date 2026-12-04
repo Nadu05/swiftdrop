@@ -156,6 +156,7 @@ export interface DeliveryOrder {
   status: OrderStatus;
   statusLabel?: string;
   failedAttemptCount?: number;
+  cancellationReason?: string;
   deliveryFee: number;
   baseFee?: number;
   distanceFee?: number;
