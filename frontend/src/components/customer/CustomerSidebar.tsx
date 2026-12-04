@@ -74,7 +74,7 @@ export default function CustomerSidebar() {
     : 'NP';
 
   const NavContent = (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: '100vh', justifyContent: 'space-between' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', flex: 1 }}>
       <div>
         {/* Brand Header matching Screenshot */}
         <div style={{ padding: '0 0.5rem 2rem 0.5rem' }}>
@@ -198,7 +198,7 @@ export default function CustomerSidebar() {
         </nav>
       </div>
 
-      {/* Customer Account / Footer Section matching Screenshot */}
+      {/* Customer Account / Footer Section */}
       <div
         style={{
           marginTop: 'auto',
@@ -349,10 +349,14 @@ export default function CustomerSidebar() {
         style={{
           width: '240px',
           minWidth: '240px',
+          height: '100vh',
+          position: 'sticky',
+          top: 0,
+          display: 'flex',
+          flexDirection: 'column',
           background: '#0b1329',
           borderRight: '1px solid rgba(255, 255, 255, 0.06)',
           padding: '1.5rem 1rem 1.5rem 1rem',
-          position: 'relative',
         }}
       >
         {NavContent}

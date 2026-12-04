@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import CustomerSidebar from '@/components/customer/CustomerSidebar';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
 import { CustomerAIAssistant } from '@/components/customer/assistant/CustomerAIAssistant';
@@ -21,11 +22,18 @@ export default function CustomerShell({
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const isPublicTracking = pathname === '/tracking';
+
   return (
     <div className="customer-app-shell">
       <CustomerSidebar />
       <div className="flex-1 flex flex-col min-w-0">
-        <DashboardTopBar portalLabel="Customer Portal" theme="light" />
+        <DashboardTopBar
+          portalLabel="Customer Portal"
+          theme="light"
+          hideGuestSignIn={isPublicTracking}
+        />
         <main className="main-content customer-main-content flex-1">
           {children}
         </main>
