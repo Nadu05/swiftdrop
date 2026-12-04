@@ -10,15 +10,39 @@ const SIDEBAR_ID = 'dispatcher-sidebar';
 const MAIN_ID = 'dispatcher-main';
 const DESKTOP_QUERY = '(min-width: 1024px)';
 const SCROLL_LOCK_CLASS = 'dispatcher-scroll-lock';
+const COLLAPSE_STORAGE_KEY = 'swiftdrop_dispatcher_sidebar_collapsed';
 
 /**
  * Client-side frame for the dispatcher area: owns the drawer open/close state
- * shared by the top navigation bar and the sidebar.
+ * and desktop collapsible icon-rail state shared by the top navigation bar and sidebar.
  */
 export default function DispatcherShell({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const { mutate: triggerLogout } = useLogout();
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(COLLAPSE_STORAGE_KEY) === 'true') {
+        setIsCollapsed(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const toggleCollapse = useCallback(() => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COLLAPSE_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage access errors
+      }
+      return next;
+    });
+  }, []);
 
   const toggleSidebar = useCallback(() => setIsSidebarOpen((open) => !open), []);
 
@@ -60,7 +84,7 @@ export default function DispatcherShell({ children }: { children: React.ReactNod
 
   return (
     <DispatcherGuard>
-      <div className="dispatcher-shell">
+      <div className={`dispatcher-shell${isCollapsed ? ' dispatcher-shell--collapsed' : ''}`}>
         <a href={`#${MAIN_ID}`} className="dispatcher-skip-link">
           Skip to main content
         </a>
@@ -68,6 +92,8 @@ export default function DispatcherShell({ children }: { children: React.ReactNod
         <DispatcherSidebar
           id={SIDEBAR_ID}
           isOpen={isSidebarOpen}
+          isCollapsed={isCollapsed}
+          onToggleCollapse={toggleCollapse}
           onClose={dismissSidebar}
           onNavigate={closeSidebar}
           onLogout={handleLogout}
@@ -78,6 +104,7 @@ export default function DispatcherShell({ children }: { children: React.ReactNod
             portalLabel="Dispatcher Command Center"
             theme="light"
             onMobileMenuToggle={toggleSidebar}
+            mobileMenuButtonRef={menuButtonRef}
           />
           <main id={MAIN_ID} className="dispatcher-shell__main" tabIndex={-1}>
             {children}

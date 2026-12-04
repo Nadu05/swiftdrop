@@ -15,6 +15,8 @@ import {
   LayoutDashboard,
   LogOut,
   PackageSearch,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Store,
   Truck,
@@ -110,6 +112,10 @@ export interface DispatcherSidebarProps {
   id: string;
   /** Whether the drawer is open (mobile / tablet only). */
   isOpen: boolean;
+  /** Whether the desktop sidebar is collapsed into icon-only rail mode. */
+  isCollapsed?: boolean;
+  /** Toggle desktop icon-rail mode. */
+  onToggleCollapse?: () => void;
   /** Dismiss the drawer (close button, overlay click). */
   onClose: () => void;
   /** Called when a navigation link is clicked. */
@@ -118,7 +124,15 @@ export interface DispatcherSidebarProps {
   onLogout: () => void;
 }
 
-function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: DispatcherSidebarProps) {
+function DispatcherSidebar({
+  id,
+  isOpen,
+  isCollapsed = false,
+  onToggleCollapse,
+  onClose,
+  onNavigate,
+  onLogout,
+}: DispatcherSidebarProps) {
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -203,6 +217,23 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
               </span>
             </span>
           </Link>
+
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="dispatcher-sidebar__collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isCollapsed}
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isCollapsed ? (
+                <PanelLeftOpen size={17} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={17} aria-hidden="true" />
+              )}
+            </button>
+          )}
 
           <button
             ref={closeButtonRef}

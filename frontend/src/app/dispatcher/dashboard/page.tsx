@@ -164,42 +164,46 @@ export default function DispatcherDashboardPage() {
     const statItems: StatItem[] = [
       {
         id: 'pending-queue',
-        title: 'Pending Dispatch Queue',
+        title: 'Pending Queue',
         value:
           unassignedJobs.length +
           pendingCourierPickups.length +
           unsyncedConfirmedOrders.length,
-        description: `${unassignedJobs.length} deliveries · ${pendingCourierPickups.length + unsyncedConfirmedOrders.length} pickups · ${branchDropoffsPending.length} branch drop-offs`,
+        description: `${unassignedJobs.length} deliveries · ${pendingCourierPickups.length + unsyncedConfirmedOrders.length} pickups${branchDropoffsPending.length > 0 ? ` · ${branchDropoffsPending.length} drop-offs` : ''}`,
         icon: Package,
         iconColor: '#d97706',
         iconBg: '#fffbeb',
+        href: '/dispatcher/deliveries',
       },
       {
         id: 'active-operations',
         title: 'Active Deliveries',
         value: Math.max(activeJobs.length, activeAssignmentsCount),
-        description: `${availableCouriers} couriers available · ${busyCouriers} busy on route`,
+        description: `${availableCouriers} available · ${busyCouriers} on route`,
         icon: Truck,
         iconColor: '#2563eb',
         iconBg: '#eff6ff',
+        href: '/dispatcher/active-deliveries',
       },
       {
         id: 'completed-deliveries',
         title: 'Delivered Parcels',
         value: deliveredJobs.length,
-        description: `${deliveredToday.length} completed today across active branches`,
+        description: `${deliveredToday.length} completed today`,
         icon: CheckCircle2,
         iconColor: '#16a34a',
         iconBg: '#f0fdf4',
+        href: '/dispatcher/delivery-history',
       },
       {
         id: 'failed-escalations',
         title: 'Escalated Exceptions',
         value: openExceptions.length,
-        description: `${failedOrEscalatedJobs.length} failed/pending decision jobs · ${couriers.length} total couriers`,
+        description: `${failedOrEscalatedJobs.length} failed/pending · ${couriers.length} couriers`,
         icon: openExceptions.length > 0 ? AlertTriangle : Bike,
         iconColor: openExceptions.length > 0 ? '#dc2626' : '#0284c7',
         iconBg: openExceptions.length > 0 ? '#fef2f2' : '#f0f9ff',
+        href: '/dispatcher/delivery-history',
       },
     ];
 
@@ -313,67 +317,52 @@ export default function DispatcherDashboardPage() {
         />
       )}
 
-      {/* 2. Key Performance Statistics (4 KPI Cards) */}
+      {/* 2. Key Performance Statistics (4 Clickable KPI Cards) */}
       <section className="dispatcher-stats-grid" aria-label="Key delivery metrics">
         {metrics.statItems.map((stat) => (
           <StatsCard
             key={stat.id}
             title={stat.title}
-            value={isLoading ? '...' : stat.value}
+            value={isLoading ? '—' : stat.value}
             description={stat.description}
             icon={stat.icon}
             iconColor={stat.iconColor}
             iconBg={stat.iconBg}
+            href={stat.href}
           />
         ))}
       </section>
 
-      {/* 2b. Branch Incoming & Outgoing Orders Dispatch Table */}
+      {/* 3. Branch Orders Queue (Compact when empty, prominent when populated) */}
       <section className="dispatcher-table-card" aria-label="Branch orders dispatch queue">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '1rem 1.25rem',
-            borderBottom: '1px solid #e2e8f0',
-          }}
-        >
-          <div>
-            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Branch Orders &amp; Parcel Dispatch Queue ({branchOrders.length})
-            </h2>
-            <p style={{ fontSize: '0.78rem', color: '#64748b', margin: '0.2rem 0 0' }}>
-              Newly placed branch orders, pickup assignments, inter-branch transfers, and direct local deliveries.
-            </p>
+        <div className="dispatcher-card__header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <h2 className="dispatcher-card__title">Branch Orders Queue</h2>
+            <span className="dp-fleet-pill">{branchOrders.length}</span>
           </div>
         </div>
-        <div className="dispatcher-table-wrapper">
-          <table className="dispatcher-table">
-            <thead>
-              <tr>
-                <th>Tracking / Order ID</th>
-                <th>Origin → Destination</th>
-                <th>Sender &amp; Recipient</th>
-                <th>Lifecycle Status</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {branchOrdersQuery.isLoading ? (
+        {branchOrdersQuery.isLoading ? (
+          <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: '#64748b' }}>
+            Loading branch orders…
+          </div>
+        ) : branchOrders.length === 0 ? (
+          <div style={{ padding: '1.15rem 1.25rem', fontSize: '0.8rem', color: '#64748b' }}>
+            No incoming branch orders currently queued.
+          </div>
+        ) : (
+          <div className="dispatcher-table-wrapper">
+            <table className="dispatcher-table">
+              <thead>
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '1.75rem', color: '#64748b' }}>
-                    Loading branch orders...
-                  </td>
+                  <th>Tracking / Order</th>
+                  <th>Route</th>
+                  <th>Sender → Recipient</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
                 </tr>
-              ) : branchOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                    No orders currently queued for this branch.
-                  </td>
-                </tr>
-              ) : (
-                branchOrders.map((order) => {
+              </thead>
+              <tbody>
+                {branchOrders.map((order) => {
                   const caps = resolveParcelModalCapabilities(order, effectiveBranchId);
                   return (
                     <tr
@@ -385,19 +374,17 @@ export default function DispatcherDashboardPage() {
                         <div style={{ fontWeight: 700, color: '#2563eb' }}>
                           {order.trackingNumber}
                         </div>
-                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                          Order #{order.id} · {order.weightKg} kg
+                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                          #{order.id} · {order.weightKg} kg
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.82rem' }}>
+                        <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '0.81rem' }}>
                           {order.originBranchName || `Hub #${order.originBranchId}`} →{' '}
                           {order.destinationBranchName || `Hub #${order.destinationBranchId}`}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
-                          {caps.isSameBranch
-                            ? 'Same-Branch Area (Direct to Recipient)'
-                            : 'Inter-Branch Route'}
+                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
+                          {caps.isSameBranch ? 'Same-Branch' : 'Inter-Branch'}
                         </div>
                       </td>
                       <td>
@@ -405,7 +392,7 @@ export default function DispatcherDashboardPage() {
                           {order.pickupContactName || 'Sender'} →{' '}
                           {order.dropoffContactName || 'Recipient'}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
                           {order.dropoffAddress}
                         </div>
                       </td>
@@ -414,8 +401,8 @@ export default function DispatcherDashboardPage() {
                           {order.status}
                         </span>
                         {order.courierName && (
-                          <div style={{ fontSize: '0.74rem', color: '#16a34a', marginTop: '0.2rem' }}>
-                            Courier: {order.courierName}
+                          <div style={{ fontSize: '0.73rem', color: '#15803d', marginTop: '0.2rem' }}>
+                            {order.courierName}
                           </div>
                         )}
                       </td>
@@ -423,7 +410,7 @@ export default function DispatcherDashboardPage() {
                         <button
                           type="button"
                           className="dispatcher-btn-primary"
-                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.78rem' }}
+                          style={{ minHeight: '30px', padding: '0.3rem 0.7rem', fontSize: '0.76rem' }}
                           onClick={() => setSelectedOrder(order)}
                         >
                           {caps.primaryNextActionLabel}
@@ -431,21 +418,21 @@ export default function DispatcherDashboardPage() {
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
-      {/* 3. Delivery Activity (Bar) & Status Breakdown (Donut) Charts */}
+      {/* 4. Courier Workload & Availability Monitoring (High Operational Priority) */}
+      <CourierWorkload couriers={workloadCouriers} />
+
+      {/* 5. Delivery Activity & Status Breakdown Charts */}
       <section className="dispatcher-charts-grid" aria-label="Delivery activity and status charts">
         <DeliveryActivityChart data={activityData} />
         <DeliveryStatusChart data={statusData} />
       </section>
-
-      {/* 4. Courier Workload Monitoring */}
-      <CourierWorkload couriers={workloadCouriers} />
 
       <OrderDispatchActionModal
         isOpen={selectedOrder !== null}

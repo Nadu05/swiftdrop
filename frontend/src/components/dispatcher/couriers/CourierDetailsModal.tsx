@@ -181,29 +181,33 @@ export default function CourierDetailsModal({
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Mobile Phone</span>
                 <div className="dispatcher-cell-row" style={{ marginTop: '0.15rem' }}>
-                  <span className="dispatcher-details-value font-mono">{courier.phone}</span>
-                  <a
-                    href={`tel:${courier.phone}`}
-                    className="dispatcher-courier-phone-btn"
-                    title={`Call ${courier.name}`}
-                  >
-                    <Phone size={11} aria-hidden="true" />
-                  </a>
+                  <span className="dispatcher-details-value font-mono">{courier.phone || '—'}</span>
+                  {courier.phone && /\d/.test(courier.phone) && (
+                    <a
+                      href={`tel:${courier.phone}`}
+                      className="dispatcher-courier-phone-btn"
+                      title={`Call ${courier.name}`}
+                    >
+                      <Phone size={11} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
               </div>
 
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Email Address</span>
                 <div className="dispatcher-cell-row" style={{ marginTop: '0.15rem' }}>
-                  <span className="dispatcher-details-value">{courier.email}</span>
-                  <a
-                    href={`mailto:${courier.email}`}
-                    className="dispatcher-courier-phone-btn"
-                    style={{ background: '#f1f5f9', color: '#475569' }}
-                    title={`Email ${courier.name}`}
-                  >
-                    <Mail size={11} aria-hidden="true" />
-                  </a>
+                  <span className="dispatcher-details-value">{courier.email || '—'}</span>
+                  {courier.email && courier.email.includes('@') && (
+                    <a
+                      href={`mailto:${courier.email}`}
+                      className="dispatcher-courier-phone-btn"
+                      style={{ background: '#f1f5f9', color: '#475569' }}
+                      title={`Email ${courier.name}`}
+                    >
+                      <Mail size={11} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
               </div>
 

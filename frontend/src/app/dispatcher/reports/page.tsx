@@ -74,16 +74,13 @@ export default function ReportsAnalyticsPage() {
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
           <h1 className="dispatcher-overview__title">Reports &amp; Analytics</h1>
-          <p className="dispatcher-overview__subtitle">
-            Monitor delivery performance, operational efficiency, and branch-wise statistics.
-          </p>
         </div>
 
         <div className="dispatcher-overview__actions">
           {lastUpdated && (
             <div className="dispatcher-overview__date-badge" title="Timestamp of last data fetch">
               <Clock size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
-              <span>Last updated: {lastUpdated}</span>
+              <span>Updated {lastUpdated}</span>
             </div>
           )}
 
@@ -101,7 +98,7 @@ export default function ReportsAnalyticsPage() {
               className={isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
           <button

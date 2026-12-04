@@ -256,6 +256,7 @@ export default function UnassignedDeliveriesPage() {
       `${label} for ${order.trackingNumber || `Order #${order.orderId}`} assigned to ${courier.name} (${courier.courierCode}).`
     );
     queryClient.invalidateQueries({ queryKey: dispatchQueryKeys.all });
+    queryClient.invalidateQueries({ queryKey: ['dispatcher', 'branch-orders'] });
   };
 
   const handleOpenDropoffDialog = (trackingNumber = '', branchId?: number) => {
@@ -269,10 +270,7 @@ export default function UnassignedDeliveriesPage() {
       {/* Page Header */}
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">Dispatch Queue &amp; Pickups</h1>
-          <p className="dispatcher-overview__subtitle">
-            Assign couriers to pending pickup requests and unassigned last-mile deliveries, or confirm branch drop-offs.
-          </p>
+          <h1 className="dispatcher-overview__title">Unassigned Deliveries &amp; Pickups</h1>
         </div>
 
         <div className="dispatcher-overview__actions">
@@ -281,7 +279,7 @@ export default function UnassignedDeliveriesPage() {
             className="dispatcher-btn-primary"
             onClick={() => handleOpenDropoffDialog()}
           >
-            <PackageCheck size={15} aria-hidden="true" />
+            <PackageCheck size={14} aria-hidden="true" />
             <span>Confirm Branch Drop-Off</span>
           </button>
 
@@ -293,13 +291,13 @@ export default function UnassignedDeliveriesPage() {
             aria-label="Refresh dispatch queues"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -338,24 +336,17 @@ export default function UnassignedDeliveriesPage() {
       <DeliverySummaryCards metrics={metrics} />
 
       {/* Queue Mode Tabs */}
-      <div
-        role="tablist"
-        aria-label="Dispatch Queue Sections"
-        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}
-      >
+      <div className="dp-tabs" role="tablist" aria-label="Dispatch Queue Sections">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'deliveries'}
           onClick={() => setActiveTab('deliveries')}
-          className={
-            activeTab === 'deliveries'
-              ? 'dispatcher-btn-primary'
-              : 'dispatcher-action-btn-secondary'
-          }
+          className={`dp-tab${activeTab === 'deliveries' ? ' dp-tab--active' : ''}`}
         >
-          <Truck size={15} aria-hidden="true" />
-          <span>Last-Mile Unassigned ({unassignedDeliveries.length})</span>
+          <Truck size={14} aria-hidden="true" />
+          <span>Unassigned Deliveries</span>
+          <span className="dp-tab__count">{unassignedDeliveries.length}</span>
         </button>
 
         <button
@@ -363,16 +354,11 @@ export default function UnassignedDeliveriesPage() {
           role="tab"
           aria-selected={activeTab === 'pickups'}
           onClick={() => setActiveTab('pickups')}
-          className={
-            activeTab === 'pickups'
-              ? 'dispatcher-btn-primary'
-              : 'dispatcher-action-btn-secondary'
-          }
+          className={`dp-tab${activeTab === 'pickups' ? ' dp-tab--active' : ''}`}
         >
-          <Warehouse size={15} aria-hidden="true" />
-          <span>
-            Courier Pickups &amp; Branch Drop-Offs ({openPickupTasks.length})
-          </span>
+          <Warehouse size={14} aria-hidden="true" />
+          <span>Pickups &amp; Drop-Offs</span>
+          <span className="dp-tab__count">{openPickupTasks.length}</span>
         </button>
       </div>
 

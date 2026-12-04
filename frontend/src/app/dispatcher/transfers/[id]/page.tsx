@@ -464,7 +464,7 @@ export default function TransferManifestDetailsPage() {
                           {isEditable ? (
                             <div className="flex items-center gap-2 text-xs">
                               <label
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border focus-within:ring-2 focus-within:ring-blue-500 ${
                                   current.status === 'RECEIVED'
                                     ? 'bg-emerald-50 border-emerald-300 text-emerald-800 font-semibold'
                                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -475,14 +475,14 @@ export default function TransferManifestDetailsPage() {
                                   name={`status-${key}`}
                                   checked={current.status === 'RECEIVED'}
                                   onChange={() => handleStatusChange(key, 'RECEIVED')}
-                                  className="hidden"
+                                  className="sr-only"
                                 />
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                                 Received
                               </label>
 
                               <label
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border focus-within:ring-2 focus-within:ring-blue-500 ${
                                   current.status === 'MISSING'
                                     ? 'bg-amber-50 border-amber-300 text-amber-800 font-semibold'
                                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -493,14 +493,14 @@ export default function TransferManifestDetailsPage() {
                                   name={`status-${key}`}
                                   checked={current.status === 'MISSING'}
                                   onChange={() => handleStatusChange(key, 'MISSING')}
-                                  className="hidden"
+                                  className="sr-only"
                                 />
                                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
                                 Missing
                               </label>
 
                               <label
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border ${
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition border focus-within:ring-2 focus-within:ring-blue-500 ${
                                   current.status === 'DAMAGED'
                                     ? 'bg-rose-50 border-rose-300 text-rose-800 font-semibold'
                                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -511,7 +511,7 @@ export default function TransferManifestDetailsPage() {
                                   name={`status-${key}`}
                                   checked={current.status === 'DAMAGED'}
                                   onChange={() => handleStatusChange(key, 'DAMAGED')}
-                                  className="hidden"
+                                  className="sr-only"
                                 />
                                 <XCircle className="h-3.5 w-3.5 text-rose-600" />
                                 Damaged

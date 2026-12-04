@@ -30,6 +30,7 @@ interface DashboardTopBarProps {
   portalLabel?: string;
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
+  mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -67,6 +68,7 @@ export function DashboardTopBar({
   portalLabel,
   theme = 'dark',
   onMobileMenuToggle,
+  mobileMenuButtonRef,
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
   const queryClient = useQueryClient();
@@ -135,6 +137,7 @@ export function DashboardTopBar({
       <div className="sd-topbar__left">
         {onMobileMenuToggle && (
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             onClick={onMobileMenuToggle}
             aria-label="Toggle navigation menu"

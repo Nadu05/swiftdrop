@@ -63,14 +63,11 @@ export default function ExportReport({
 
   const handlePrintPDF = () => {
     try {
-      setFeedback({
-        type: 'success',
-        message: 'Opening system print preview for PDF generation...',
-      });
+      onClose();
       setTimeout(() => {
         window.print();
-      }, 200);
-    } catch (err: any) {
+      }, 150);
+    } catch {
       setFeedback({
         type: 'error',
         message: 'Unable to open print preview.',
@@ -79,8 +76,17 @@ export default function ExportReport({
   };
 
   return (
-    <div className="dispatcher-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
-      <div className="dispatcher-modal-content dispatcher-export-modal">
+    <div
+      className="dispatcher-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="dispatcher-modal-content dispatcher-export-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="dispatcher-modal-header">
           <div className="dispatcher-modal-header__info">
@@ -91,7 +97,7 @@ export default function ExportReport({
           </div>
           <button
             type="button"
-            className="dispatcher-modal-close-btn"
+            className="dispatcher-modal-close"
             onClick={onClose}
             aria-label="Close dialog"
           >

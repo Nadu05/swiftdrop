@@ -143,16 +143,18 @@ export default function CourierTable({
                     {/* 3. Contact Number */}
                     <td>
                       <div className="dispatcher-cell-row">
-                        <a
-                          href={`tel:${courier.phone}`}
-                          className="dispatcher-courier-phone-btn"
-                          title={`Call ${courier.name}`}
-                          aria-label={`Call ${courier.name}`}
-                        >
-                          <Phone size={12} aria-hidden="true" />
-                        </a>
+                        {courier.phone && /\d/.test(courier.phone) && (
+                          <a
+                            href={`tel:${courier.phone}`}
+                            className="dispatcher-courier-phone-btn"
+                            title={`Call ${courier.name}`}
+                            aria-label={`Call ${courier.name}`}
+                          >
+                            <Phone size={12} aria-hidden="true" />
+                          </a>
+                        )}
                         <span className="text-xs text-slate-700 font-mono font-medium">
-                          {courier.phone}
+                          {courier.phone || '—'}
                         </span>
                       </div>
                     </td>

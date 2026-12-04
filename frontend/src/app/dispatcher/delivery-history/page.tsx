@@ -124,7 +124,7 @@ export default function DeliveryHistoryPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, courierFilter, statusFilter, priorityFilter, dateFilter]);
+  }, [searchTerm, courierFilter, statusFilter, priorityFilter, dateFilter, sortOrder]);
 
   const calculatedMetrics = useMemo(
     () => calculateHistoryMetrics(deliveries),
@@ -133,6 +133,12 @@ export default function DeliveryHistoryPage() {
 
   const totalFilteredCount = filteredDeliveries.length;
   const totalPages = Math.max(1, Math.ceil(totalFilteredCount / pageSize));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
   const paginatedDeliveries = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredDeliveries.slice(start, start + pageSize);
@@ -152,16 +158,13 @@ export default function DeliveryHistoryPage() {
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
           <h1 className="dispatcher-overview__title">Delivery History &amp; Exceptions</h1>
-          <p className="dispatcher-overview__subtitle">
-            Investigate completed deliveries, proof of delivery evidence, failed attempts, and 3-attempt escalations.
-          </p>
         </div>
 
         <div className="dispatcher-overview__actions">
           {lastUpdated && (
             <div className="dispatcher-overview__date-badge" title="Live data last sync time">
               <Clock size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
-              <span>Updated at {lastUpdated}</span>
+              <span>Updated {lastUpdated}</span>
             </div>
           )}
 
@@ -173,13 +176,13 @@ export default function DeliveryHistoryPage() {
             aria-label="Refresh delivery history and exceptions"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>

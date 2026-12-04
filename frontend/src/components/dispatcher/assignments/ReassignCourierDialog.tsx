@@ -88,6 +88,15 @@ export default function ReassignCourierDialog({
       });
   }, [isOpen, assignment]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
   if (!isOpen || !assignment) return null;
 
   const selectedCourier = couriers.find((c) => c.id === selectedCourierId) ?? null;
@@ -144,7 +153,12 @@ export default function ReassignCourierDialog({
   };
 
   return (
-    <div className="dispatcher-modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div
+      className="dispatcher-modal-overlay"
+      onClick={() => !isSubmitting && onClose()}
+      role="dialog"
+      aria-modal="true"
+    >
       <div
         className="dispatcher-modal-content dispatcher-assign-dialog"
         onClick={(e) => e.stopPropagation()}

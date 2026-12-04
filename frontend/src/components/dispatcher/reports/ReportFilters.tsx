@@ -171,7 +171,6 @@ export default function ReportFilters({
               <option value="ALL">All Services</option>
               <option value="STANDARD">Standard Delivery</option>
               <option value="EXPRESS">Express Delivery</option>
-              <option value="SAME_DAY">Same-Day Delivery</option>
             </select>
           </div>
         </div>

@@ -96,14 +96,18 @@ export default function AssignmentDetailsModal({
                 </div>
               </div>
 
-              <a
-                href={`tel:${assignment.courier.phone}`}
-                className="dispatcher-btn-call"
-                title={`Call ${assignment.courier.name}`}
-              >
-                <Phone size={13} aria-hidden="true" />
-                <span>Call Courier</span>
-              </a>
+              {assignment.courier.phone && /\d/.test(assignment.courier.phone) ? (
+                <a
+                  href={`tel:${assignment.courier.phone}`}
+                  className="dispatcher-btn-call"
+                  title={`Call ${assignment.courier.name}`}
+                >
+                  <Phone size={13} aria-hidden="true" />
+                  <span>Call Courier</span>
+                </a>
+              ) : (
+                <span className="text-xs text-slate-400">No phone</span>
+              )}
             </div>
           </div>
 
