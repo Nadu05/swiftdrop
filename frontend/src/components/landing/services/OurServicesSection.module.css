@@ -149,3 +149,13 @@
     gap: 1.25rem;
   }
 }
+
+@media (max-width: 480px) {
+  .inner {
+    padding: 2.75rem 1rem;
+  }
+
+  .body {
+    padding: 1.15rem 1.15rem 1.25rem;
+  }
+}

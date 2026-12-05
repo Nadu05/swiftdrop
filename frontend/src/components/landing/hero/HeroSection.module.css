@@ -238,11 +238,26 @@
   }
 
   .content {
-    padding: 3rem 1.25rem 2.25rem;
+    padding: 2.75rem 1.25rem 2rem;
+  }
+
+  .subtext {
+    font-size: 1rem;
+    margin-bottom: 1.75rem;
   }
 
   .authActions {
+    flex-wrap: wrap;
     margin-bottom: 1.5rem;
+  }
+
+  .media {
+    min-height: 280px;
+    max-height: 360px;
+  }
+
+  .heroImage {
+    object-position: center center;
   }
 
   .mediaBlend {
@@ -256,6 +271,14 @@
 }
 
 @media (max-width: 480px) {
+  .content {
+    padding: 2.25rem 1rem 1.75rem;
+  }
+
+  .headline {
+    font-size: clamp(1.95rem, 8vw, 2.45rem);
+  }
+
   .authActions {
     flex-wrap: wrap;
   }
@@ -263,5 +286,22 @@
   .customerBtn,
   .merchantBtn {
     flex: 1 1 100%;
+  }
+
+  .trackingForm {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    padding: 0.45rem;
+  }
+
+  .trackBtn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+  }
+
+  .media {
+    min-height: 230px;
+    max-height: 300px;
   }
 }
