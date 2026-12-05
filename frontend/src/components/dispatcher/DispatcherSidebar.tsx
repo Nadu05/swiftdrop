@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { useAuthStore } from '@/store/auth.store';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useDispatcherNotifications } from '@/hooks/api/use-dispatcher-notifications';
 import {
@@ -14,12 +13,11 @@ import {
   ChartColumn,
   ClipboardList,
   History,
-  LayoutDashboard,
+  LayoutGrid,
   LogOut,
-  PackageSearch,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Truck,
   UserCog,
   X,
@@ -42,14 +40,14 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
     id: 'main',
     title: 'Main Menu',
     items: [
-      { label: 'Overview', href: '/dispatcher/dashboard', icon: LayoutDashboard },
+      { label: 'Overview', href: '/dispatcher/dashboard', icon: LayoutGrid },
     ],
   },
   {
     id: 'delivery',
     title: 'Delivery Management',
     items: [
-      { label: 'Unassigned Deliveries', href: '/dispatcher/deliveries', icon: PackageSearch },
+      { label: 'Unassigned Deliveries', href: '/dispatcher/deliveries', icon: Package },
       { label: 'Assignments', href: '/dispatcher/assignments', icon: ClipboardList },
       { label: 'Active Deliveries', href: '/dispatcher/active-deliveries', icon: Truck },
       { label: 'Inter-Branch Transfers', href: '/dispatcher/transfers', icon: ArrowLeftRight },
@@ -80,16 +78,9 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
   },
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  label: 'Settings',
-  href: '/dispatcher/settings',
-  icon: Settings,
-};
-
-const ALL_HREFS: readonly string[] = [
-  ...DISPATCHER_NAV_SECTIONS.flatMap((section) => section.items.map((item) => item.href)),
-  SETTINGS_ITEM.href,
-];
+const ALL_HREFS: readonly string[] = DISPATCHER_NAV_SECTIONS.flatMap((section) =>
+  section.items.map((item) => item.href)
+);
 
 /**
  * Returns the single nav href that best matches the current path.
@@ -138,10 +129,7 @@ function DispatcherSidebar({
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const user = useAuthStore((s) => s.user);
   const { unreadCount } = useDispatcherNotifications();
-  const displayName = user?.fullName || 'Dispatch Operations';
-  const displayRole = user?.roles?.join(', ') || 'DISPATCHER';
 
   // Move focus into the drawer when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -196,7 +184,7 @@ function DispatcherSidebar({
             aria-label="SwiftDrop Dispatch Portal – go to overview"
             onClick={onNavigate}
           >
-            <SwiftDropLogo size={36} borderRadius={10} />
+            <SwiftDropLogo size={38} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
               <span className="dispatcher-sidebar__brand-subtitle">DISPATCH PORTAL</span>
@@ -251,7 +239,6 @@ function DispatcherSidebar({
 
         <div className="dispatcher-sidebar__footer">
           <ul className="dispatcher-sidebar__list">
-            <li>{renderLink(SETTINGS_ITEM)}</li>
             <li>
               <button
                 type="button"

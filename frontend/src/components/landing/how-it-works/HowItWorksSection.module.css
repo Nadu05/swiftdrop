@@ -398,6 +398,35 @@
   }
 }
 
+@media (max-width: 480px) {
+  .inner {
+    padding: 3rem 1rem 3rem;
+  }
+
+  .stagesGrid {
+    padding-left: 32px;
+    row-gap: 1.35rem;
+  }
+
+  .stageTitle {
+    font-size: 1.12rem;
+  }
+
+  .ctaWrap {
+    margin-top: 2.5rem;
+  }
+
+  .ctaActions {
+    width: 100%;
+  }
+
+  .ctaPrimary,
+  .ctaSecondary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* ─── Reduced Motion Fallback ────────────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
