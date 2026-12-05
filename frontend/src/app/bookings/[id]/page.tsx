@@ -3,41 +3,34 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  Package,
-  MapPin,
   AlertCircle,
-  Loader2,
-  Copy,
-  Check,
-  Truck,
-  PlusCircle,
-  FileText,
-  User,
-  Phone,
-  CheckCircle2,
-  Compass,
-  CreditCard,
   Building2,
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  MapPin,
+  Package,
+  Phone,
+  Scale,
+  ShieldCheck,
+  Truck,
+  User,
+  UserCheck,
   XCircle,
-  Clock,
 } from 'lucide-react';
-import {
-  getOrderById,
-  confirmOrderPrepaidPayment,
-  cancelCustomerOrder,
-  OrderApiError,
-} from '@/api/services/orders.api';
-import type { OrderStatus } from '@/types/order.types';
+import type { LucideIcon } from 'lucide-react';
+import { getOrderById, OrderApiError } from '@/api/services/orders.api';
+import type { DeliveryOrder, OrderTrackingEventDto } from '@/types/order.types';
 
-const STATUS_MILESTONES: { status: OrderStatus; label: string; desc: string }[] = [
-  { status: 'CONFIRMED', label: 'Confirmed', desc: 'Order registered & verified' },
-  { status: 'PICKED_UP', label: 'Picked Up / At Origin', desc: 'Collected or dropped at branch' },
-  { status: 'IN_TRANSIT', label: 'In Transit', desc: 'Moving between hubs' },
-  { status: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', desc: 'Assigned for final delivery' },
-  { status: 'DELIVERED', label: 'Delivered', desc: 'Handed over to recipient' },
+const MILESTONES: { label: string; desc: string; sub: string }[] = [
+  { label: 'Order Created', desc: 'Booking confirmed in system', sub: 'Order details verified & dispatch assigned' },
+  { label: 'Picked Up', desc: 'Courier collected parcel', sub: 'Securely packaged and barcoded' },
+  { label: 'In Transit', desc: 'Moving through logistics network', sub: 'En route between regional dispatch hubs' },
+  { label: 'Out for Delivery', desc: 'Courier en route to recipient', sub: 'Estimated arrival window active' },
+  { label: 'Delivered', desc: 'Successfully handed over', sub: 'Delivery completed & confirmed' },
 ];
 
 function resolveMilestoneStageIndex(status?: string): number {
@@ -64,13 +57,59 @@ function resolveMilestoneStageIndex(status?: string): number {
   }
 }
 
+const formatDateTime = (value?: string) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+};
+
+const formatFee = (currency: string, value?: number | string | null) => {
+  const n = Number(value || 0);
+  return `${currency} ${n.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+};
+
+const initials = (name?: string) =>
+  (name || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || '—';
+
+/** Latest recorded tracking event for each milestone stage, so the timeline can show when it happened. */
+function latestEventPerStage(events?: OrderTrackingEventDto[]) {
+  const byStage = new Map<number, OrderTrackingEventDto>();
+  (events || []).forEach((ev) => {
+    if (!ev.timestamp) return;
+    const stage = resolveMilestoneStageIndex(ev.status);
+    const current = byStage.get(stage);
+    if (!current || new Date(ev.timestamp) > new Date(current.timestamp as string)) byStage.set(stage, ev);
+  });
+  return byStage;
+}
+
+function statusTone(order: DeliveryOrder) {
+  if (order.status === 'CANCELLED') return 'red';
+  if (order.status === 'DELIVERY_FAILED') return 'amber';
+  if (order.status === 'DELIVERED') return 'green';
+  return 'blue';
+}
+
 export default function OrderDetailsPage() {
   const params = useParams();
   const id = params?.id as string;
-  const queryClient = useQueryClient();
 
   const [copied, setCopied] = useState<boolean>(false);
-  const [paymentTokenInput, setPaymentTokenInput] = useState<string>('PAY-VERIFIED-1001');
 
   const {
     data: order,
@@ -87,22 +126,6 @@ export default function OrderDetailsPage() {
   const errorObj = errorRaw as OrderApiError | null;
   const error = errorObj?.message || null;
 
-  const confirmPaymentMutation = useMutation({
-    mutationFn: () => confirmOrderPrepaidPayment(id, paymentTokenInput.trim() || 'PAY-VERIFIED-1001'),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['customer-order', id], updated);
-      queryClient.invalidateQueries({ queryKey: ['customer-orders'] });
-    },
-  });
-
-  const cancelMutation = useMutation({
-    mutationFn: () => cancelCustomerOrder(id, 'Cancelled by customer from order details page'),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['customer-order', id], updated);
-      queryClient.invalidateQueries({ queryKey: ['customer-orders'] });
-    },
-  });
-
   const handleCopy = () => {
     if (order?.trackingNumber) {
       navigator.clipboard.writeText(order.trackingNumber);
@@ -113,718 +136,1009 @@ export default function OrderDetailsPage() {
 
   const currentStatusIndex = resolveMilestoneStageIndex(order?.status);
   const isCancelled = order?.status === 'CANCELLED';
-  const canCancel =
-    order?.status === 'CREATED' ||
-    order?.status === 'CONFIRMED' ||
-    order?.status === 'PICKUP_ASSIGNED';
+  const isDelivered = order?.status === 'DELIVERED';
+  const currency = order?.currency || 'LKR';
+  const stageEvents = latestEventPerStage(order?.trackingEvents);
+
+  const summaryItems: { icon: LucideIcon; label: string; value: string }[] = order
+    ? [
+        {
+          icon: Building2,
+          label: 'Branch Operations',
+          value: order.originBranchName || order.branch || 'Not assigned yet',
+        },
+        {
+          icon: Package,
+          label: 'Parcel Category',
+          value: order.parcelSize ? `${order.parcelSize} Parcel` : 'Standard Parcel',
+        },
+        { icon: Scale, label: 'Weight', value: order.weightKg ? `${order.weightKg} kg` : '—' },
+        { icon: User, label: 'Assigned Courier', value: order.courierName || 'Not assigned yet' },
+      ]
+    : [];
 
   return (
-    <div className="sd-fullpage-root">
-      {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      <div className="sd-page-actions">
-        <div className="sd-header-inner">
-          {order && (
-            <div className="sd-header-actions">
-              {order.trackingNumber && (
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="sd-header-action-btn secondary"
-                >
-                  {copied ? (
-                    <>
-                      <Check size={15} color="#4ade80" /> Copied!
-                    </>
-                  ) : (
-                    <>
-                      <Copy size={15} /> Copy Tracking #
-                    </>
-                  )}
-                </button>
-              )}
-              <Link
-                href={`/bookings/${id}/receipt`}
-                className="sd-header-action-btn secondary"
-              >
-                <FileText size={15} /> View Receipt
-              </Link>
-              {order.trackingNumber && (
-                <Link
-                  href={`/tracking?trackingNumber=${encodeURIComponent(order.trackingNumber)}`}
-                  className="sd-header-book-btn"
-                >
-                  <Compass size={15} /> Track on Map
-                </Link>
-              )}
-            </div>
-          )}
+    <div className="dd-page">
+      <div className="dd-wrapper">
+        {/* Page header */}
+        <div className="dd-header">
+          <div className="dd-header__titles">
+            <h1 className="dd-header__title">Delivery Details</h1>
+            <p className="dd-header__subtitle">Follow your parcel&apos;s progress and see everything about this delivery.</p>
+          </div>
         </div>
-      </div>
 
-      {/* ---------------- BODY CONTENT ---------------- */}
-      <div className="sd-fullpage-body">
-        <div className="sd-content-wrapper" style={{ maxWidth: '1040px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* STATE 1: LOADING */}
-          {isLoading && (
-            <div
-              className="sd-card-panel"
-              style={{
-                padding: '4rem 2rem',
-                alignItems: 'center',
-                justifyContent: 'center',
-                textAlign: 'center',
-                gap: '0.85rem',
-              }}
-            >
-              <Loader2 size={36} color="#2563eb" style={{ animation: 'spin 1s linear infinite' }} />
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
-                Loading delivery details...
-              </div>
-              <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
-                Fetching Order #{id} from Order Service
-              </p>
+        {/* Loading */}
+        {isLoading && (
+          <div className="dd-card dd-state">
+            <Loader2 size={34} color="#2963f0" className="dd-spin" />
+            <div className="dd-state__title">Loading delivery details...</div>
+            <p className="dd-state__text">Fetching Order #{id} from Order Service</p>
+          </div>
+        )}
+
+        {/* Error */}
+        {!isLoading && error && (
+          <div className="dd-card dd-state dd-state--error">
+            <div className="dd-state__icon">
+              <AlertCircle size={26} color="#dc2626" />
             </div>
-          )}
-
-          {/* STATE 2: ERROR */}
-          {!isLoading && error && (
-            <div
-              className="sd-card-panel"
-              style={{
-                padding: '2.5rem',
-                borderColor: '#fecaca',
-                background: '#fef2f2',
-                alignItems: 'center',
-                textAlign: 'center',
-                gap: '1rem',
-              }}
-            >
-              <div
-                style={{
-                  width: '52px',
-                  height: '52px',
-                  borderRadius: '50%',
-                  background: '#fee2e2',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <AlertCircle size={28} color="#dc2626" />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#991b1b', margin: '0 0 0.35rem 0' }}>
-                  Delivery Details Unavailable
-                </h2>
-                <p style={{ fontSize: '0.875rem', color: '#7f1d1d', maxWidth: '500px', margin: 0 }}>
-                  {error}
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '0.25rem' }}>
-                {errorObj?.status === 401 && (
-                  <Link
-                    href={`/login?callbackUrl=${encodeURIComponent(`/bookings/${id}`)}`}
-                    className="sd-btn-primary"
-                  >
-                    Sign In
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => fetchOrder()}
-                  className="sd-btn-outline"
+            <div className="dd-state__title">Delivery Details Unavailable</div>
+            <p className="dd-state__text">{error}</p>
+            <div className="dd-state__actions">
+              {errorObj?.status === 401 && (
+                <Link
+                  href={`/login?callbackUrl=${encodeURIComponent(`/bookings/${id}`)}`}
+                  className="dd-btn dd-btn--primary"
                 >
-                  Retry
-                </button>
-                <Link href="/bookings" className="sd-btn-primary">
-                  Return to Deliveries
+                  Sign In
                 </Link>
+              )}
+              <button type="button" onClick={() => fetchOrder()} className="dd-btn dd-btn--secondary">
+                Retry
+              </button>
+              <Link href="/bookings" className="dd-btn dd-btn--primary">
+                Return to Deliveries
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {!isLoading && !error && order && (
+          <>
+            {/* Summary card */}
+            <div className="dd-card dd-summary">
+              <div className="dd-summary__top">
+                <div className="dd-summary__id">
+                  <div className="dd-summary__tracking">
+                    <span className="dd-summary__number">{order.trackingNumber}</span>
+                    <button type="button" onClick={handleCopy} className="dd-copy">
+                      {copied ? <Check size={11} /> : <Copy size={11} />} {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <div className="dd-summary__meta">
+                    <span>Order ID:</span>
+                    <span className="dd-order-chip">#{order.id}</span>
+                    <span className="dd-dot">·</span>
+                    <span>Booked on {formatDateTime(order.createdAt)}</span>
+                  </div>
+                </div>
+
+                <div className="dd-summary__fee">
+                  <span className={`dd-status dd-status--${statusTone(order)}`}>
+                    <span className="dd-status__dot" />
+                    {order.statusLabel || order.status}
+                  </span>
+                  <span className="dd-summary__fee-label">Total Delivery Fee</span>
+                  <span className="dd-summary__fee-value">{formatFee(currency, order.deliveryFee)}</span>
+                  <span className="dd-summary__pay">
+                    {order.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Prepaid'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="dd-summary__items">
+                {summaryItems.map(({ icon: Icon, label, value }) => (
+                  <div key={label} className="dd-summary__item">
+                    <span className="dd-summary__item-icon">
+                      <Icon size={14} />
+                    </span>
+                    <div>
+                      <div className="dd-label">{label}</div>
+                      <div className="dd-summary__item-value">{value}</div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          )}
 
-          {/* STATE 3: ORDER LOADED */}
-          {!isLoading && !error && order && (
-            <>
-              {/* Hero Summary Card */}
-              <div
-                className="sd-card"
-                style={{
-                  padding: '1.75rem 2rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: '1.25rem',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <span className="sd-pill sd-pill-blue">Order #{order.id}</span>
-                    <span className="sd-pill sd-pill-green">
-                      {order.pickupMethod === 'BRANCH_DROPOFF' ? 'Branch Drop-Off' : 'Courier Pickup'}
-                    </span>
-                    {order.paymentMethod && (
-                      <span
-                        className={`sd-pill ${
-                          order.paymentStatus === 'PAID' ? 'sd-pill-emerald' : 'sd-pill-amber'
-                        }`}
-                      >
-                        {order.paymentMethod} · {order.paymentStatus}
-                      </span>
-                    )}
+            <div className="dd-grid">
+              {/* Delivery milestones */}
+              <div className="dd-card dd-panel dd-milestones">
+                <div className="dd-panel__head">
+                  <span className="dd-panel__icon dd-panel__icon--blue">
+                    <Truck size={15} />
+                  </span>
+                  <div className="dd-panel__titles">
+                    <div className="dd-panel__title">Delivery Milestones</div>
+                    <div className="dd-panel__subtitle">Authoritative parcel lifecycle progression</div>
                   </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '1.55rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
-                      Tracking:{' '}
-                      <span style={{ color: '#2563eb', fontFamily: 'monospace' }}>
-                        {order.trackingNumber}
-                      </span>
-                    </h2>
-                  </div>
-
-                  <p style={{ color: '#475569', fontSize: '0.875rem', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                    <MapPin size={15} color="#2563eb" />
-                    <span>
-                      <strong>{order.originBranchName || order.branch || 'Origin Hub'}</strong>
-                      {' → '}
-                      <strong>{order.destinationBranchName || 'Destination Hub'}</strong>
-                      {order.distanceKm !== undefined ? ` (${Number(order.distanceKm).toFixed(2)} km)` : ''}
-                    </span>
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    borderRadius: '12px',
-                    padding: '1rem 1.35rem',
-                    textAlign: 'right',
-                    minWidth: '180px',
-                  }}
-                >
-                  <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    Delivery Fee
-                  </div>
-                  <div style={{ fontSize: '1.65rem', fontWeight: 800, color: '#0f172a', marginTop: '0.15rem' }}>
-                    {order.currency || 'LKR'} {Number(order.deliveryFee || 0).toFixed(2)}
-                  </div>
-                  {order.paymentMethod === 'COD' && Number(order.codAmount || 0) > 0 && (
-                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#b45309', marginTop: '0.25rem' }}>
-                      COD Collection: {order.currency || 'LKR'} {Number(order.codAmount).toFixed(2)}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Delivery Status & Lifecycle Milestones */}
-              <div className="sd-card-panel">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                  <div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
-                      <Truck size={18} color="#2563eb" />
-                      Delivery Lifecycle Status
-                    </h3>
-                    <p style={{ fontSize: '0.82rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>
-                      Current status: <strong style={{ color: '#0f172a' }}>{order.statusLabel || order.status}</strong>{' '}
-                      <code style={{ background: '#f1f5f9', color: '#334155', padding: '1px 6px', borderRadius: '4px', fontSize: '0.75rem' }}>
-                        {order.status}
-                      </code>
-                    </p>
-                  </div>
-
-                  <span
-                    className={`sd-pill ${
-                      isCancelled ? 'sd-pill-red' : order.status === 'DELIVERED' ? 'sd-pill-emerald' : 'sd-pill-blue'
-                    }`}
-                    style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        background: isCancelled ? '#dc2626' : order.status === 'DELIVERED' ? '#16a34a' : '#2563eb',
-                      }}
-                    />
-                    {order.statusLabel || order.status}
+                  <span className="dd-step-chip">
+                    {isCancelled ? 'Cancelled' : `Step ${currentStatusIndex + 1} of ${MILESTONES.length}`}
                   </span>
                 </div>
 
-                {/* Visual Milestone Stepper */}
-                <div className="sd-milestone-grid">
-                  {STATUS_MILESTONES.map((milestone, idx) => {
-                    const isPassed = currentStatusIndex >= idx && !isCancelled;
-                    const isCurrent = currentStatusIndex === idx && !isCancelled;
+                {isCancelled && (
+                  <div className="dd-cancelled">
+                    <XCircle size={15} /> This order was cancelled and will not be delivered.
+                  </div>
+                )}
 
+                <ol className="dd-timeline">
+                  {MILESTONES.map((milestone, idx) => {
+                    const isDone = !isCancelled && (idx < currentStatusIndex || (isDelivered && idx === currentStatusIndex));
+                    const isCurrent = !isCancelled && !isDone && idx === currentStatusIndex;
+                    const state = isDone ? 'done' : isCurrent ? 'current' : 'upcoming';
+                    const nextReached = !isCancelled && idx < currentStatusIndex;
+                    const event = stageEvents.get(idx);
                     return (
-                      <div key={milestone.status} className="sd-milestone-step">
-                        <div
-                          className={`sd-milestone-circle ${
-                            isCurrent ? 'current' : isPassed ? 'passed' : 'upcoming'
-                          }`}
-                        >
-                          {isPassed && !isCurrent ? <CheckCircle2 size={16} /> : idx + 1}
+                      <li key={milestone.label} className={`dd-step dd-step--${state}`}>
+                        <div className="dd-step__rail">
+                          <span className="dd-step__marker">
+                            {isDone ? <Check size={12} strokeWidth={3} /> : isCurrent ? <span /> : idx + 1}
+                          </span>
+                          {idx < MILESTONES.length - 1 && (
+                            <span
+                              className={`dd-step__line ${
+                                nextReached ? 'dd-step__line--done' : isCurrent ? 'dd-step__line--current' : ''
+                              }`}
+                            />
+                          )}
                         </div>
-                        <div
-                          style={{
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            color: isCurrent ? '#2563eb' : isPassed ? '#15803d' : '#64748b',
-                          }}
-                        >
-                          {milestone.label}
+                        <div className="dd-step__body">
+                          <div className="dd-step__label">{milestone.label}</div>
+                          <div className="dd-step__desc">{milestone.desc}</div>
+                          <div className="dd-step__sub">
+                            {event ? `${formatDateTime(event.timestamp)}${event.location ? ` · ${event.location}` : ''}` : milestone.sub}
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b', maxWidth: '140px', lineHeight: 1.35 }}>
-                          {milestone.desc}
-                        </div>
-                      </div>
+                        {isDone && <span className="dd-badge dd-badge--done">Completed</span>}
+                        {isCurrent && <span className="dd-badge dd-badge--current">Current Status</span>}
+                      </li>
                     );
                   })}
-                </div>
+                </ol>
 
-                {/* Immutable Tracking Events Timeline from Backend */}
-                {order.trackingEvents && order.trackingEvents.length > 0 && (
-                  <div style={{ paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0' }}>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <Clock size={15} color="#2563eb" />
-                      Recorded Tracking Audit Log ({order.trackingEvents.length})
+                {order.courierName ? (
+                  <div className="dd-courier">
+                    <span className="dd-courier__avatar">{initials(order.courierName)}</span>
+                    <div className="dd-courier__info">
+                      <div className="dd-courier__name">
+                        {order.courierName}
+                        <span className="dd-courier__verified">
+                          <CheckCircle2 size={11} /> Verified Courier
+                        </span>
+                      </div>
+                      <div className="dd-courier__meta">
+                        {[order.courierPhone, order.courierVehicle].filter(Boolean).join(' · ') || 'SwiftDrop courier'}
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      {order.trackingEvents.map((ev, index) => (
-                        <div
-                          key={ev.id || index}
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            padding: '0.75rem 1rem',
-                            borderRadius: '10px',
-                            fontSize: '0.825rem',
-                            flexWrap: 'wrap',
-                            gap: '0.5rem',
-                          }}
-                        >
-                          <div>
-                            <strong style={{ color: '#0f172a' }}>{ev.statusLabel || ev.status}</strong>
-                            {ev.location && <span style={{ color: '#2563eb', fontWeight: 600 }}> · {ev.location}</span>}
-                            {ev.description && (
-                              <div style={{ color: '#475569', marginTop: '2px', fontSize: '0.8rem' }}>{ev.description}</div>
-                            )}
-                          </div>
-                          <div style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 500 }}>
-                            {ev.timestamp ? new Date(ev.timestamp).toLocaleString() : ''}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    {order.courierPhone && (
+                      <a href={`tel:${order.courierPhone}`} className="dd-courier__call">
+                        <Phone size={12} /> Call
+                      </a>
+                    )}
                   </div>
+                ) : (
+                  !isCancelled &&
+                  !isDelivered && (
+                    <div className="dd-courier dd-courier--empty">
+                      <span className="dd-courier__avatar dd-courier__avatar--empty">
+                        <UserCheck size={15} />
+                      </span>
+                      <div className="dd-courier__info">
+                        <div className="dd-courier__name">Courier not assigned yet</div>
+                        <div className="dd-courier__meta">We will show your courier here once one is assigned.</div>
+                      </div>
+                    </div>
+                  )
                 )}
               </div>
 
-              {/* Payment Information & Prepaid Confirmation Card */}
-              <div className="sd-card-panel" style={{ gap: '1.15rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#0f172a', fontSize: '0.95rem', fontWeight: 700 }}>
-                  <CreditCard size={17} color="#2563eb" />
-                  Payment &amp; Branch Resolution Details
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem' }}>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Payment Method</div>
-                    <div className="sd-info-value">{order.paymentMethod || 'PREPAID'}</div>
-                  </div>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Payment Status</div>
-                    <div
-                      className="sd-info-value"
-                      style={{ color: order.paymentStatus === 'PAID' ? '#15803d' : '#b45309' }}
-                    >
-                      {order.paymentStatus || 'PENDING_PAYMENT'}
+              <div className="dd-side">
+                {/* Pickup & sender */}
+                <div className="dd-card dd-panel">
+                  <div className="dd-panel__head">
+                    <span className="dd-panel__icon dd-panel__icon--blue">
+                      <MapPin size={15} />
+                    </span>
+                    <div className="dd-panel__titles">
+                      <div className="dd-panel__title">Pickup &amp; Sender Details</div>
+                      <div className="dd-panel__subtitle">Origin verification</div>
                     </div>
                   </div>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Origin Branch</div>
-                    <div className="sd-info-value">
-                      {order.originBranchName || order.branch || '—'} ({order.originBranchCode || '—'})
-                    </div>
+                  <div className="dd-place">
+                  <div>
+                    <div className="dd-label">Pickup Address</div>
+                    <div className="dd-value">{order.pickupAddress || '—'}</div>
                   </div>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Destination Branch</div>
-                    <div className="sd-info-value">
-                      {order.destinationBranchName || '—'} ({order.destinationBranchCode || '—'})
-                    </div>
+                  <div>
+                    <div className="dd-label">Pickup Branch</div>
+                    <div className="dd-value">{order.originBranchName || order.branch || 'Not assigned yet'}</div>
                   </div>
-                </div>
-
-                {order.paymentMethod === 'PREPAID' && order.paymentStatus === 'PENDING_PAYMENT' && (
-                  <div
-                    style={{
-                      background: '#eff6ff',
-                      border: '1px solid #bfdbfe',
-                      borderRadius: '12px',
-                      padding: '1rem 1.25rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '0.85rem',
-                    }}
-                  >
+                  </div>
+                  <div className="dd-contact">
                     <div>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#1e40af' }}>
-                        Prepaid Payment Awaiting Verification
+                      <div className="dd-label dd-label--icon">
+                        <User size={10} /> Contact Name
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.15rem' }}>
-                        Provide a verified transaction reference (<code>PAY-*</code> or <code>TXN-*</code>) to mark this order as PAID and CONFIRMED.
-                      </div>
+                      <div className="dd-contact__value">{order.pickupContactName || '—'}</div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                      <input
-                        type="text"
-                        value={paymentTokenInput}
-                        onChange={(e) => setPaymentTokenInput(e.target.value)}
-                        placeholder="PAY-VERIFIED-1001"
-                        style={{
-                          background: '#ffffff',
-                          border: '1px solid #cbd5e1',
-                          color: '#0f172a',
-                          padding: '0.5rem 0.75rem',
-                          borderRadius: '8px',
-                          fontSize: '0.82rem',
-                          fontWeight: 500,
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => confirmPaymentMutation.mutate()}
-                        disabled={confirmPaymentMutation.isPending}
-                        className="sd-btn-primary"
-                        style={{ fontSize: '0.82rem', padding: '0.5rem 1rem' }}
-                      >
-                        {confirmPaymentMutation.isPending ? 'Verifying...' : 'Confirm Payment'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Details 2-Column Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                {/* Pickup Details Card */}
-                <div className="sd-card-panel" style={{ padding: '1.5rem', gap: '0.85rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#2563eb', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    <MapPin size={16} /> Sender &amp; Pickup Location
-                  </div>
-                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.4 }}>
-                    {order.pickupAddress}
-                  </div>
-                  <div style={{ fontSize: '0.84rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.15rem' }}>
-                    {order.pickupContactName && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <User size={14} color="#64748b" /> Contact: <strong style={{ color: '#0f172a' }}>{order.pickupContactName}</strong>
-                      </div>
-                    )}
-                    {order.pickupContactPhone && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Phone size={14} color="#64748b" /> Phone: <strong style={{ color: '#0f172a' }}>{order.pickupContactPhone}</strong>
-                      </div>
-                    )}
-                    {order.originBranchName && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Building2 size={14} color="#64748b" /> Origin Branch: <strong style={{ color: '#0f172a' }}>{order.originBranchName}</strong>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Destination Details Card */}
-                <div className="sd-card-panel" style={{ padding: '1.5rem', gap: '0.85rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#15803d', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    <MapPin size={16} /> Recipient &amp; Destination
-                  </div>
-                  <div style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.4 }}>
-                    {order.dropoffAddress}
-                  </div>
-                  <div style={{ fontSize: '0.84rem', color: '#475569', display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.15rem' }}>
-                    {order.dropoffContactName && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <User size={14} color="#64748b" /> Recipient: <strong style={{ color: '#0f172a' }}>{order.dropoffContactName}</strong>
-                      </div>
-                    )}
-                    {order.dropoffContactPhone && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Phone size={14} color="#64748b" /> Phone: <strong style={{ color: '#0f172a' }}>{order.dropoffContactPhone}</strong>
-                      </div>
-                    )}
-                    {order.destinationBranchName && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                        <Building2 size={14} color="#64748b" /> Destination Branch: <strong style={{ color: '#0f172a' }}>{order.destinationBranchName}</strong>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Parcel Specifications Card */}
-              <div className="sd-card-panel" style={{ padding: '1.5rem', gap: '1rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#4338ca', fontSize: '0.82rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  <Package size={16} /> Parcel Specifications
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Contents</div>
-                    <div className="sd-info-value">{order.parcelDescription || 'General Cargo'}</div>
-                  </div>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Size Category</div>
                     <div>
-                      <span className="sd-pill sd-pill-indigo">{order.parcelSize || 'STANDARD'}</span>
+                      <div className="dd-label dd-label--icon">
+                        <Phone size={10} /> Phone Number
+                      </div>
+                      <div className="dd-contact__value">{order.pickupContactPhone || '—'}</div>
                     </div>
                   </div>
-                  <div className="sd-info-tile">
-                    <div className="sd-info-label">Weight</div>
-                    <div className="sd-info-value">{order.weightKg ? `${order.weightKg} kg` : '—'}</div>
+                </div>
+
+                {/* Recipient & destination */}
+                <div className="dd-card dd-panel">
+                  <div className="dd-panel__head">
+                    <span className="dd-panel__icon dd-panel__icon--green">
+                      <MapPin size={15} />
+                    </span>
+                    <div className="dd-panel__titles">
+                      <div className="dd-panel__title">Recipient &amp; Destination</div>
+                      <div className="dd-panel__subtitle">Drop-off destination</div>
+                    </div>
+                  </div>
+                  <div className="dd-place">
+                  <div>
+                    <div className="dd-label">Delivery Destination</div>
+                    <div className="dd-value">{order.dropoffAddress || '—'}</div>
+                  </div>
+                  <div>
+                    <div className="dd-label">Delivery Branch</div>
+                    <div className="dd-value">{order.destinationBranchName || 'Not assigned yet'}</div>
+                  </div>
+                  </div>
+                  <div className="dd-contact">
+                    <div>
+                      <div className="dd-label dd-label--icon">
+                        <User size={10} /> Recipient Name
+                      </div>
+                      <div className="dd-contact__value">{order.dropoffContactName || '—'}</div>
+                    </div>
+                    <div>
+                      <div className="dd-label dd-label--icon">
+                        <Phone size={10} /> Recipient Phone
+                      </div>
+                      <div className="dd-contact__value">{order.dropoffContactPhone || '—'}</div>
+                    </div>
                   </div>
                 </div>
 
-                {order.deliveryInstructions && (
-                  <div
-                    style={{
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      borderLeft: '3px solid #2563eb',
-                      borderRadius: '8px',
-                      padding: '0.75rem 1rem',
-                      fontSize: '0.84rem',
-                      color: '#334155',
-                    }}
-                  >
-                    <strong style={{ color: '#0f172a' }}>Special Instructions: </strong>
-                    <span>&ldquo;{order.deliveryInstructions}&rdquo;</span>
+                {/* Parcel specifications */}
+                <div className="dd-card dd-panel">
+                  <div className="dd-panel__head">
+                    <span className="dd-panel__icon dd-panel__icon--purple">
+                      <Package size={15} />
+                    </span>
+                    <div className="dd-panel__titles">
+                      <div className="dd-panel__title">Parcel Specifications</div>
+                      <div className="dd-panel__subtitle">Package details</div>
+                    </div>
                   </div>
-                )}
-              </div>
-
-              {/* Bottom Actions */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', paddingTop: '0.25rem' }}>
-                <Link href="/bookings" className="sd-btn-outline">
-                  <ArrowLeft size={15} /> Return to All Deliveries
-                </Link>
-
-                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                  {canCancel && (
-                    <button
-                      type="button"
-                      onClick={() => cancelMutation.mutate()}
-                      disabled={cancelMutation.isPending}
-                      className="sd-btn-danger-outline"
-                    >
-                      <XCircle size={15} /> {cancelMutation.isPending ? 'Cancelling...' : 'Cancel Order'}
-                    </button>
+                  <div className="dd-specs">
+                    <div className="dd-spec">
+                      <div className="dd-label">Description</div>
+                      <div className="dd-contact__value">{order.parcelDescription || 'General Cargo'}</div>
+                    </div>
+                    <div className="dd-spec">
+                      <div className="dd-label">Size Category</div>
+                      <div className="dd-spec__size">
+                        <span className="dd-size-pill">{order.parcelSize || 'STANDARD'}</span>
+                        <span className="dd-contact__value">{order.weightKg ? `${order.weightKg} kg` : '—'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  {order.deliveryInstructions && (
+                    <div className="dd-spec">
+                      <div className="dd-label dd-label--icon">
+                        <ShieldCheck size={10} /> Special Instructions
+                      </div>
+                      <div className="dd-step__desc">&ldquo;{order.deliveryInstructions}&rdquo;</div>
+                    </div>
                   )}
-
-                  {order.trackingNumber && (
-                    <Link
-                      href={`/tracking?trackingNumber=${encodeURIComponent(order.trackingNumber)}`}
-                      className="sd-btn-outline"
-                    >
-                      <Compass size={15} /> Track on Map
-                    </Link>
-                  )}
-
-                  <Link href={`/bookings/${id}/receipt`} className="sd-btn-outline">
-                    <FileText size={15} /> View Receipt
-                  </Link>
-
-                  <Link href="/book" className="sd-btn-primary">
-                    <PlusCircle size={15} /> Book Another Delivery
-                  </Link>
                 </div>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       <style jsx global>{`
-        .sd-pill {
-          display: inline-flex;
-          align-items: center;
-          padding: 0.25rem 0.7rem;
-          border-radius: 9999px;
-          font-size: 0.72rem;
-          font-weight: 700;
-          letter-spacing: 0.03em;
-          text-transform: uppercase;
+        /* Head Office (organization) font and type scale */
+        .dd-page {
+          width: 100%;
+          min-height: calc(100vh - 56px);
+          background: #f4f7fb;
+          padding: 1.75rem 2rem 3rem;
+          box-sizing: border-box;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #1a263b;
         }
-        .sd-pill-blue {
-          background: #dbeafe;
-          color: #1d4ed8;
+        .dd-page button,
+        .dd-page input {
+          font-family: inherit;
         }
-        .sd-pill-green,
-        .sd-pill-emerald {
-          background: #dcfce7;
-          color: #15803d;
-        }
-        .sd-pill-amber {
-          background: #fef3c7;
-          color: #b45309;
-        }
-        .sd-pill-red {
-          background: #fee2e2;
-          color: #b91c1c;
-        }
-        .sd-pill-indigo {
-          background: #e0e7ff;
-          color: #4338ca;
-        }
-
-        .sd-info-tile {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 10px;
-          padding: 0.85rem 1rem;
+        .dd-wrapper {
+          max-width: 1100px;
+          margin: 0 auto;
           display: flex;
           flex-direction: column;
-          gap: 0.25rem;
+          gap: 1.1rem;
         }
-        .sd-info-label {
-          font-size: 0.72rem;
+
+        /* Header */
+        .dd-header {
+          display: flex;
+          align-items: flex-end;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 1rem;
+          margin-bottom: 0.35rem;
+        }
+        .dd-header__titles {
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+        }
+        .dd-header__title {
+          margin: 0;
+          font-size: 1.75rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.2;
+          color: #1a263b;
+        }
+        .dd-header__subtitle {
+          margin: 0;
+          font-size: 0.875rem;
+          color: #64748b;
+        }
+        .dd-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.45rem;
+          padding: 0.55rem 1rem;
+          border-radius: 10px;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          border: 1px solid transparent;
+          cursor: pointer;
+          white-space: nowrap;
+          text-decoration: none;
+          transition: all 0.15s ease;
+        }
+        .dd-btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        .dd-btn--secondary {
+          background: #ffffff;
+          border-color: #e0e5ed;
+          color: #334155;
+        }
+        .dd-btn--secondary:hover:not(:disabled) {
+          background: #f1f5f9;
+          border-color: #cbd5e1;
+          color: #1a263b;
+        }
+        .dd-btn--primary {
+          background: #2963f0;
+          color: #ffffff;
+          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+        }
+        .dd-btn--primary:hover:not(:disabled) {
+          background: #1d4ed8;
+        }
+        .dd-btn:focus-visible,
+        .dd-copy:focus-visible,
+        .dd-courier__call:focus-visible {
+          outline: 2px solid #2963f0;
+          outline-offset: 2px;
+        }
+
+        .dd-card {
+          background: #ffffff;
+          border: 1px solid #e0e5ed;
+          border-radius: 14px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+          box-sizing: border-box;
+        }
+
+        /* Loading / error */
+        .dd-state {
+          padding: 3.5rem 2rem;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          gap: 0.6rem;
+        }
+        .dd-state--error {
+          border-color: #fecaca;
+          background: #fef2f2;
+        }
+        .dd-state__icon {
+          width: 50px;
+          height: 50px;
+          border-radius: 50%;
+          background: #fee2e2;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .dd-state__title {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .dd-state--error .dd-state__title {
+          color: #991b1b;
+        }
+        .dd-state__text {
+          margin: 0;
+          font-size: 0.85rem;
+          color: #64748b;
+          max-width: 500px;
+        }
+        .dd-state__actions {
+          display: flex;
+          gap: 0.65rem;
+          flex-wrap: wrap;
+          justify-content: center;
+          margin-top: 0.4rem;
+        }
+
+        /* Shared labels */
+        .dd-label {
+          font-size: 0.66rem;
           font-weight: 600;
           color: #64748b;
           text-transform: uppercase;
           letter-spacing: 0.04em;
         }
-        .sd-info-value {
-          font-size: 0.92rem;
-          font-weight: 700;
-          color: #0f172a;
+        .dd-label--icon {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+        }
+        .dd-value {
+          margin-top: 0.3rem;
+          font-size: 0.875rem;
+          font-weight: 600;
+          color: #1a263b;
+          line-height: 1.45;
         }
 
-        .sd-milestone-grid {
+        /* Summary card */
+        .dd-summary {
+          padding: 1.4rem 1.5rem 1.25rem;
+        }
+        .dd-summary__top {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          flex-wrap: wrap;
+          gap: 1rem;
+          padding-bottom: 1.15rem;
+          border-bottom: 1px solid #eef1f5;
+        }
+        .dd-summary__tracking {
+          display: flex;
+          align-items: center;
+          gap: 0.55rem;
+          flex-wrap: wrap;
+        }
+        .dd-summary__number {
+          font-size: 1.35rem;
+          font-weight: 800;
+          letter-spacing: -0.02em;
+          color: #2963f0;
+        }
+        .dd-copy {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.25rem;
+          padding: 0.2rem 0.5rem;
+          border-radius: 6px;
+          border: 1px solid #e0e5ed;
+          background: #f8fafc;
+          color: #475569;
+          font-size: 0.7rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .dd-copy:hover {
+          background: #f1f5f9;
+          color: #1a263b;
+        }
+        .dd-summary__meta {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.4rem;
+          margin-top: 0.45rem;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+        .dd-order-chip {
+          padding: 0.05rem 0.4rem;
+          border-radius: 5px;
+          background: #eff4ff;
+          color: #2963f0;
+          font-weight: 700;
+        }
+        .dd-dot {
+          color: #cbd5e1;
+        }
+        .dd-summary__fee {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0.2rem;
+          text-align: right;
+        }
+        .dd-summary__fee-label {
+          margin-top: 0.45rem;
+          font-size: 0.62rem;
+          font-weight: 700;
+          color: #64748b;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+        }
+        .dd-summary__fee-value {
+          font-size: 1.3rem;
+          font-weight: 800;
+          color: #1a263b;
+          letter-spacing: -0.01em;
+        }
+        .dd-summary__pay {
+          font-size: 0.72rem;
+          font-weight: 600;
+          color: #64748b;
+        }
+
+        .dd-status {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          padding: 0.28rem 0.7rem;
+          border-radius: 9999px;
+          border: 1px solid;
+          font-size: 0.72rem;
+          font-weight: 600;
+        }
+        .dd-status__dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+        .dd-status--blue {
+          background: #eff4ff;
+          border-color: #c7d7fe;
+          color: #2963f0;
+        }
+        .dd-status--green {
+          background: #f0fdf4;
+          border-color: #bbf7d0;
+          color: #15803d;
+        }
+        .dd-status--amber {
+          background: #fffbeb;
+          border-color: #fde68a;
+          color: #b45309;
+        }
+        .dd-status--red {
+          background: #fef2f2;
+          border-color: #fecaca;
+          color: #dc2626;
+        }
+
+        .dd-summary__items {
           display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
-          gap: 0.75rem;
-          padding-top: 0.5rem;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 1rem;
+          padding-top: 1.1rem;
         }
-        @media (max-width: 720px) {
-          .sd-milestone-grid {
-            grid-template-columns: 1fr;
-            gap: 1rem;
-          }
+        .dd-summary__item {
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          min-width: 0;
         }
-        .sd-milestone-step {
+        .dd-summary__item-icon {
+          flex-shrink: 0;
+          width: 30px;
+          height: 30px;
+          border-radius: 50%;
+          background: #eff4ff;
+          color: #2963f0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .dd-summary__item-value {
+          margin-top: 0.15rem;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          color: #1a263b;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        /* Two-column grid */
+        .dd-grid {
+          display: grid;
+          grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+          gap: 1.1rem;
+          align-items: stretch;
+        }
+        .dd-side {
+          display: flex;
+          flex-direction: column;
+          gap: 1.1rem;
+        }
+        .dd-panel {
+          padding: 1.15rem 1.25rem 1.25rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.95rem;
+        }
+        .dd-panel__head {
+          display: flex;
+          align-items: center;
+          gap: 0.7rem;
+          padding-bottom: 0.85rem;
+          border-bottom: 1px solid #eef1f5;
+        }
+        .dd-panel__icon {
+          flex-shrink: 0;
+          width: 30px;
+          height: 30px;
+          border-radius: 8px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .dd-panel__icon--blue {
+          background: #eff4ff;
+          color: #2963f0;
+        }
+        .dd-panel__icon--green {
+          background: #ecfdf3;
+          color: #16a34a;
+        }
+        .dd-panel__icon--purple {
+          background: #f5f3ff;
+          color: #7c3aed;
+        }
+        .dd-panel__titles {
+          flex: 1;
+          min-width: 0;
+        }
+        .dd-panel__title {
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .dd-panel__subtitle {
+          margin-top: 0.1rem;
+          font-size: 0.72rem;
+          color: #64748b;
+        }
+        .dd-step-chip {
+          padding: 0.2rem 0.55rem;
+          border-radius: 6px;
+          border: 1px solid #e0e5ed;
+          background: #f8fafc;
+          color: #475569;
+          font-size: 0.7rem;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+
+        .dd-cancelled {
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          padding: 0.65rem 0.85rem;
+          border-radius: 10px;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #b91c1c;
+          font-size: 0.8rem;
+          font-weight: 600;
+        }
+
+        /* Vertical milestone timeline */
+        .dd-timeline {
+          list-style: none;
+          margin: 0;
+          padding: 0.35rem 0 0;
+          display: flex;
+          flex-direction: column;
+        }
+        .dd-step {
+          display: grid;
+          grid-template-columns: 22px minmax(0, 1fr) auto;
+          column-gap: 0.85rem;
+          align-items: start;
+        }
+        .dd-step__rail {
           display: flex;
           flex-direction: column;
           align-items: center;
-          text-align: center;
-          gap: 0.45rem;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 12px;
-          padding: 1rem 0.6rem;
+          align-self: stretch;
         }
-        .sd-milestone-circle {
-          width: 34px;
-          height: 34px;
+        .dd-step__marker {
+          width: 22px;
+          height: 22px;
           border-radius: 50%;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 0.82rem;
+          font-size: 0.68rem;
           font-weight: 700;
+          flex-shrink: 0;
+          box-sizing: border-box;
         }
-        .sd-milestone-circle.current {
-          background: #2563eb;
-          color: #ffffff;
-          box-shadow: 0 0 0 4px #dbeafe;
-        }
-        .sd-milestone-circle.passed {
+        .dd-step--done .dd-step__marker {
           background: #16a34a;
           color: #ffffff;
         }
-        .sd-milestone-circle.upcoming {
+        .dd-step--current .dd-step__marker {
+          background: #2963f0;
+          box-shadow: 0 0 0 4px #dbe6fe;
+        }
+        .dd-step--current .dd-step__marker span {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: #ffffff;
+        }
+        .dd-step--upcoming .dd-step__marker {
+          background: #ffffff;
+          border: 1.5px solid #cbd5e1;
+          color: #94a3b8;
+        }
+        .dd-step__line {
+          flex: 1;
+          width: 2px;
+          min-height: 28px;
+          margin: 4px 0;
+          border-radius: 2px;
           background: #e2e8f0;
+        }
+        .dd-step__line--done {
+          background: #16a34a;
+        }
+        .dd-step__line--current {
+          background: #2963f0;
+        }
+        .dd-step__body {
+          padding: 0.1rem 0 1.35rem;
+        }
+        .dd-step:last-child .dd-step__body {
+          padding-bottom: 0.25rem;
+        }
+        .dd-step__label {
+          font-size: 0.8125rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .dd-step--current .dd-step__label {
+          color: #2963f0;
+        }
+        .dd-step--upcoming .dd-step__label {
           color: #475569;
         }
-
-        .sd-btn-primary {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.45rem;
-          background: #2563eb;
-          color: #ffffff;
-          border: 1px solid #2563eb;
-          border-radius: 8px;
-          padding: 0.6rem 1.1rem;
-          font-size: 0.85rem;
+        .dd-step__desc {
+          margin-top: 0.2rem;
+          font-size: 0.75rem;
+          color: #475569;
+          line-height: 1.4;
+        }
+        .dd-step__sub {
+          margin-top: 0.15rem;
+          font-size: 0.68rem;
+          color: #94a3b8;
+        }
+        .dd-badge {
+          margin-top: 0.05rem;
+          padding: 0.15rem 0.5rem;
+          border-radius: 9999px;
+          border: 1px solid;
+          font-size: 0.62rem;
           font-weight: 600;
-          text-decoration: none;
-          cursor: pointer;
-          transition: background 0.15s;
+          white-space: nowrap;
         }
-        .sd-btn-primary:hover:not(:disabled) {
-          background: #1d4ed8;
+        .dd-badge--done {
+          background: #f0fdf4;
+          border-color: #bbf7d0;
+          color: #15803d;
         }
-        .sd-btn-primary:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
+        .dd-badge--current {
+          background: #eff4ff;
+          border-color: #c7d7fe;
+          color: #2963f0;
         }
 
-        .sd-btn-outline {
-          display: inline-flex;
+        /* Courier */
+        .dd-courier {
+          margin-top: auto;
+          display: flex;
           align-items: center;
-          gap: 0.45rem;
-          background: #ffffff;
-          color: #0f172a;
-          border: 1px solid #cbd5e1;
-          border-radius: 8px;
-          padding: 0.6rem 1.05rem;
-          font-size: 0.85rem;
-          font-weight: 600;
-          text-decoration: none;
-          cursor: pointer;
-          transition: background 0.15s, border-color 0.15s;
-        }
-        .sd-btn-outline:hover {
+          gap: 0.75rem;
+          padding: 0.8rem 0.9rem;
+          border: 1px solid #e0e5ed;
+          border-radius: 10px;
           background: #f8fafc;
-          border-color: #94a3b8;
         }
-
-        .sd-btn-danger-outline {
+        .dd-courier__avatar {
+          flex-shrink: 0;
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          background: #2963f0;
+          color: #ffffff;
+          font-size: 0.72rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .dd-courier__avatar--empty {
+          background: #e2e8f0;
+          color: #64748b;
+        }
+        .dd-courier__info {
+          flex: 1;
+          min-width: 0;
+        }
+        .dd-courier__name {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.45rem;
+          font-size: 0.8125rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .dd-courier__verified {
           display: inline-flex;
           align-items: center;
-          gap: 0.45rem;
-          background: #ffffff;
-          color: #dc2626;
-          border: 1px solid #fecaca;
-          border-radius: 8px;
-          padding: 0.6rem 1.05rem;
-          font-size: 0.85rem;
+          gap: 0.2rem;
+          font-size: 0.66rem;
           font-weight: 600;
-          cursor: pointer;
-          transition: background 0.15s;
+          color: #16a34a;
         }
-        .sd-btn-danger-outline:hover:not(:disabled) {
-          background: #fef2f2;
+        .dd-courier__meta {
+          margin-top: 0.15rem;
+          font-size: 0.72rem;
+          color: #64748b;
         }
-        .sd-btn-danger-outline:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
+        .dd-courier__call {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          padding: 0.3rem 0.65rem;
+          border-radius: 7px;
+          border: 1px solid #c7d7fe;
+          background: #ffffff;
+          color: #2963f0;
+          font-size: 0.72rem;
+          font-weight: 600;
+          text-decoration: none;
+        }
+        .dd-courier__call:hover {
+          background: #eff4ff;
         }
 
-        @keyframes spin {
+        /* Address and branch side by side */
+        .dd-place {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.75rem;
+        }
+
+        /* Contact and spec boxes */
+        .dd-contact,
+        .dd-specs {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0.75rem;
+        }
+        .dd-contact {
+          padding: 0.75rem 0.85rem;
+          border: 1px solid #e0e5ed;
+          border-radius: 10px;
+          background: #f8fafc;
+        }
+        .dd-spec {
+          padding: 0.75rem 0.85rem;
+          border: 1px solid #e0e5ed;
+          border-radius: 10px;
+          background: #f8fafc;
+        }
+        .dd-contact__value {
+          margin-top: 0.3rem;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          color: #1a263b;
+          line-height: 1.4;
+          overflow-wrap: anywhere;
+        }
+        .dd-spec__size {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          flex-wrap: wrap;
+        }
+        .dd-spec__size .dd-contact__value {
+          margin-top: 0.3rem;
+        }
+        .dd-size-pill {
+          margin-top: 0.3rem;
+          padding: 0.1rem 0.45rem;
+          border-radius: 5px;
+          background: #f5f3ff;
+          border: 1px solid #ddd6fe;
+          color: #7c3aed;
+          font-size: 0.66rem;
+          font-weight: 700;
+        }
+
+        .dd-spin {
+          animation: dd-spin 1s linear infinite;
+        }
+        @keyframes dd-spin {
           from {
             transform: rotate(0deg);
           }
           to {
             transform: rotate(360deg);
+          }
+        }
+
+        @media (max-width: 960px) {
+          .dd-grid {
+            grid-template-columns: 1fr;
+          }
+          .dd-summary__items {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        @media (max-width: 640px) {
+          .dd-page {
+            padding: 1.25rem 1rem 2rem;
+          }
+          .dd-summary__fee {
+            align-items: flex-start;
+            text-align: left;
+          }
+          .dd-summary__items,
+          .dd-place,
+          .dd-contact,
+          .dd-specs {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>
