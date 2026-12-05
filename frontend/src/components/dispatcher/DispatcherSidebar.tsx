@@ -14,9 +14,9 @@ import {
   ChartColumn,
   ClipboardList,
   History,
-  LayoutDashboard,
+  LayoutGrid,
   LogOut,
-  PackageSearch,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -42,14 +42,14 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
     id: 'main',
     title: 'Main Menu',
     items: [
-      { label: 'Overview', href: '/dispatcher/dashboard', icon: LayoutDashboard },
+      { label: 'Overview', href: '/dispatcher/dashboard', icon: LayoutGrid },
     ],
   },
   {
     id: 'delivery',
     title: 'Delivery Management',
     items: [
-      { label: 'Unassigned Deliveries', href: '/dispatcher/deliveries', icon: PackageSearch },
+      { label: 'Unassigned Deliveries', href: '/dispatcher/deliveries', icon: Package },
       { label: 'Assignments', href: '/dispatcher/assignments', icon: ClipboardList },
       { label: 'Active Deliveries', href: '/dispatcher/active-deliveries', icon: Truck },
       { label: 'Inter-Branch Transfers', href: '/dispatcher/transfers', icon: ArrowLeftRight },
@@ -196,7 +196,7 @@ function DispatcherSidebar({
             aria-label="SwiftDrop Dispatch Portal – go to overview"
             onClick={onNavigate}
           >
-            <SwiftDropLogo size={36} borderRadius={10} />
+            <SwiftDropLogo size={38} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
               <span className="dispatcher-sidebar__brand-subtitle">DISPATCH PORTAL</span>
@@ -265,6 +265,14 @@ function DispatcherSidebar({
               </button>
             </li>
           </ul>
+
+          <div className="dispatcher-sidebar__signed-in" title={`${displayName} · ${displayRole}`}>
+            <span className="dispatcher-sidebar__status-dot" aria-hidden="true" />
+            <div className="dispatcher-sidebar__profile-info">
+              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
+              <span className="dispatcher-sidebar__profile-role">Role: {displayRole}</span>
+            </div>
+          </div>
         </div>
       </aside>
     </>

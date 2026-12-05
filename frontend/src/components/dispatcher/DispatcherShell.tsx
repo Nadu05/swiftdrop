@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Menu, X } from 'lucide-react';
 import { DispatcherGuard } from '@/components/auth/RoleGuard';
 import { useLogout } from '@/hooks/api/use-auth';
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
@@ -100,11 +101,27 @@ export default function DispatcherShell({ children }: { children: React.ReactNod
         />
 
         <div className="dispatcher-shell__body">
+          {/* Compact navy mobile header (phones only), mirrors the Customer Portal's mobile bar */}
+          <div className="dispatcher-mobile-topbar">
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="dispatcher-mobile-topbar__btn"
+              onClick={toggleSidebar}
+              aria-label="Toggle navigation menu"
+              aria-controls={SIDEBAR_ID}
+              aria-expanded={isSidebarOpen}
+            >
+              {isSidebarOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+            </button>
+            <div className="dispatcher-mobile-topbar__brand">
+              <span className="dispatcher-mobile-topbar__name">SwiftDrop</span>
+              <span className="dispatcher-mobile-topbar__subtitle">Dispatch Portal</span>
+            </div>
+          </div>
           <DashboardTopBar
             portalLabel="Dispatcher Command Center"
             theme="light"
-            onMobileMenuToggle={toggleSidebar}
-            mobileMenuButtonRef={menuButtonRef}
             notificationsHref="/dispatcher/notifications"
           />
           <main id={MAIN_ID} className="dispatcher-shell__main" tabIndex={-1}>
