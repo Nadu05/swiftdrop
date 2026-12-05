@@ -456,21 +456,89 @@
   }
 }
 
-/* Tablet collapsed rail alignment */
+/* Tablet (768–1023px): same as the Customer sidebar — full 248px sidebar, no icon rail,
+   no hamburger. Only phones (<768px) use the off-canvas drawer (handled in globals.css).
+   These rules deliberately out-rank the shared tablet-rail rules in globals.css. */
 @media (min-width: 768px) and (max-width: 1023.98px) {
+  .dispatcher-shell .dispatcher-shell__body,
+  .dispatcher-shell--collapsed .dispatcher-shell__body {
+    margin-left: 248px;
+  }
+
+  .dispatcher-shell .sd-topbar__menu-btn {
+    display: none !important;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) {
+    width: 248px;
+  }
+
   .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__header {
-    align-items: center;
-    justify-content: center;
-    padding: 1rem 0.5rem;
+    justify-content: space-between;
+    padding: 1.5rem 1.35rem 1.15rem;
   }
 
-  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__logo-rail {
-    display: flex;
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__nav {
+    gap: 0.95rem;
+    padding: 0.5rem 0.85rem 1rem;
   }
 
-  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__signed-in {
-    justify-content: center;
-    padding: 0.25rem 0;
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__footer {
+    padding: 1rem 0.85rem 1.25rem;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__section + .dispatcher-sidebar__section {
+    padding-top: 0;
+    border-top: none;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__link {
+    justify-content: flex-start;
+    padding: 0.62rem 0.85rem;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__brand-text,
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__section-title,
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__label,
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__profile-info {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__section-title {
+    padding: 0 0.85rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__label,
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__profile-name,
+  .dispatcher-shell .dispatcher-sidebar:not(.dispatcher-sidebar--open) .dispatcher-sidebar__profile-role {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Phones (<768px): the drawer is the full Customer-style sidebar; keep it scrollable on short screens */
+@media (max-width: 767.98px) {
+  .dispatcher-shell .dispatcher-sidebar {
+    max-width: 85vw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar__header {
+    padding: 1.1rem 1rem 0.9rem;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar__nav {
+    min-height: 0;
   }
 }
 
