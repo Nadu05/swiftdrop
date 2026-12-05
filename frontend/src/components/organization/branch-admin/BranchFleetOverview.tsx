@@ -343,8 +343,8 @@ export default function BranchFleetOverview() {
 
       {/* Filter Bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAF0] bg-white p-4 shadow-sm">
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+        <div className="relative flex min-w-[240px] flex-1 items-center">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#64748B]" />
           <input
             type="search"
             value={searchQuery}
