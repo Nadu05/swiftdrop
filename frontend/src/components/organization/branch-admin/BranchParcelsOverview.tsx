@@ -667,17 +667,6 @@ export default function BranchParcelsOverview({
 
   return (
     <div className="org-page">
-      {!isGlobalAdmin && (
-        <BranchScopeBanner
-          branch={branch}
-          effectiveBranchId={effectiveBranchId}
-          permissions={permissions}
-          allBranches={allBranches}
-          onSelectBranch={selectBranchForInspection}
-          isLoading={isLoadingBranch}
-        />
-      )}
-
       {/* Page Heading */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
@@ -1045,7 +1034,7 @@ export default function BranchParcelsOverview({
             <table className="org-table" aria-label="Parcel flow records">
               <thead>
                 <tr>
-                  <th scope="col">Tracking / Order ID</th>
+                  <th scope="col">Tracking ID</th>
                   <th scope="col">Operational Stage</th>
                   <th scope="col">Origin → Destination</th>
                   <th scope="col">Backend Status</th>
@@ -1063,12 +1052,8 @@ export default function BranchParcelsOverview({
                     onClick={() => setSelectedModalRecord(rec)}
                     className="org-table__row cursor-pointer transition hover:bg-[#F5F7FA]"
                   >
-                    <td data-label="Tracking / Order ID">
+                    <td data-label="Tracking ID">
                       <span className="org-branch-code">{rec.trackingNumber}</span>
-                      <div className="mt-0.5 text-[11px] text-[#64748B]">
-                        Order #{rec.orderId}
-                        {rec.weightKg ? ` · ${rec.weightKg} kg` : ''}
-                      </div>
                     </td>
 
                     <td data-label="Operational Stage">

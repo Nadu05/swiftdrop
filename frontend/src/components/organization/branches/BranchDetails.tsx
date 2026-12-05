@@ -130,9 +130,6 @@ export default function BranchDetails({
               <h3 id="org-details-identity-heading" className="org-details-card__title">
                 Branch Identity &amp; Status
               </h3>
-              <p className="org-details-card__subtitle">
-                Core identifier and operational state in Organization Service
-              </p>
             </div>
           </div>
 
@@ -189,9 +186,6 @@ export default function BranchDetails({
               <h3 id="org-details-contact-heading" className="org-details-card__title">
                 Contact &amp; Record Timestamps
               </h3>
-              <p className="org-details-card__subtitle">
-                Primary communication channels and audit history
-              </p>
             </div>
           </div>
 
@@ -257,9 +251,6 @@ export default function BranchDetails({
               <h3 id="org-details-location-heading" className="org-details-card__title">
                 Physical Address
               </h3>
-              <p className="org-details-card__subtitle">
-                Street address and city registered for this hub
-              </p>
             </div>
           </div>
 

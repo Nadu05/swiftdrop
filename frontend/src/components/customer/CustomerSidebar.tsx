@@ -142,40 +142,17 @@ export default function CustomerSidebar() {
       {/* Footer (matches Head Office sidebar footer) */}
       <div className="cust-sb__footer">
         {user ? (
-          <>
-            <button
-              type="button"
-              onClick={() => logoutMutation.mutate()}
-              disabled={logoutMutation.isPending}
-              className="cust-sb__link cust-sb__link--logout"
-            >
-              <LogOut className="cust-sb__icon" size={17} aria-hidden="true" />
-              <span className="cust-sb__label">
-                {logoutMutation.isPending ? 'Logging out…' : 'Log out'}
-              </span>
-            </button>
-
-            <Link href="/customer/profile" className="cust-sb__signed-in">
-              <span className="cust-sb__status-dot" aria-hidden="true" />
-              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, lineHeight: 1.25 }}>
-                <span
-                  style={{
-                    color: '#e2e8f0',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {user.fullName || 'Nimal Perera (Custo...'}
-                </span>
-                <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                  Role: {primaryRole || 'UNRESOLVED'}
-                </span>
-              </div>
-            </Link>
-          </>
+          <button
+            type="button"
+            onClick={() => logoutMutation.mutate()}
+            disabled={logoutMutation.isPending}
+            className="cust-sb__link cust-sb__link--logout"
+          >
+            <LogOut className="cust-sb__icon" size={17} aria-hidden="true" />
+            <span className="cust-sb__label">
+              {logoutMutation.isPending ? 'Logging out…' : 'Log out'}
+            </span>
+          </button>
         ) : (
           <Link href="/login" className="cust-sb__signin">
             <LogIn size={15} />
