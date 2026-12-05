@@ -436,17 +436,6 @@ export default function BranchOrdersOverview() {
 
   return (
     <div className="org-page">
-      {!isGlobalAdmin && (
-        <BranchScopeBanner
-          branch={branch}
-          effectiveBranchId={effectiveBranchId}
-          permissions={permissions}
-          allBranches={allBranches}
-          onSelectBranch={selectBranchForInspection}
-          isLoading={isLoadingBranch}
-        />
-      )}
-
       {/* Page Heading */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
@@ -635,7 +624,7 @@ export default function BranchOrdersOverview() {
               <table className="org-table" aria-label="Branch orders table">
                 <thead>
                   <tr>
-                    <th scope="col">Order / Tracking ID</th>
+                    <th scope="col">Tracking ID</th>
                     <th scope="col">Customer</th>
                     <th scope="col">Pickup Location</th>
                     <th scope="col">Destination</th>
@@ -654,15 +643,10 @@ export default function BranchOrdersOverview() {
                       onClick={() => setSelectedOrderId(row.id)}
                       className="org-table__row cursor-pointer transition hover:bg-[#F5F7FA]"
                     >
-                      <td data-label="Order / Tracking ID">
-                        <div className="flex flex-col gap-0.5">
-                          <span className="org-branch-code">
-                            {row.trackingNumber}
-                          </span>
-                          <span className="text-[11px] text-[#64748B]">
-                            Order #{row.id} · {row.direction}
-                          </span>
-                        </div>
+                      <td data-label="Tracking ID">
+                        <span className="org-branch-code">
+                          {row.trackingNumber}
+                        </span>
                       </td>
 
                       <td data-label="Customer">

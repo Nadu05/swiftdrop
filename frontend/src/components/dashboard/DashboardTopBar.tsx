@@ -11,7 +11,6 @@ import {
   User as UserIcon,
   Settings,
   KeyRound,
-  ShieldCheck,
   CheckCheck,
   CheckCircle2,
   Menu,
@@ -355,14 +354,6 @@ export function DashboardTopBar({
                 </div>
 
                 <div className="sd-topbar__dropdown-menu">
-                  <Link
-                    href={getDashboardRouteForRole(currentRole)}
-                    onClick={() => setProfileOpen(false)}
-                    className="sd-topbar__dropdown-item"
-                  >
-                    <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-sky-400" />
-                    <span>My Role Dashboard</span>
-                  </Link>
                   <Link
                     href={profileHref}
                     onClick={() => setProfileOpen(false)}
