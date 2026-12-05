@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import CourierShell from '@/components/courier/CourierShell';
+import './courier.css';
 
 export const metadata: Metadata = {
   title: 'Courier Operations Portal — SwiftDrop',

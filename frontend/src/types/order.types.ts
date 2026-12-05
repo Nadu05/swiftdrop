@@ -152,10 +152,13 @@ export interface DeliveryOrder {
   customerUserId?: string;
   customerEmail?: string;
   merchantOrganizationId?: string;
+  batchId?: number | string;
+  batchCode?: string;
   pickupMethod?: PickupMethod | string;
   status: OrderStatus;
   statusLabel?: string;
   failedAttemptCount?: number;
+  cancellationReason?: string;
   deliveryFee: number;
   baseFee?: number;
   distanceFee?: number;
@@ -214,6 +217,95 @@ export interface DeliveryOrder {
 
 export type CreateOrderResponse = DeliveryOrder;
 export type OrderResponse = DeliveryOrder;
+
+/**
+ * Individual customer delivery order inside a merchant bulk order batch.
+ */
+export interface BulkOrderItemRequest {
+  dropoffAddress: string;
+  dropoffCity?: string;
+  dropoffPostalCode: string;
+  destinationLatitude?: number;
+  destinationLongitude?: number;
+  dropoffContactName: string;
+  dropoffContactPhone: string;
+  dropoffContactEmail?: string;
+  parcelDescription: string;
+  parcelSize: ParcelSize;
+  weightKg: number;
+  fragile?: boolean;
+  declaredValue?: number;
+  paymentMethod?: PaymentMethod;
+  codAmount?: number;
+  paymentConfirmationToken?: string;
+  deliveryInstructions?: string;
+}
+
+/**
+ * Request payload sent to POST /api/v1/orders/bulk and POST /api/v1/orders/bulk/quote
+ */
+export interface CreateBulkOrderRequest {
+  merchantOrganizationId?: string;
+  batchLabel?: string;
+  pickupMethod?: PickupMethod;
+  pickupAddress: string;
+  pickupCity?: string;
+  pickupPostalCode: string;
+  pickupLatitude?: number;
+  pickupLongitude?: number;
+  pickupContactName: string;
+  pickupContactPhone: string;
+  pickupContactEmail?: string;
+  notes?: string;
+  items: BulkOrderItemRequest[];
+}
+
+export interface BulkOrderQuoteItem {
+  index: number;
+  valid: boolean;
+  error?: string;
+  quote?: OrderQuoteResponse;
+}
+
+export interface BulkOrderQuoteResponse {
+  originBranch?: BranchResolutionInfo;
+  totalItems: number;
+  validItems: number;
+  invalidItems: number;
+  totalWeightKg: number;
+  totalDeliveryFee: number;
+  totalCodAmount: number;
+  currency: string;
+  recommendedVehicle: 'BICYCLE' | 'MOTORCYCLE' | 'VAN' | 'SPLIT_BATCH_REQUIRED' | string;
+  items: BulkOrderQuoteItem[];
+}
+
+export interface BulkOrderResponse {
+  batchId?: number;
+  batchCode: string;
+  batchLabel?: string;
+  merchantOrganizationId?: string;
+  pickupMethod: PickupMethod | string;
+  pickupAddress: string;
+  pickupCity?: string;
+  pickupPostalCode?: string;
+  pickupContactName: string;
+  pickupContactPhone: string;
+  originBranchId?: number;
+  originBranchCode?: string;
+  originBranchName?: string;
+  totalOrders: number;
+  confirmedOrders: number;
+  pendingPaymentOrders: number;
+  totalWeightKg: number;
+  totalDeliveryFee: number;
+  totalCodAmount: number;
+  currency: string;
+  notes?: string;
+  createdAt: string;
+  message?: string;
+  orders: DeliveryOrder[];
+}
 
 /**
  * Milestone event in a parcel's public delivery lifecycle

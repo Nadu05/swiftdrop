@@ -4,7 +4,6 @@ import {
   type PickupTaskDto,
 } from '@/api/services/dispatch.api';
 import { getBranches } from '@/api/services/organization.api';
-import type { BranchResponse } from '@/types/organization.types';
 import type {
   BranchPerformanceRecord,
   DeliveryStatusItem,
@@ -177,7 +176,7 @@ export async function fetchReportsData(
     dispatchApi.getPickupTasks(),
     dispatchApi.getCouriers(),
     dispatchApi.getExceptions(),
-    getBranches().catch(() => [] as BranchResponse[]),
+    getBranches(),
   ]);
 
   const { start, end } = getDateWindow(filters);
@@ -258,11 +257,10 @@ export async function fetchReportsData(
     },
   ];
 
-  const branchPerfMap = new Map<string, BranchPerformanceRecord & { idNum?: number }>();
+  const branchPerfMap = new Map<string, BranchPerformanceRecord>();
   branches.forEach((b) => {
     branchPerfMap.set(String(b.id), {
       id: String(b.id),
-      idNum: b.id,
       branchName: b.name,
       branchCode: b.code,
       city: b.city || '—',

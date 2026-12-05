@@ -21,6 +21,12 @@ public interface PickupTaskRepository extends JpaRepository<PickupTask, Long> {
 
     List<PickupTask> findByOriginBranchIdAndSameBranchFalseOrderByCreatedAtDesc(Long originBranchId);
 
+    List<PickupTask> findByBatchCodeIgnoreCaseOrderByIdAsc(String batchCode);
+
+    List<PickupTask> findByOriginBranchIdAndBatchCodeIsNotNullOrderByCreatedAtDesc(Long originBranchId);
+
+    List<PickupTask> findByBatchCodeIsNotNullOrderByCreatedAtDesc();
+
     List<PickupTask> findBySameBranchFalseOrderByCreatedAtDesc();
 
     List<PickupTask> findAllByOrderByCreatedAtDesc();

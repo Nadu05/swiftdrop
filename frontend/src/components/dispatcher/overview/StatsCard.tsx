@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import type { StatTrend } from './types';
@@ -10,6 +11,7 @@ export interface StatsCardProps {
   iconColor?: string;
   iconBg?: string;
   trend?: StatTrend;
+  href?: string;
 }
 
 export default function StatsCard({
@@ -20,9 +22,10 @@ export default function StatsCard({
   iconColor = '#2563eb',
   iconBg = '#eff6ff',
   trend,
+  href,
 }: StatsCardProps) {
-  return (
-    <article className="dispatcher-stats-card">
+  const content = (
+    <>
       <div className="dispatcher-stats-card__top">
         <div className="dispatcher-stats-card__info">
           <span className="dispatcher-stats-card__title">{title}</span>
@@ -34,7 +37,7 @@ export default function StatsCard({
           style={{ backgroundColor: iconBg, color: iconColor }}
           aria-hidden="true"
         >
-          <Icon size={22} strokeWidth={2.2} />
+          <Icon size={18} strokeWidth={2.1} />
         </div>
       </div>
 
@@ -47,9 +50,9 @@ export default function StatsCard({
               }`}
           >
             {trend.isPositive ? (
-              <ArrowUpRight size={14} aria-hidden="true" />
+              <ArrowUpRight size={13} aria-hidden="true" />
             ) : (
-              <ArrowDownRight size={14} aria-hidden="true" />
+              <ArrowDownRight size={13} aria-hidden="true" />
             )}
             <span>{trend.value}</span>
           </span>
@@ -58,7 +61,17 @@ export default function StatsCard({
           {trend?.label ?? description}
         </span>
       </div>
-    </article>
+    </>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className="dispatcher-stats-card dispatcher-stats-card--interactive">
+        {content}
+      </Link>
+    );
+  }
+
+  return <article className="dispatcher-stats-card">{content}</article>;
 }
 

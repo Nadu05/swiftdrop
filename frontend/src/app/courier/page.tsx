@@ -4,16 +4,16 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
-  Bike,
+  Building2,
   CheckCircle2,
   Clock,
-  Compass,
-  Navigation,
   Package,
+  RefreshCw,
   Star,
   Wallet,
 } from 'lucide-react';
 import AssignedJobCard from '@/components/courier/AssignedJobCard';
+import BatchPickupCard from '@/components/courier/BatchPickupCard';
 import AvailabilityToggle from '@/components/courier/AvailabilityToggle';
 import {
   EmptyState,
@@ -21,11 +21,19 @@ import {
   JobStatusBadge,
   LoadingState,
   StatCard,
+  VehicleIcon,
   formatLkr,
+  formatRating,
   formatTime,
 } from '@/components/courier/CourierUI';
-import OverviewHeader from '@/components/dispatcher/overview/OverviewHeader';
 import { isActiveJob, isToday, useCourierData } from '@/hooks/api/use-courier';
+import type { CourierJob } from '@/types/courier.types';
+
+function loadLevel(pct: number) {
+  if (pct > 80) return 'high';
+  if (pct > 50) return 'medium';
+  return 'low';
+}
 
 export default function CourierDashboardPage() {
   const { profile, setProfile, jobs, replaceJob, loading, error, reload } = useCourierData();
@@ -42,20 +50,39 @@ export default function CourierDashboardPage() {
 
   const activeJobs = useMemo(() => jobs.filter(isActiveJob), [jobs]);
   const newJobs = useMemo(() => jobs.filter((j) => j.status === 'ASSIGNED'), [jobs]);
-  const assignedDeliveriesCount = newJobs.length + activeJobs.length;
+  const openJobsCount = newJobs.length + activeJobs.length;
 
+  const { activeBatchGroups, singleActiveJobs, newBatchGroups, singleNewJobs } = useMemo(() => {
+    const groupByBatch = (list: CourierJob[]) => {
+      const map = new Map<string, CourierJob[]>();
+      const singles: CourierJob[] = [];
+      for (const job of list) {
+        if (job.taskType === 'PICKUP' && job.batchCode) {
+          const arr = map.get(job.batchCode) ?? [];
+          arr.push(job);
+          map.set(job.batchCode, arr);
+        } else {
+          singles.push(job);
+        }
+      }
+      return { groups: Array.from(map.entries()), singles };
+    };
+    const activeGrouped = groupByBatch(activeJobs);
+    const newGrouped = groupByBatch(newJobs);
+    return {
+      activeBatchGroups: activeGrouped.groups,
+      singleActiveJobs: activeGrouped.singles,
+      newBatchGroups: newGrouped.groups,
+      singleNewJobs: newGrouped.singles,
+    };
+  }, [activeJobs, newJobs]);
+
+  // Pickup tasks the courier still has to collect (IN_TRANSIT means it is already collected).
   const pendingPickupsCount = useMemo(
     () =>
       jobs.filter(
-        (j) =>
-          (j.taskType === 'PICKUP' || j.status === 'ASSIGNED') &&
-          (j.status === 'ASSIGNED' || isActiveJob(j))
+        (j) => j.taskType === 'PICKUP' && (j.status === 'ASSIGNED' || j.status === 'ACCEPTED')
       ).length,
-    [jobs]
-  );
-
-  const completedDeliveries = useMemo(
-    () => jobs.filter((j) => j.status === 'DELIVERED'),
     [jobs]
   );
 
@@ -72,275 +99,175 @@ export default function CourierDashboardPage() {
     [finishedToday]
   );
 
-  const earningsToday = useMemo(
-    () => deliveredToday.reduce((sum, j) => sum + j.payoutLkr, 0),
-    [deliveredToday]
-  );
+  // Only sum payouts Dispatch actually reported; null means "not available", not zero.
+  const earningsToday = useMemo(() => {
+    const paid = deliveredToday.filter((j) => j.payoutLkr != null);
+    if (paid.length === 0) return null;
+    return paid.reduce((sum, j) => sum + (j.payoutLkr ?? 0), 0);
+  }, [deliveredToday]);
 
-  if (loading && !profile) return <LoadingState text="Loading your courier dashboard…" />;
+  if (loading && !profile) return <LoadingState text="Loading your dashboard…" />;
   if (error || !profile)
     return (
       <ErrorState
-        message={error ?? 'Could not load your courier dashboard from Dispatch Service.'}
+        message={error ?? 'Could not load your dashboard. Please try again.'}
         onRetry={reload}
       />
     );
 
   const online = profile.status !== 'OFFLINE';
-  const capacityPct = Math.min(
-    100,
-    Math.round((activeJobs.length / (profile.maxCapacity || 1)) * 100)
-  );
+  const capacityPct = profile.maxCapacity
+    ? Math.min(100, Math.round((activeJobs.length / profile.maxCapacity) * 100))
+    : null;
+  const hasPlate = Boolean(profile.vehiclePlate && profile.vehiclePlate !== '—');
+  const hasBranch = Boolean(profile.branchName && profile.branchName !== '—');
+
+  // The profile's counters come from Dispatch's full history; the job list only holds open jobs.
+  const completedTodayCount = profile.completedToday ?? deliveredToday.length;
+  const lifetimeCount = profile.totalCompletedLifetime;
 
   return (
-    <div className="dispatcher-overview">
-      {/* 1. Header — matches OverviewHeader design system class pattern */}
-      <header className="dispatcher-overview__header">
-        <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">Courier Operations Dashboard</h1>
-          <p className="dispatcher-overview__subtitle">
-            Welcome back, {profile.name} · {profile.courierCode} · {profile.branchName}
-          </p>
-        </div>
-
-        <div className="dispatcher-overview__actions">
-          <div className="dispatcher-overview__date-badge" title="Current operations date">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="dispatcher-overview__date-icon"
-              aria-hidden="true"
+    <div className="cr-dashboard">
+      <header className="cr-header">
+        <div className="cr-header__identity">
+          <div className="cr-header__title-row">
+            <h1 className="cr-header__title">Dashboard</h1>
+            <span
+              className="cr-rating-pill"
+              title={profile.rating == null ? 'No ratings yet' : 'Your rating'}
             >
-              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-              <line x1="16" x2="16" y1="2" y2="6" />
-              <line x1="8" x2="8" y1="2" y2="6" />
-              <line x1="3" x2="21" y1="10" y2="10" />
-            </svg>
-            <span>
-              {new Intl.DateTimeFormat('en-US', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-              }).format(new Date())}
+              <Star size={12} className="cr-rating-pill__star" aria-hidden="true" />
+              <span>{formatRating(profile.rating)}</span>
             </span>
           </div>
 
+          <div className="cr-header__meta">
+            <span>{profile.name}</span>
+            <span className="cr-meta-code">{profile.courierCode}</span>
+          </div>
+        </div>
+
+        <div className="cr-header__controls">
           <button
             type="button"
-            className="dispatcher-overview__refresh-btn"
+            className="cr-icon-btn cr-icon-btn--square"
             onClick={handleManualRefresh}
             disabled={isRefreshing || loading}
-            aria-label="Refresh dashboard data"
+            aria-label="Refresh"
+            title="Refresh"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={`dispatcher-overview__refresh-icon ${
-                isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
-              }`}
+            <RefreshCw
+              size={15}
+              className={isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''}
               aria-hidden="true"
-            >
-              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
-              <path d="M21 3v5h-5" />
-              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
-              <path d="M8 16H3v5" />
-            </svg>
-            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
+            />
           </button>
 
-          <AvailabilityToggle profile={profile} onChange={setProfile} />
+          <AvailabilityToggle
+            profile={profile}
+            activeJobCount={activeJobs.length}
+            onChange={setProfile}
+          />
         </div>
       </header>
 
-      {/* 2. Courier Status & Vehicle Strip — using design system surface card style */}
-      <section className="dispatcher-table-card" aria-label="Courier status details">
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            padding: '0.85rem 1.25rem',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {/* Vehicle badge */}
-            <span className="sd-badge sd-badge--info">
-              <Bike size={13} style={{ marginRight: '0.3rem' }} />
+      <section className="cr-load-bar" aria-label="Vehicle and current load">
+        <div className="cr-load-bar__left">
+          <span className="cr-meta-item">
+            <VehicleIcon vehicleType={profile.vehicleType} size={15} />
+            <span>
               {profile.vehicleType}
-              {profile.vehiclePlate ? ` · ${profile.vehiclePlate}` : ''}
+              {hasPlate ? ` · ${profile.vehiclePlate}` : ''}
             </span>
+          </span>
 
-            {/* Hub badge */}
-            <span className="sd-badge sd-badge--success">
-              <Compass size={13} style={{ marginRight: '0.3rem' }} />
-              Hub: {profile.branchName}
+          {hasBranch && (
+            <span className="cr-meta-item">
+              <Building2 size={15} aria-hidden="true" />
+              <span>{profile.branchName}</span>
             </span>
+          )}
+        </div>
 
-            {/* Online/Offline status */}
-            <span
-              className={`sd-badge ${
-                online
-                  ? 'sd-badge--success'
-                  : 'sd-badge--neutral'
-              }`}
-            >
-              {online ? 'Online & Available' : 'Offline'}
-            </span>
-          </div>
-
-          {/* Capacity bar */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
-              <span className="dispatcher-stats-card__title" style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Load Capacity
+        <div className="cr-load-bar__right">
+          <span className="cr-load-bar__label">Current load</span>
+          {capacityPct == null ? (
+            <span className="cr-load-bar__value">{activeJobs.length} active</span>
+          ) : (
+            <>
+              <span className="cr-load-bar__value">
+                {activeJobs.length} / {profile.maxCapacity}
               </span>
-              <span style={{ fontSize: '0.8125rem', color: '#0f172a', fontWeight: 700 }}>
-                {activeJobs.length} / {profile.maxCapacity} ({capacityPct}%)
-              </span>
-            </div>
-            <div
-              style={{
-                width: '80px',
-                height: '8px',
-                background: '#e2e8f0',
-                borderRadius: '999px',
-                overflow: 'hidden',
-              }}
-              title={`Capacity: ${capacityPct}%`}
-            >
               <div
-                style={{
-                  width: `${capacityPct}%`,
-                  height: '100%',
-                  background:
-                    capacityPct > 80 ? '#ef4444' : capacityPct > 50 ? '#f59e0b' : '#2563eb',
-                  borderRadius: '999px',
-                  transition: 'width 0.3s ease',
-                }}
-              />
-            </div>
-          </div>
+                className="cr-load-track"
+                role="progressbar"
+                aria-label="Current load"
+                aria-valuenow={capacityPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`cr-load-fill cr-load-fill--${loadLevel(capacityPct)}`}
+                  style={{ width: `${capacityPct}%` }}
+                />
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      {/* 3. Primary Operational Metrics Grid (4 KPI Cards) */}
-      <section className="dispatcher-stats-grid" aria-label="Key courier metrics">
+      <section className="cr-kpi-grid" aria-label="Today at a glance">
         <StatCard
-          label="Assigned Deliveries"
-          value={assignedDeliveriesCount}
-          hint={`${newJobs.length} awaiting acceptance · ${activeJobs.length} en route`}
-          icon={<Package size={18} />}
-          iconBg="#eff6ff"
-          iconColor="#2563eb"
+          label="Open jobs"
+          value={openJobsCount}
+          hint={`${newJobs.length} new · ${activeJobs.length} in progress`}
+          icon={<Package size={17} />}
         />
         <StatCard
-          label="Pending Pickups"
+          label="Pickups to collect"
           value={pendingPickupsCount}
-          hint="Origin merchant & branch pickups"
-          icon={<Clock size={18} />}
-          iconBg="#fffbeb"
-          iconColor="#d97706"
+          hint={pendingPickupsCount === 1 ? '1 pickup waiting' : 'Pickup tasks not yet collected'}
+          icon={<Clock size={17} />}
         />
         <StatCard
-          label="Deliveries In Progress"
-          value={`${activeJobs.length} / ${profile.maxCapacity}`}
-          hint="Active parcels currently in transit"
-          icon={<Navigation size={18} />}
-          iconBg="#eef2ff"
-          iconColor="#4f46e5"
+          label="Completed today"
+          value={completedTodayCount}
+          hint={lifetimeCount != null ? `${lifetimeCount.toLocaleString()} all-time` : 'Delivered today'}
+          icon={<CheckCircle2 size={17} />}
         />
         <StatCard
-          label="Completed Deliveries"
-          value={completedDeliveries.length}
-          hint={`${deliveredToday.length} completed today · ${formatLkr(earningsToday)}`}
-          icon={<CheckCircle2 size={18} />}
-          iconBg="#f0fdf4"
-          iconColor="#16a34a"
-        />
-      </section>
-
-      {/* 4. Secondary Performance Summary Cards */}
-      <section className="dispatcher-stats-grid" aria-label="Courier performance summary">
-        <StatCard
-          label="Today's Payout Earnings"
+          label="Earned today"
           value={formatLkr(earningsToday)}
-          hint={`Earned across ${deliveredToday.length} successfully delivered parcel(s) today`}
-          icon={<Wallet size={18} />}
-          iconBg="#f0fdf4"
-          iconColor="#059669"
-        />
-        <StatCard
-          label="Courier Service Rating"
-          value={`${profile.rating.toFixed(1)} ★`}
-          hint={`Branch fleet rating · Branch: ${profile.branchName}`}
-          icon={<Star size={18} />}
-          iconBg="#f5f3ff"
-          iconColor="#7c3aed"
+          hint={earningsToday == null ? 'Payouts not available yet' : 'From today’s deliveries'}
+          icon={<Wallet size={17} />}
         />
       </section>
 
-      {/* 5. Deliveries In Progress (Active Jobs) */}
       {activeJobs.length > 0 && (
-        <section
-          style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
-          aria-label="Active deliveries in progress"
-        >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 className="dispatcher-overview__title" style={{ fontSize: '1.1rem', margin: 0 }}>
-                  Deliveries In Progress ({activeJobs.length})
-                </h2>
-                <span className="sd-badge sd-badge--info">ACTIVE</span>
-              </div>
-              <p className="dispatcher-overview__subtitle" style={{ margin: '0.2rem 0 0' }}>
-                Jobs you have accepted and are currently executing on your route.
-              </p>
+        <section className="cr-section" aria-labelledby="cr-in-progress-title">
+          <div className="cr-section__head">
+            <div className="cr-section__title-wrap">
+              <h2 id="cr-in-progress-title" className="cr-section__title">In progress</h2>
+              <span className="cr-section__count">{activeJobs.length}</span>
             </div>
 
-            <Link
-              href="/courier/active"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                color: '#2563eb',
-                fontSize: '0.8125rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-            >
-              Open Active Delivery View <ArrowRight size={14} />
+            <Link href="/courier/active" className="cr-section__link">
+              <span>Open active delivery</span>
+              <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {activeJobs.map((job) => (
+          <div className="cr-job-list">
+            {activeBatchGroups.map(([batchCode, groupJobs]) => (
+              <BatchPickupCard
+                key={batchCode}
+                batchCode={batchCode}
+                jobs={groupJobs}
+                canAccept={online}
+                onUpdated={reload}
+              />
+            ))}
+            {singleActiveJobs.map((job) => (
               <AssignedJobCard
                 key={job.assignmentId}
                 job={job}
@@ -352,47 +279,16 @@ export default function CourierDashboardPage() {
         </section>
       )}
 
-      {/* 6. Delivery Task List (New Assignments) */}
-      <section
-        style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
-        aria-label="New delivery assignments"
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <h2 className="dispatcher-overview__title" style={{ fontSize: '1.1rem', margin: 0 }}>
-                Delivery Task List — New Assignments ({newJobs.length})
-              </h2>
-              {newJobs.length > 0 && (
-                <span className="sd-badge sd-badge--warning">NEW</span>
-              )}
-            </div>
-            <p className="dispatcher-overview__subtitle" style={{ margin: '0.2rem 0 0' }}>
-              Jobs your branch dispatcher has assigned to you awaiting acceptance.
-            </p>
+      <section className="cr-section" aria-labelledby="cr-new-title">
+        <div className="cr-section__head">
+          <div className="cr-section__title-wrap">
+            <h2 id="cr-new-title" className="cr-section__title">New assignments</h2>
+            <span className="cr-section__count">{newJobs.length}</span>
           </div>
 
-          <Link
-            href="/courier/deliveries"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              color: '#2563eb',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            All deliveries ({assignedDeliveriesCount}) <ArrowRight size={14} />
+          <Link href="/courier/deliveries" className="cr-section__link">
+            <span>All deliveries</span>
+            <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
 
@@ -400,13 +296,22 @@ export default function CourierDashboardPage() {
           <EmptyState
             text={
               online
-                ? 'No new assignments right now. Your branch dispatcher will assign a parcel soon.'
-                : 'You are currently offline. Switch status to Online & Available to receive jobs.'
+                ? 'No new assignments yet. New jobs appear here automatically.'
+                : 'You are offline. Go online to receive new assignments.'
             }
           />
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {newJobs.map((job) => (
+          <div className="cr-job-list">
+            {newBatchGroups.map(([batchCode, groupJobs]) => (
+              <BatchPickupCard
+                key={batchCode}
+                batchCode={batchCode}
+                jobs={groupJobs}
+                canAccept={online}
+                onUpdated={reload}
+              />
+            ))}
+            {singleNewJobs.map((job) => (
               <AssignedJobCard
                 key={job.assignmentId}
                 job={job}
@@ -418,41 +323,16 @@ export default function CourierDashboardPage() {
         )}
       </section>
 
-      {/* 7. Completed & Finished Today Summary Table */}
-      <section className="dispatcher-table-card" aria-label="Completed today table">
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '1rem 1.25rem',
-            borderBottom: '1px solid #e2e8f0',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-          }}
-        >
-          <div>
-            <h2 style={{ fontSize: '1rem', fontWeight: 700, color: '#0f172a', margin: 0 }}>
-              Completed &amp; Finished Today ({finishedToday.length})
-            </h2>
-            <p className="dispatcher-overview__subtitle" style={{ margin: '0.2rem 0 0' }}>
-              Delivered and processed parcels from your shifts today.
-            </p>
+      <section className="dispatcher-table-card" aria-labelledby="cr-finished-title">
+        <div className="cr-table-head">
+          <div className="cr-section__title-wrap">
+            <h2 id="cr-finished-title" className="cr-section__title">Finished today</h2>
+            <span className="cr-section__count">{finishedToday.length}</span>
           </div>
 
-          <Link
-            href="/courier/history"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              color: '#2563eb',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              textDecoration: 'none',
-            }}
-          >
-            View Job History <ArrowRight size={13} />
+          <Link href="/courier/history" className="cr-section__link">
+            <span>History</span>
+            <ArrowRight size={13} aria-hidden="true" />
           </Link>
         </div>
 
@@ -460,52 +340,38 @@ export default function CourierDashboardPage() {
           <table className="dispatcher-table">
             <thead>
               <tr>
-                <th>Tracking / Parcel ID</th>
-                <th>Destination &amp; Route</th>
-                <th>Completion Time</th>
+                <th>Tracking</th>
+                <th>Destination</th>
+                <th>Completed</th>
                 <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Payout Earned</th>
+                <th className="cr-cell--right">Payout</th>
               </tr>
             </thead>
             <tbody>
               {finishedToday.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                    No completed jobs yet today. Accepted deliveries will appear here upon completion.
+                  <td colSpan={5} className="cr-table-empty">
+                    Nothing finished yet today.
                   </td>
                 </tr>
               ) : (
                 finishedToday.map((job) => (
                   <tr key={job.assignmentId}>
                     <td>
-                      <div style={{ fontWeight: 700, color: '#0f172a' }}>{job.trackingNumber}</div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        {job.merchantName}
-                      </div>
+                      <div className="cr-tracking-id cr-tracking-id--sm">{job.trackingNumber}</div>
+                      <div className="cr-cell-sub">{job.merchantName}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#334155' }}>
-                        {job.recipient.city}
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        {job.recipient.address}
-                      </div>
+                      <div className="cr-cell-main">{job.recipient.city}</div>
+                      <div className="cr-cell-sub">{job.recipient.address}</div>
                     </td>
-                    <td>
-                      <span style={{ fontSize: '0.8125rem', color: '#475569' }}>
-                        {formatTime(job.completedAt)}
-                      </span>
-                    </td>
+                    <td className="cr-cell-time">{formatTime(job.completedAt)}</td>
                     <td>
                       <JobStatusBadge status={job.status} />
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="cr-cell--right">
                       <span
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.875rem',
-                          color: job.status === 'DELIVERED' ? '#059669' : '#94a3b8',
-                        }}
+                        className={`cr-cell-payout${job.status === 'DELIVERED' && job.payoutLkr != null ? '' : ' cr-cell-payout--none'}`}
                       >
                         {job.status === 'DELIVERED' ? formatLkr(job.payoutLkr) : '—'}
                       </span>

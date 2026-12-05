@@ -1,79 +1,37 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, AlertTriangle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Clock, Loader2, Navigation, Package } from 'lucide-react';
-import type { CourierJobPriority, CourierJobStatus } from '@/types/courier.types';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowDownLeft,
+  Bike,
+  Loader2,
+  Navigation,
+  Package,
+  Truck,
+} from 'lucide-react';
+import type { CourierJobPriority, CourierJobStatus, CourierProfile } from '@/types/courier.types';
 
-/* Unified UI components for the Courier portal, built on SwiftDrop's shared design system */
+/* Shared UI pieces for the Courier portal. Colours live in app/courier/courier.css. */
 
-const STATUS_CONFIG: Record<
-  CourierJobStatus,
-  { label: string; bg: string; text: string; border: string; icon?: ReactNode }
-> = {
-  ASSIGNED: {
-    label: 'Assigned',
-    bg: '#fffbeb',
-    text: '#b45309',
-    border: '#fde68a',
-  },
-  ACCEPTED: {
-    label: 'Accepted',
-    bg: '#eff6ff',
-    text: '#1d4ed8',
-    border: '#bfdbfe',
-  },
-  IN_TRANSIT: {
-    label: 'In Transit',
-    bg: '#e0e7ff',
-    text: '#4338ca',
-    border: '#c7d2fe',
-  },
-  DELIVERED: {
-    label: 'Delivered',
-    bg: '#ecfdf5',
-    text: '#047857',
-    border: '#a7f3d0',
-  },
-  FAILED: {
-    label: 'Failed',
-    bg: '#fef2f2',
-    text: '#b91c1c',
-    border: '#fecaca',
-  },
+const STATUS_LABELS: Record<CourierJobStatus, string> = {
+  ASSIGNED: 'Assigned',
+  ACCEPTED: 'Accepted',
+  IN_TRANSIT: 'In Transit',
+  DELIVERED: 'Delivered',
+  FAILED: 'Failed',
 };
 
 export function JobStatusBadge({ status }: { status: CourierJobStatus | string }) {
-  const cfg = STATUS_CONFIG[status as CourierJobStatus] ?? {
-    label: String(status).replace(/_/g, ' '),
-    bg: '#f8fafc',
-    text: '#475569',
-    border: '#e2e8f0',
-  };
+  const known = status in STATUS_LABELS;
+  const label = known
+    ? STATUS_LABELS[status as CourierJobStatus]
+    : String(status).replace(/_/g, ' ');
+  const modifier = known ? String(status).toLowerCase().replace('_', '-') : 'unknown';
 
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.35rem',
-        padding: '0.22rem 0.65rem',
-        borderRadius: '9999px',
-        backgroundColor: cfg.bg,
-        color: cfg.text,
-        border: `1px solid ${cfg.border}`,
-        fontSize: '0.75rem',
-        fontWeight: 600,
-        letterSpacing: '0.01em',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <span
-        style={{
-          width: '6px',
-          height: '6px',
-          borderRadius: '50%',
-          backgroundColor: cfg.text,
-        }}
-      />
-      {cfg.label}
+    <span className={`cr-status cr-status--${modifier}`}>
+      <span className="cr-status__dot" aria-hidden="true" />
+      {label}
     </span>
   );
 }
@@ -81,23 +39,9 @@ export function JobStatusBadge({ status }: { status: CourierJobStatus | string }
 export function TaskTypeBadge({ taskType }: { taskType?: 'PICKUP' | 'DELIVERY' }) {
   const isPickup = taskType === 'PICKUP';
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.25rem',
-        fontSize: '0.72rem',
-        fontWeight: 700,
-        letterSpacing: '0.03em',
-        padding: '0.2rem 0.55rem',
-        borderRadius: '6px',
-        background: isPickup ? '#fef3c7' : '#e0f2fe',
-        color: isPickup ? '#92400e' : '#0369a1',
-        border: `1px solid ${isPickup ? '#fde68a' : '#bae6fd'}`,
-      }}
-    >
-      {isPickup ? <ArrowDownLeft size={12} /> : <Navigation size={12} />}
-      {isPickup ? 'PICKUP' : 'DELIVERY'}
+    <span className={`cr-task-type cr-task-type--${isPickup ? 'pickup' : 'delivery'}`}>
+      {isPickup ? <ArrowDownLeft size={12} aria-hidden="true" /> : <Navigation size={12} aria-hidden="true" />}
+      {isPickup ? 'Pickup' : 'Delivery'}
     </span>
   );
 }
@@ -105,29 +49,13 @@ export function TaskTypeBadge({ taskType }: { taskType?: 'PICKUP' | 'DELIVERY' }
 export function PriorityTag({ priority }: { priority: CourierJobPriority | string }) {
   const isUrgent = priority === 'URGENT';
   const isHigh = priority === 'HIGH';
-
-  const bg = isUrgent ? '#fee2e2' : isHigh ? '#fef3c7' : '#f1f5f9';
-  const color = isUrgent ? '#b91c1c' : isHigh ? '#b45309' : '#475569';
-  const border = isUrgent ? '#fca5a5' : isHigh ? '#fde68a' : '#e2e8f0';
+  const modifier = isUrgent ? 'urgent' : isHigh ? 'high' : 'normal';
+  const label = isUrgent ? 'Urgent' : isHigh ? 'High priority' : 'Normal';
 
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.25rem',
-        fontSize: '0.7rem',
-        fontWeight: 700,
-        letterSpacing: '0.04em',
-        padding: '0.15rem 0.5rem',
-        borderRadius: '6px',
-        background: bg,
-        color,
-        border: `1px solid ${border}`,
-      }}
-    >
-      {(isUrgent || isHigh) && <AlertTriangle size={11} />}
-      {priority}
+    <span className={`cr-priority cr-priority--${modifier}`}>
+      {(isUrgent || isHigh) && <AlertTriangle size={11} aria-hidden="true" />}
+      {label}
     </span>
   );
 }
@@ -152,13 +80,26 @@ export function PageHeader({
   );
 }
 
+export function VehicleIcon({
+  vehicleType,
+  size = 14,
+}: {
+  vehicleType?: CourierProfile['vehicleType'] | string;
+  size?: number;
+}) {
+  if (vehicleType === 'Van') {
+    return <Truck size={size} aria-hidden="true" />;
+  }
+  return <Bike size={size} aria-hidden="true" />;
+}
+
 export function StatCard({
   label,
   value,
   hint,
   icon,
-  iconBg = '#eff6ff',
-  iconColor = '#2563eb',
+  iconBg,
+  iconColor,
 }: {
   label: string;
   value: ReactNode;
@@ -168,23 +109,21 @@ export function StatCard({
   iconColor?: string;
 }) {
   return (
-    <article className="dispatcher-stats-card">
-      <div className="dispatcher-stats-card__top">
-        <div className="dispatcher-stats-card__info">
-          <span className="dispatcher-stats-card__title">{label}</span>
-          <div className="dispatcher-stats-card__value">{value}</div>
+    <article className="cr-kpi-card">
+      <div className="cr-kpi-card__top">
+        <div>
+          <span className="cr-kpi-card__label">{label}</span>
+          <div className="cr-kpi-card__value">{value}</div>
         </div>
         <div
-          className="dispatcher-stats-card__icon-wrapper"
-          style={{ backgroundColor: iconBg, color: iconColor }}
+          className="cr-kpi-card__icon"
+          style={iconBg || iconColor ? { backgroundColor: iconBg, color: iconColor } : undefined}
           aria-hidden="true"
         >
           {icon}
         </div>
       </div>
-      <div className="dispatcher-stats-card__bottom">
-        <span className="dispatcher-stats-card__desc">{hint}</span>
-      </div>
+      <span className="cr-kpi-card__hint">{hint}</span>
     </article>
   );
 }
@@ -280,7 +219,11 @@ export function EmptyState({ text, action }: { text: string; action?: ReactNode 
   );
 }
 
-export const formatLkr = (amount: number) => `LKR ${amount.toLocaleString('en-LK')}`;
+export const formatLkr = (amount?: number | null) =>
+  amount == null ? '—' : `LKR ${amount.toLocaleString('en-LK')}`;
+
+/** "4.9" for a rated courier, "New" when there is no rating yet. */
+export const formatRating = (rating?: number | null) => (rating == null ? 'New' : rating.toFixed(1));
 
 export const formatTime = (iso?: string) =>
   iso ? new Intl.DateTimeFormat('en-LK', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '—';

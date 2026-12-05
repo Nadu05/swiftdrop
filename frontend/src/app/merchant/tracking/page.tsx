@@ -1,46 +1,100 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useMemo, useState, Suspense } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Search,
-  Package,
+  AlertTriangle,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
   CheckCircle2,
   Clock,
-  AlertTriangle,
-  MapPin,
-  RefreshCw,
   Compass,
-  ArrowRight,
+  Copy,
+  MapPin,
+  Package,
+  PlusCircle,
+  RefreshCw,
+  Search,
+  X,
 } from 'lucide-react';
-import { getPublicTracking } from '@/api/services/orders.api';
-import type { PublicTrackingResponse } from '@/types/order.types';
+import { useAuthStore } from '@/store/auth.store';
+import { getCustomerOrders, getPublicTracking } from '@/api/services/orders.api';
+import type { DeliveryOrder, PublicTrackingResponse } from '@/types/order.types';
 
-function getStatusStyle(status: string): string {
-  if (status === 'DELIVERED') return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30';
-  if (['CANCELLED', 'DELIVERY_FAILED', 'RETURN_TO_SENDER', 'RETURNED_TO_SENDER'].includes(status))
-    return 'bg-rose-500/15 text-rose-400 border-rose-500/30';
-  if (['CREATED', 'CONFIRMED'].includes(status)) return 'bg-sky-500/15 text-sky-400 border-sky-500/30';
-  return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+const EXCEPTION_STATUSES = [
+  'CANCELLED',
+  'DELIVERY_FAILED',
+  'PENDING_DISPATCHER_DECISION',
+  'RETURN_TO_SENDER',
+  'RETURNED_TO_SENDER',
+];
+
+const PROGRESS_STAGES = [
+  'Order Confirmed',
+  'Picked Up',
+  'In Transit',
+  'Out for Delivery',
+  'Delivered',
+] as const;
+
+function getStatusBadgeModifier(status: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'DELIVERED') return 'merchant-status-badge--delivered';
+  if (EXCEPTION_STATUSES.includes(s)) return 'merchant-status-badge--exception';
+  if (['CREATED', 'CONFIRMED'].includes(s)) return 'merchant-status-badge--created';
+  return 'merchant-status-badge--active';
+}
+
+function getProgressStageIndex(status: string): number {
+  const s = (status || '').toUpperCase();
+  if (['CREATED', 'CONFIRMED'].includes(s)) return 0;
+  if (['PICKUP_ASSIGNED', 'PICKED_UP', 'AT_ORIGIN_BRANCH'].includes(s)) return 1;
+  if (['IN_TRANSIT', 'AT_DESTINATION_BRANCH'].includes(s)) return 2;
+  if (s === 'OUT_FOR_DELIVERY') return 3;
+  if (s === 'DELIVERED') return 4;
+  return 0;
 }
 
 function formatDateTime(dateStr?: string): string {
   if (!dateStr) return '';
-  try {
-    return new Date(dateStr).toLocaleString('en-GB', {
-      day: '2-digit', month: 'short', year: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-  } catch { return dateStr; }
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function formatShortDate(dateStr?: string): string {
+  if (!dateStr) return '—';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+  });
 }
 
 function TrackingContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTracking = searchParams?.get('trackingNumber') || '';
+  const user = useAuthStore((s) => s.user);
+  const queryTracking = (searchParams?.get('trackingNumber') || '').trim().toUpperCase();
 
-  const [inputValue, setInputValue] = useState(initialTracking);
-  const [trackingNumber, setTrackingNumber] = useState(initialTracking);
+  const [inputValue, setInputValue] = useState(queryTracking);
+  const [trackingNumber, setTrackingNumber] = useState(queryTracking);
+  const [copiedTracking, setCopiedTracking] = useState(false);
+
+  useEffect(() => {
+    setInputValue(queryTracking);
+    setTrackingNumber(queryTracking);
+  }, [queryTracking]);
 
   const {
     data: tracking,
@@ -48,6 +102,7 @@ function TrackingContent() {
     isError,
     error,
     isFetching,
+    refetch,
   } = useQuery<PublicTrackingResponse>({
     queryKey: ['merchant', 'tracking', trackingNumber],
     queryFn: () => getPublicTracking(trackingNumber),
@@ -55,196 +110,506 @@ function TrackingContent() {
     retry: false,
   });
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = inputValue.trim().toUpperCase();
-    if (trimmed) setTrackingNumber(trimmed);
+  const { data: merchantOrders = [] } = useQuery<DeliveryOrder[]>({
+    queryKey: ['merchant', 'orders', user?.userId],
+    queryFn: () => getCustomerOrders(),
+    enabled: !!user?.userId,
+    retry: false,
+  });
+
+  const recentOrders = useMemo(() => {
+    return [...merchantOrders]
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+      .slice(0, 6);
+  }, [merchantOrders]);
+
+  const matchedOrder = useMemo(() => {
+    if (!tracking?.trackingNumber) return null;
+    const code = tracking.trackingNumber.toUpperCase();
+    return merchantOrders.find((o) => (o.trackingNumber || '').toUpperCase() === code) || null;
+  }, [merchantOrders, tracking]);
+
+  const selectTrackingNumber = (rawCode: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) return;
+    setCopiedTracking(false);
+    setInputValue(code);
+    setTrackingNumber(code);
+    router.replace(`/merchant/tracking?trackingNumber=${encodeURIComponent(code)}`);
   };
 
+  const handleClear = () => {
+    setCopiedTracking(false);
+    setInputValue('');
+    setTrackingNumber('');
+    router.replace('/merchant/tracking');
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    selectTrackingNumber(inputValue);
+  };
+
+  const handleCopyTracking = async (code: string) => {
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedTracking(true);
+      setTimeout(() => setCopiedTracking(false), 1800);
+    } catch {
+      // Ignore clipboard permission errors without falsely showing copied state
+    }
+  };
+
+  const isException = tracking
+    ? EXCEPTION_STATUSES.includes((tracking.status || '').toUpperCase())
+    : false;
+  const activeStage = tracking ? getProgressStageIndex(tracking.status) : 0;
+
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-400 mb-1.5">
-          <Compass className="h-4 w-4" />
-          <span>Live Parcel Tracking</span>
+    <div className="merchant-track-page">
+      {/* Hero Search Card */}
+      <section className="merchant-track-hero" aria-label="Parcel tracking lookup">
+        <div className="merchant-track-hero__banner">
+          <div>
+            <div className="merchant-track-hero__eyebrow">
+              <Compass className="h-3.5 w-3.5" />
+              <span>Live Parcel Tracking</span>
+            </div>
+            <h1 className="merchant-track-hero__title">Track Your Parcel</h1>
+            <p className="merchant-track-hero__subtitle">
+              Look up any SwiftDrop shipment in real time to inspect hub handoffs, delivery
+              progress, and chronological scan milestones.
+            </p>
+          </div>
         </div>
-        <h1 className="text-2xl font-extrabold text-white">Track Your Parcel</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Enter a tracking number to view real-time delivery status and milestone events.
-        </p>
-      </div>
 
-      {/* Search Form */}
-      <form onSubmit={handleSearch} className="flex gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
-          <input
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value.toUpperCase())}
-            placeholder="Enter tracking number (e.g. SD-10518)"
-            className="w-full pl-10 pr-4 py-3 rounded-xl bg-[#0c1829] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-indigo-400 font-mono"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={!inputValue.trim() || isLoading || isFetching}
-          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 disabled:opacity-60 text-white text-sm font-bold cursor-pointer"
-        >
-          {isLoading || isFetching ? (
-            <RefreshCw className="h-4 w-4 animate-spin" />
-          ) : (
-            <>
-              <Search className="h-4 w-4" />
-              Track
-            </>
-          )}
-        </button>
-      </form>
+        <div className="merchant-track-hero__form-wrap">
+          <form onSubmit={handleSearch} className="merchant-track-form">
+            <div className="merchant-track-input-wrap">
+              <Search className="merchant-track-input-wrap__icon h-4 w-4" aria-hidden="true" />
+              <input
+                type="text"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value.toUpperCase())}
+                placeholder="Enter tracking number (e.g. SD-10518)"
+                aria-label="Tracking number"
+                className="merchant-track-input"
+              />
+              {inputValue && (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  aria-label="Clear tracking number"
+                  className="merchant-track-input-clear"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
 
-      {/* No Query Yet */}
-      {!trackingNumber && (
-        <div className="rounded-xl bg-[#0c1829] border border-white/10 p-12 text-center space-y-3">
-          <Compass className="h-10 w-10 text-slate-600 mx-auto" />
-          <p className="text-sm font-bold text-white">Enter a Tracking Number</p>
-          <p className="text-xs text-slate-400">
-            Use the search above to track any SwiftDrop parcel using its tracking number.
-          </p>
+            <button
+              type="submit"
+              disabled={!inputValue.trim() || isLoading || isFetching}
+              className="merchant-track-submit"
+            >
+              {isLoading || isFetching ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin" />
+                  <span>Tracking…</span>
+                </>
+              ) : (
+                <>
+                  <Search className="h-4 w-4" />
+                  <span>Track Parcel</span>
+                </>
+              )}
+            </button>
+          </form>
         </div>
-      )}
+      </section>
+
+      {/* No Active Query Yet */}
+      {!trackingNumber &&
+        (recentOrders.length > 0 ? (
+          <section className="merchant-track-recent" aria-label="Recent merchant shipments">
+            <div className="merchant-track-recent__head">
+              <h2 className="merchant-track-recent__title">
+                <Package className="h-4 w-4 text-blue-600" />
+                <span>Quick-Track Recent Shipments</span>
+              </h2>
+              <Link href="/merchant/orders" className="merchant-track-recent__link">
+                View All Orders →
+              </Link>
+            </div>
+            <div className="merchant-track-recent__list">
+              {recentOrders.map((order) => (
+                <button
+                  key={order.id}
+                  type="button"
+                  onClick={() => selectTrackingNumber(order.trackingNumber)}
+                  className="merchant-track-recent__item"
+                >
+                  <div className="merchant-track-recent__item-left">
+                    <span className="merchant-track-recent__code">{order.trackingNumber}</span>
+                    <span className="merchant-track-recent__meta">
+                      {order.dropoffContactName || 'Recipient'} ·{' '}
+                      {order.dropoffCity || 'Destination'} · {formatShortDate(order.createdAt)}
+                    </span>
+                  </div>
+                  <div className="merchant-track-recent__item-right">
+                    <span
+                      className={`merchant-status-badge ${getStatusBadgeModifier(order.status)}`}
+                    >
+                      {(order.statusLabel || order.status || '').replace(/_/g, ' ')}
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-slate-400" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <div className="merchant-surface-card merchant-state-panel">
+            <div className="merchant-state-panel__icon">
+              <Compass className="h-6 w-6" />
+            </div>
+            <h2 className="merchant-state-panel__title">Enter a Tracking Number</h2>
+            <p className="merchant-state-panel__desc">
+              Use the search bar above to inspect any SwiftDrop parcel by its tracking code, or
+              create a new merchant shipment to begin tracking.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link href="/merchant/orders/create" className="merchant-primary-btn">
+                <PlusCircle className="h-4 w-4" />
+                <span>Create Delivery Order</span>
+              </Link>
+              <Link href="/merchant/orders" className="merchant-secondary-btn">
+                <span>View My Orders</span>
+              </Link>
+            </div>
+          </div>
+        ))}
 
       {/* Loading */}
       {trackingNumber && (isLoading || isFetching) && (
-        <div className="rounded-xl bg-[#0c1829] border border-white/10 p-10 text-center">
-          <RefreshCw className="h-6 w-6 text-slate-500 mx-auto animate-spin" />
-          <p className="text-xs text-slate-400 mt-3">Fetching tracking data for {trackingNumber}…</p>
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon">
+            <RefreshCw className="h-6 w-6 animate-spin" />
+          </div>
+          <h2 className="merchant-state-panel__title">Fetching Tracking Details…</h2>
+          <p className="merchant-state-panel__desc">
+            Looking up real-time status and milestone events for{' '}
+            <strong className="font-mono">{trackingNumber}</strong>.
+          </p>
         </div>
       )}
 
       {/* Error */}
       {isError && !isFetching && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 p-6 flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-bold text-white">Tracking Not Found</p>
-            <p className="text-xs text-slate-400 mt-1">
-              {(error as Error)?.message || `No parcel found with tracking number "${trackingNumber}".`}
-            </p>
+        <div className="merchant-track-error" role="alert">
+          <div className="merchant-track-error__left">
+            <div className="merchant-track-error__icon">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="merchant-track-error__title">Tracking Record Not Found</h2>
+              <p className="merchant-track-error__desc">
+                {(error as Error)?.message ||
+                  `No parcel found with tracking number "${trackingNumber}". Double-check the tracking code and try again.`}
+              </p>
+            </div>
+          </div>
+          <div className="merchant-track-error__actions">
+            <button type="button" onClick={() => refetch()} className="merchant-secondary-btn">
+              <RefreshCw className="h-4 w-4" />
+              <span>Retry</span>
+            </button>
+            <button type="button" onClick={handleClear} className="merchant-secondary-btn">
+              <span>Clear</span>
+            </button>
           </div>
         </div>
       )}
 
       {/* Tracking Result */}
       {tracking && !isFetching && (
-        <div className="space-y-4">
-          {/* Status Header Card */}
-          <div className="rounded-xl bg-[#0c1829] border border-white/10 p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <>
+          {/* Status Overview Card */}
+          <section className="merchant-track-result-card" aria-label="Parcel tracking status">
+            <div className="merchant-track-result__top">
               <div>
-                <p className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1">Tracking Number</p>
-                <p className="text-xl font-extrabold text-white font-mono">{tracking.trackingNumber}</p>
+                <span className="merchant-track-result__label">Tracking Number</span>
+                <div className="merchant-track-result__code-row">
+                  <span className="merchant-track-result__code">{tracking.trackingNumber}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyTracking(tracking.trackingNumber)}
+                    className="merchant-prefill-btn"
+                    title="Copy tracking number"
+                  >
+                    {copiedTracking ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
                 {tracking.parcelCategory && (
-                  <p className="text-xs text-slate-400 mt-1">{tracking.parcelCategory}</p>
+                  <p className="merchant-track-result__category">{tracking.parcelCategory}</p>
                 )}
               </div>
-              <div className="flex flex-col items-start sm:items-end gap-2">
-                <span className={`px-3 py-1.5 rounded-full text-xs font-bold border ${getStatusStyle(tracking.status)}`}>
+
+              <div className="merchant-track-result__status-col">
+                <span
+                  className={`merchant-status-badge ${getStatusBadgeModifier(tracking.status)}`}
+                >
                   {tracking.statusLabel || tracking.status.replace(/_/g, ' ')}
                 </span>
                 {tracking.updatedAt && (
-                  <p className="text-[11px] text-slate-500">Updated: {formatDateTime(tracking.updatedAt)}</p>
+                  <span className="merchant-track-result__updated">
+                    Updated: {formatDateTime(tracking.updatedAt)}
+                  </span>
                 )}
+                <div className="merchant-track-result__actions">
+                  <button
+                    type="button"
+                    onClick={() => refetch()}
+                    className="merchant-action-chip"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Refresh</span>
+                  </button>
+                  {matchedOrder && (
+                    <Link
+                      href={`/merchant/orders/${matchedOrder.id}`}
+                      className="merchant-action-chip merchant-action-chip--primary"
+                    >
+                      <span>View Order Details</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Route Info */}
-            {(tracking.origin || tracking.destination) && (
-              <div className="mt-4 flex items-center gap-3 text-xs text-slate-400">
-                {tracking.origin && (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="h-3 w-3 text-indigo-400" />
-                    {tracking.origin}
-                  </span>
-                )}
-                {tracking.origin && tracking.destination && (
-                  <ArrowRight className="h-3 w-3 text-slate-600 shrink-0" />
-                )}
-                {tracking.destination && (
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="h-3 w-3 text-emerald-400" />
-                    {tracking.destination}
-                  </span>
-                )}
-                {tracking.distanceKm && (
-                  <span className="ml-auto text-slate-500">{tracking.distanceKm} km</span>
-                )}
+            {/* 5-Stage Progress Stepper or Exception Notice */}
+            {isException ? (
+              <div className="merchant-track-exception-notice" role="status">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>
+                  Shipment exception reported:{' '}
+                  <strong>{tracking.statusLabel || tracking.status.replace(/_/g, ' ')}</strong>.
+                  Check the delivery timeline below for latest hub updates.
+                </span>
               </div>
-            )}
-
-            {tracking.estimatedDelivery && (
-              <div className="mt-3 p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center gap-2 text-xs">
-                <Clock className="h-3.5 w-3.5 text-indigo-400" />
-                <span className="text-indigo-300 font-semibold">Estimated Delivery:</span>
-                <span className="text-slate-300">{tracking.estimatedDelivery}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Tracking Timeline */}
-          {Array.isArray(tracking.events) && tracking.events.length > 0 && (
-            <div className="rounded-xl bg-[#0c1829] border border-white/10 p-5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2 mb-5">
-                <Clock className="h-3.5 w-3.5" />
-                Delivery Timeline
-              </h2>
-              <ol className="relative border-l border-white/10 ml-2 space-y-5">
-                {[...tracking.events].reverse().map((event, idx) => {
-                  const isFirst = idx === 0;
+            ) : (
+              <div className="merchant-track-stepper" aria-label="Delivery progress">
+                {PROGRESS_STAGES.map((stageLabel, idx) => {
+                  const isDone = idx < activeStage || (idx === 4 && activeStage === 4);
+                  const isCurrent = idx === activeStage && activeStage < 4;
+                  const stateCls = isCurrent
+                    ? 'merchant-track-step--current'
+                    : isDone
+                      ? 'merchant-track-step--done'
+                      : '';
                   return (
-                    <li key={idx} className="ml-5">
-                      <span
-                        className={`absolute -left-[9px] flex items-center justify-center w-4 h-4 rounded-full border ${
-                          isFirst ? 'bg-indigo-600 border-indigo-400' : 'bg-slate-700 border-slate-600'
-                        }`}
-                      >
-                        {isFirst ? (
-                          <CheckCircle2 className="h-2.5 w-2.5 text-white" />
-                        ) : (
-                          <div className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-                        )}
+                    <div key={stageLabel} className={`merchant-track-step ${stateCls}`}>
+                      <span className="merchant-track-step__node">
+                        {isDone ? <Check className="h-3.5 w-3.5" /> : idx + 1}
                       </span>
-                      <div>
-                        <p className={`text-xs font-bold ${isFirst ? 'text-indigo-300' : 'text-slate-300'}`}>
-                          {event.statusLabel || event.status.replace(/_/g, ' ')}
-                        </p>
+                      <span className="merchant-track-step__label">{stageLabel}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Route & Hub Summary */}
+            {(tracking.origin || tracking.destination) && (
+              <div className="merchant-track-route-grid">
+                <div className="merchant-track-route-node">
+                  <div className="merchant-track-route-node__icon merchant-track-route-node__icon--origin">
+                    <MapPin className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="merchant-track-route-node__label">Origin</span>
+                    <span className="merchant-track-route-node__val">
+                      {tracking.origin || 'Origin Location'}
+                    </span>
+                    {tracking.branch && (
+                      <span className="merchant-track-route-node__sub">
+                        Hub: {tracking.branch}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="merchant-track-route-mid">
+                  <ArrowRight className="h-4 w-4" />
+                  {tracking.distanceKm != null && Number(tracking.distanceKm) > 0 && (
+                    <span className="merchant-track-route-dist">{tracking.distanceKm} km</span>
+                  )}
+                </div>
+
+                <div className="merchant-track-route-node">
+                  <div className="merchant-track-route-node__icon merchant-track-route-node__icon--dest">
+                    <MapPin className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <span className="merchant-track-route-node__label">Destination</span>
+                    <span className="merchant-track-route-node__val">
+                      {tracking.destination || 'Destination Location'}
+                    </span>
+                    {tracking.destinationBranch && (
+                      <span className="merchant-track-route-node__sub">
+                        Hub: {tracking.destinationBranch}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Estimated Delivery Callout */}
+            {tracking.estimatedDelivery && (
+              <div className="merchant-track-eta">
+                <Clock className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Estimated Delivery:</strong> {tracking.estimatedDelivery}
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Chronological Timeline Card */}
+          <section className="merchant-track-timeline-card" aria-label="Delivery milestone events">
+            <div className="merchant-track-timeline__header">
+              <h2 className="merchant-track-timeline__title">
+                <Clock className="h-4 w-4 text-blue-600" />
+                <span>Delivery Timeline</span>
+              </h2>
+              <span className="merchant-track-timeline__count">
+                {Array.isArray(tracking.events) ? tracking.events.length : 0}{' '}
+                {Array.isArray(tracking.events) && tracking.events.length === 1
+                  ? 'event'
+                  : 'events'}
+              </span>
+            </div>
+
+            {Array.isArray(tracking.events) && tracking.events.length > 0 ? (
+              <ol className="merchant-track-timeline">
+                {[...tracking.events].reverse().map((event, idx) => {
+                  const isLatest = idx === 0;
+                  return (
+                    <li
+                      key={`${event.status}-${event.timestamp || idx}`}
+                      className={`merchant-track-event ${
+                        isLatest ? 'merchant-track-event--latest' : ''
+                      }`}
+                    >
+                      <div className="merchant-track-event__rail">
+                        <span className="merchant-track-event__dot">
+                          {isLatest ? (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <span className="merchant-track-event__inner-dot" />
+                          )}
+                        </span>
+                      </div>
+                      <div className="merchant-track-event__body">
+                        <div className="merchant-track-event__head">
+                          <span className="merchant-track-event__title">
+                            {event.statusLabel || event.status.replace(/_/g, ' ')}
+                          </span>
+                          {event.timestamp && (
+                            <span className="merchant-track-event__time">
+                              {formatDateTime(event.timestamp)}
+                            </span>
+                          )}
+                        </div>
                         {event.location && (
-                          <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                            <MapPin className="h-2.5 w-2.5" />
-                            {event.location}
-                          </p>
+                          <div className="merchant-track-event__location">
+                            <MapPin className="h-3 w-3" />
+                            <span>{event.location}</span>
+                          </div>
                         )}
                         {event.description && (
-                          <p className="text-[11px] text-slate-500 mt-0.5">{event.description}</p>
-                        )}
-                        {event.timestamp && (
-                          <p className="text-[11px] text-slate-600 mt-1">{formatDateTime(event.timestamp)}</p>
+                          <p className="merchant-track-event__desc">{event.description}</p>
                         )}
                       </div>
                     </li>
                   );
                 })}
               </ol>
-            </div>
-          )}
+            ) : (
+              <div className="merchant-state-panel">
+                <div className="merchant-state-panel__icon">
+                  <Package className="h-6 w-6" />
+                </div>
+                <h3 className="merchant-state-panel__title">No Scan Events Recorded Yet</h3>
+                <p className="merchant-state-panel__desc">
+                  Tracking milestones will appear here as soon as the parcel is scanned by our
+                  courier or origin hub.
+                </p>
+              </div>
+            )}
+          </section>
 
-          {(!tracking.events || tracking.events.length === 0) && (
-            <div className="rounded-xl bg-[#0c1829] border border-white/10 p-8 text-center space-y-2">
-              <Package className="h-7 w-7 text-slate-600 mx-auto" />
-              <p className="text-xs text-slate-500">No tracking events available yet.</p>
-            </div>
+          {/* Compact Recent Shipments Switcher */}
+          {recentOrders.length > 0 && (
+            <section className="merchant-track-recent" aria-label="Switch tracked shipment">
+              <div className="merchant-track-recent__head">
+                <h2 className="merchant-track-recent__title">
+                  <Package className="h-4 w-4 text-blue-600" />
+                  <span>Your Recent Shipments</span>
+                </h2>
+                <Link href="/merchant/orders" className="merchant-track-recent__link">
+                  View All Orders →
+                </Link>
+              </div>
+              <div className="merchant-track-recent__list">
+                {recentOrders.map((order) => {
+                  const isCurrent =
+                    (order.trackingNumber || '').toUpperCase() ===
+                    tracking.trackingNumber.toUpperCase();
+                  return (
+                    <button
+                      key={order.id}
+                      type="button"
+                      onClick={() => selectTrackingNumber(order.trackingNumber)}
+                      className={`merchant-track-recent__item ${
+                        isCurrent ? 'merchant-track-recent__item--active' : ''
+                      }`}
+                    >
+                      <div className="merchant-track-recent__item-left">
+                        <span className="merchant-track-recent__code">{order.trackingNumber}</span>
+                        <span className="merchant-track-recent__meta">
+                          {order.dropoffContactName || 'Recipient'} ·{' '}
+                          {order.dropoffCity || 'Destination'} · {formatShortDate(order.createdAt)}
+                        </span>
+                      </div>
+                      <div className="merchant-track-recent__item-right">
+                        <span
+                          className={`merchant-status-badge ${getStatusBadgeModifier(order.status)}`}
+                        >
+                          {(order.statusLabel || order.status || '').replace(/_/g, ' ')}
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-slate-400" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           )}
-        </div>
+        </>
       )}
     </div>
   );
@@ -252,11 +617,18 @@ function TrackingContent() {
 
 export default function MerchantTrackingPage() {
   return (
-    <Suspense fallback={
-      <div className="max-w-3xl mx-auto py-16 text-center">
-        <RefreshCw className="h-6 w-6 text-slate-500 mx-auto animate-spin" />
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="merchant-track-page">
+          <div className="merchant-surface-card merchant-state-panel">
+            <div className="merchant-state-panel__icon">
+              <RefreshCw className="h-6 w-6 animate-spin" />
+            </div>
+            <h2 className="merchant-state-panel__title">Loading Tracking Workspace…</h2>
+          </div>
+        </div>
+      }
+    >
       <TrackingContent />
     </Suspense>
   );

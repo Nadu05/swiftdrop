@@ -3,8 +3,10 @@ package com.swiftdrop.organization.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swiftdrop.organization.config.SecurityConfig;
 import com.swiftdrop.organization.dto.*;
+import com.swiftdrop.organization.entity.MerchantDocument;
 import com.swiftdrop.organization.exception.GlobalExceptionHandler;
 import com.swiftdrop.organization.security.OrganizationJwtService;
+import com.swiftdrop.organization.security.OrganizationUserPrincipal;
 import com.swiftdrop.organization.service.MerchantApplicationService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,9 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -20,8 +25,11 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -175,6 +183,100 @@ class MerchantApplicationControllerTest {
 
         mockMvc.perform(get("/merchants/applications/APP-2026-0812"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /merchants/applications/my should pass userId, organizationId and email to findMyApplications")
+    void shouldReturnMyApplicationsUsingOrganizationFallback() throws Exception {
+        OrganizationUserPrincipal principal = new OrganizationUserPrincipal(
+                "uuid-merchant-0812",
+                "merchant@swiftdrop.lk",
+                List.of("MERCHANT"),
+                1L,
+                "APP-2026-0812"
+        );
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                principal,
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_MERCHANT"))
+        );
+
+        when(merchantApplicationService.findMyApplications("uuid-merchant-0812", "APP-2026-0812", "merchant@swiftdrop.lk"))
+                .thenReturn(List.of(sampleResponse("APPROVED")));
+
+        mockMvc.perform(get("/merchants/applications/my").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("APP-2026-0812"))
+                .andExpect(jsonPath("$[0].status").value("APPROVED"));
+    }
+
+    @Test
+    @WithMockUser(username = "other@swiftdrop.lk", roles = {"CUSTOMER"})
+    @DisplayName("POST /merchants/applications/{id}/documents should return 403 for non-owner user")
+    void shouldDenyDocumentUploadForNonOwner() throws Exception {
+        when(merchantApplicationService.findByIdOrCode("APP-2026-0812"))
+                .thenReturn(sampleResponse("PENDING"));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "br.pdf", "application/pdf", "pdf-bytes".getBytes()
+        );
+
+        mockMvc.perform(multipart("/merchants/applications/APP-2026-0812/documents").file(file))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "other@swiftdrop.lk", roles = {"CUSTOMER"})
+    @DisplayName("GET /merchants/applications/{id}/documents/{docId}/download should return 403 for non-owner user")
+    void shouldDenyDocumentDownloadForNonOwner() throws Exception {
+        when(merchantApplicationService.findByIdOrCode("APP-2026-0812"))
+                .thenReturn(sampleResponse("PENDING"));
+
+        mockMvc.perform(get("/merchants/applications/APP-2026-0812/documents/1/download"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("GET /merchants/applications/{id} should return 200 when applicantUserId matches even if login email differs from contactPerson.email")
+    void shouldAllowViewingOwnApplicationByApplicantUserId() throws Exception {
+        MerchantApplicationResponse app = sampleResponse("PENDING");
+        app.setApplicantUserId("usr-owner-77");
+        app.setApplicantEmail("login@ceylonorganic.lk");
+        when(merchantApplicationService.findByIdOrCode("APP-2026-0812")).thenReturn(app);
+
+        OrganizationUserPrincipal principal = new OrganizationUserPrincipal(
+                "usr-owner-77",
+                "different-login@ceylonorganic.lk",
+                List.of("CUSTOMER")
+        );
+        UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
+                principal,
+                null,
+                List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))
+        );
+
+        mockMvc.perform(get("/merchants/applications/APP-2026-0812").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("APP-2026-0812"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin@swiftdrop.lk", roles = {"ADMIN"})
+    @DisplayName("GET /merchants/applications/{id}/documents/{docId}/download should return 200 for ADMIN")
+    void shouldAllowDocumentDownloadForAdmin() throws Exception {
+        MerchantDocument doc = new MerchantDocument();
+        doc.setFileName("br.pdf");
+        doc.setContentType("application/pdf");
+        doc.setContent("pdf-bytes".getBytes());
+
+        when(merchantApplicationService.findByIdOrCode("APP-2026-0812"))
+                .thenReturn(sampleResponse("APPROVED"));
+        when(merchantApplicationService.downloadDocument("APP-2026-0812", 1L))
+                .thenReturn(doc);
+
+        mockMvc.perform(get("/merchants/applications/APP-2026-0812/documents/1/download"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
     }
 }
 

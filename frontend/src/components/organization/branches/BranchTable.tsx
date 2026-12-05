@@ -226,7 +226,6 @@ export default function BranchTable({
                           aria-label={`View details for ${branch.name}`}
                           title="View branch details"
                         >
-                          <Eye size={14} aria-hidden="true" />
                           <span>View</span>
                         </Link>
 
@@ -237,7 +236,6 @@ export default function BranchTable({
                             aria-label={`Edit ${branch.name}`}
                             title="Edit branch"
                           >
-                            <Pencil size={14} aria-hidden="true" />
                             <span>Edit</span>
                           </Link>
                         )}
@@ -254,7 +252,6 @@ export default function BranchTable({
                             aria-label={`${isActive ? 'Deactivate' : 'Activate'} ${branch.name}`}
                             title={isActive ? 'Deactivate branch' : 'Activate branch'}
                           >
-                            <Power size={14} aria-hidden="true" />
                             <span>{isActive ? 'Deactivate' : 'Activate'}</span>
                           </button>
                         )}

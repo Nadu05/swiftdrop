@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { resetPasswordSchema, type ResetPasswordFormValues } from '@/schema/user.schema';
 import { useResetPassword } from '@/hooks/api/use-password';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { getApiErrorMessage } from '@/api/services/auth.api';
 import { Box, Lock, Eye, EyeOff, AlertCircle, Check, X, Loader2, KeyRound, ArrowLeft } from 'lucide-react';
 
@@ -110,21 +111,7 @@ function ResetPasswordForm() {
 
       {/* Brand */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-        <div
-          style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '10px',
-            background: 'linear-gradient(135deg, #1d68ed 0%, #2563eb 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(37, 99, 235, 0.35)',
-            flexShrink: 0,
-          }}
-        >
-          <Box size={22} color="#fff" />
-        </div>
+        <SwiftDropLogo size={40} borderRadius={10} />
         <div>
           <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', lineHeight: 1.15 }}>
             Swift<span style={{ color: '#2563eb' }}>Drop</span>

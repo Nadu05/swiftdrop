@@ -2,16 +2,16 @@
 @import './design-system.css';
 
 :root {
-  --bg-primary: #0a0e1a;
-  --bg-secondary: #0f172a;
-  --bg-card: rgba(17, 24, 39, 0.75);
-  --bg-card-hover: rgba(30, 41, 59, 0.85);
-  --border-color: rgba(59, 130, 246, 0.15);
-  --border-highlight: rgba(96, 165, 250, 0.4);
+  --bg-primary: var(--sd-brand-navy);
+  --bg-secondary: var(--sd-brand-navy-alt);
+  --bg-card: rgba(12, 26, 48, 0.85);
+  --bg-card-hover: rgba(18, 37, 68, 0.9);
+  --border-color: rgba(56, 189, 248, 0.16);
+  --border-highlight: rgba(56, 189, 248, 0.4);
 
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
-  --primary-glow: rgba(59, 130, 246, 0.35);
+  --primary: var(--sd-brand-primary);
+  --primary-hover: var(--sd-brand-primary-hover);
+  --primary-glow: var(--sd-brand-glow);
 
   --accent-cyan: #06b6d4;
   --accent-indigo: #6366f1;
@@ -348,22 +348,22 @@ pre {
   --ds-text-muted: #64748b;
   --ds-text-dim: #94a3b8;
   --ds-hover-bg: #f1f5f9;
-  --ds-active-bg: #eff6ff;
-  --ds-active-text: var(--primary-hover);
-  --ds-accent: #2563eb;
+  --ds-active-bg: var(--sd-brand-tint-light);
+  --ds-active-text: var(--sd-brand-primary);
+  --ds-accent: var(--sd-brand-primary);
   --ds-teal: #14b8a6;
-  --ds-focus-ring: 0 0 0 3px rgba(59, 130, 246, 0.35);
-  --ds-drawer-shadow: 0 10px 40px rgba(15, 23, 42, 0.25);
+  --ds-focus-ring: 0 0 0 3px rgba(29, 104, 237, 0.28);
+  --ds-drawer-shadow: 0 10px 40px rgba(7, 16, 30, 0.28);
   --ds-transition: 0.25s ease;
 
   /* Dark Midnight Navy Sidebar Palette */
-  --ds-sb-bg: #132238;
+  --ds-sb-bg: var(--sd-brand-navy);
   --ds-sb-border: rgba(255, 255, 255, 0.08);
   --ds-sb-text: #cbd5e1;
-  --ds-sb-text-dim: rgba(148, 163, 184, 0.65);
+  --ds-sb-text-dim: rgba(148, 163, 184, 0.7);
   --ds-sb-hover-bg: rgba(255, 255, 255, 0.06);
-  --ds-sb-active-bg: rgba(59, 130, 246, 0.2);
-  --ds-sb-active-border: rgba(96, 165, 250, 0.2);
+  --ds-sb-active-bg: var(--sd-brand-primary);
+  --ds-sb-active-border: transparent;
 
   min-height: 100vh;
   min-height: 100dvh;
@@ -3458,11 +3458,11 @@ body.dispatcher-scroll-lock {
 .org-shell {
   --org-sidebar-width: 248px;
   --org-sidebar-rail-width: 72px;
-  --org-sidebar-bg: #142947;
-  --org-sidebar-border: #1e375d;
+  --org-sidebar-bg: var(--sd-brand-navy);
+  --org-sidebar-border: rgba(255, 255, 255, 0.08);
   --org-sidebar-text: #cbd5e1;
   --org-sidebar-text-muted: #64748b;
-  --org-sidebar-active-bg: rgba(41, 99, 240, 0.24);
+  --org-sidebar-active-bg: var(--sd-brand-primary);
   --org-sidebar-hover-bg: rgba(255, 255, 255, 0.06);
 
   --org-bg: #F5F7FC;
@@ -3473,11 +3473,11 @@ body.dispatcher-scroll-lock {
   --org-text: #1A263B;
   --org-text-secondary: #334155;
   --org-text-muted: #64748b;
-  --org-primary: #2963F0;
-  --org-primary-hover: #1d4ed8;
-  --org-pill-active-bg: #e0ebff;
-  --org-pill-active-text: #1e3a8a;
-  --org-focus-ring: 0 0 0 3px rgba(41, 99, 240, 0.3);
+  --org-primary: var(--sd-brand-primary);
+  --org-primary-hover: var(--sd-brand-primary-hover);
+  --org-pill-active-bg: var(--sd-brand-tint-light);
+  --org-pill-active-text: var(--sd-brand-primary);
+  --org-focus-ring: 0 0 0 3px rgba(29, 104, 237, 0.28);
   --org-transition: 0.22s ease;
 
   /* Compatibility aliases for shared dispatcher components rendered in Organization shell */
@@ -4055,7 +4055,8 @@ body.org-scroll-lock {
 .org-summary-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 0.85rem;
   padding: 1.15rem 1.25rem;
   background: var(--org-surface);
@@ -4069,6 +4070,7 @@ body.org-scroll-lock {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+  width: 100%;
 }
 
 .org-summary-card__info {
@@ -4122,6 +4124,7 @@ body.org-scroll-lock {
 }
 
 .org-summary-card__bottom {
+  width: 100%;
   padding-top: 0.65rem;
   border-top: 1px solid #f1f5f9;
 }
@@ -4540,8 +4543,11 @@ body.org-scroll-lock {
 .org-action-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
-  padding: 0.35rem 0.62rem;
+  min-width: 92px;
+  height: 32px;
+  padding: 0 0.75rem;
   border-radius: 7px;
   border: 1px solid var(--org-border);
   background: #ffffff;

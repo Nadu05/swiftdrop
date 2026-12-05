@@ -32,8 +32,10 @@ export interface CourierProfile {
   vehiclePlate: string;
   branchName: string;
   zone: string;
-  rating: number;
-  maxCapacity: number;
+  /** null when the courier has not been rated yet */
+  rating: number | null;
+  /** null when Dispatch has not set a capacity for this courier */
+  maxCapacity: number | null;
   status: CourierAvailabilityStatus;
   activeDeliveries?: number;
   completedToday?: number;
@@ -53,6 +55,8 @@ export interface CourierJob {
   assignmentId: string;
   jobCode?: string;
   taskType?: 'PICKUP' | 'DELIVERY';
+  batchId?: string;
+  batchCode?: string;
   orderId: string;
   trackingNumber: string;
   status: CourierJobStatus;
@@ -71,8 +75,9 @@ export interface CourierJob {
     handlingNotes?: string;
   };
   distanceKm: number;
-  payoutLkr: number;
-  assignedAt: string; // ISO
+  /** Courier's payout for this job; null when Dispatch does not provide one */
+  payoutLkr: number | null;
+  assignedAt?: string; // ISO
   pickedUpAt?: string; // ISO
   completedAt?: string; // ISO, set when DELIVERED or FAILED
   attemptCount?: number;

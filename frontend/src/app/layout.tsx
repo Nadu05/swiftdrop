@@ -6,6 +6,11 @@ import Providers from './providers';
 export const metadata: Metadata = {
   title: 'SwiftDrop — Microservices Delivery Management Platform',
   description: 'Enterprise delivery management microservices platform for centralized operations, dispatching, and tracking.',
+  icons: {
+    icon: '/swiftdrop_logo.jpeg',
+    shortcut: '/swiftdrop_logo.jpeg',
+    apple: '/swiftdrop_logo.jpeg',
+  },
 };
 
 /**

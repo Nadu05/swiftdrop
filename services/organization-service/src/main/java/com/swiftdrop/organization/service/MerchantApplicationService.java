@@ -21,8 +21,10 @@ import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -182,6 +184,35 @@ public class MerchantApplicationService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<MerchantApplicationResponse> findMyApplications(
+            String applicantUserId,
+            String organizationId,
+            String applicantEmail) {
+        Map<Long, MerchantApplication> results = new LinkedHashMap<>();
+
+        if (organizationId != null && !organizationId.isBlank()) {
+            applicationRepository.findByApplicationCodeIgnoreCase(organizationId.trim())
+                    .ifPresent(app -> results.put(app.getId(), app));
+        }
+
+        if (applicantUserId != null && !applicantUserId.isBlank()) {
+            for (MerchantApplication app : applicationRepository
+                    .findByApplicantUserIdOrderBySubmittedAtDesc(applicantUserId.trim())) {
+                results.putIfAbsent(app.getId(), app);
+            }
+        }
+
+        if (results.isEmpty() && applicantEmail != null && !applicantEmail.isBlank()) {
+            for (MerchantApplication app : applicationRepository
+                    .findByApplicantEmailIgnoreCaseOrderBySubmittedAtDesc(applicantEmail.trim())) {
+                results.putIfAbsent(app.getId(), app);
+            }
+        }
+
+        return results.values().stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)

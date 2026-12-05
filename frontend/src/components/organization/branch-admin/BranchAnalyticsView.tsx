@@ -253,26 +253,6 @@ export default function BranchAnalyticsView() {
             Branch Administration / Performance &amp; Telemetry
           </p>
           <h1 className="org-page-header__title">Branch Reports &amp; Analytics</h1>
-          <p className="org-page-header__subtitle">
-            Operational analytics for{' '}
-            {branch ? `${branch.name} (${branch.code})` : `Branch #${effectiveBranchId}`}{' '}
-            derived from live branch orders, pickup tasks, and delivery jobs.
-          </p>
-        </div>
-
-        <div className="org-page-header__actions">
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadAnalyticsData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Analytics'}</span>
-          </button>
         </div>
       </header>
 

@@ -10,6 +10,9 @@ public class DeliveryJobDto {
     private String assignmentId;
     private String orderId;
     private String trackingNumber;
+    private String taskType;
+    private String batchId;
+    private String batchCode;
     private String status;
     private String priority;
     private Long branchId;
@@ -644,6 +647,30 @@ public class DeliveryJobDto {
 
     public void setAttempts(List<AttemptRecordDto> attempts) {
         this.attempts = attempts;
+    }
+
+    public String getTaskType() {
+        return taskType;
+    }
+
+    public void setTaskType(String taskType) {
+        this.taskType = taskType;
+    }
+
+    public String getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(String batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

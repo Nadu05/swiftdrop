@@ -9,23 +9,40 @@ import { useUserProfile, useUpdateProfile } from '@/hooks/api/use-user';
 import { getApiErrorMessage } from '@/api/services/auth.api';
 import {
   AlertCircle,
+  ArrowRight,
   Building2,
   Calendar,
   Check,
   CheckCircle2,
+  Copy,
+  KeyRound,
   Loader2,
   Mail,
   Phone,
+  RefreshCw,
+  RotateCcw,
   Save,
   Settings,
   ShieldCheck,
   User as UserIcon,
 } from 'lucide-react';
 
+function formatMemberDate(dateStr?: string): string {
+  if (!dateStr) return '—';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
 export default function MerchantUserProfilePage() {
-  const { data: profile, isLoading, error: fetchError } = useUserProfile();
+  const { data: profile, isLoading, isFetching, error: fetchError, refetch } = useUserProfile();
   const updateMutation = useUpdateProfile();
 
+  const [copiedUserId, setCopiedUserId] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -64,14 +81,37 @@ export default function MerchantUserProfilePage() {
     }
   };
 
+  const handleDiscardChanges = () => {
+    if (!profile) return;
+    setStatusMessage(null);
+    reset({
+      fullName: profile.fullName || '',
+      phone: profile.phone || '',
+    });
+  };
+
+  const handleCopyUserId = async (userId: string) => {
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(userId);
+      setCopiedUserId(true);
+      setTimeout(() => setCopiedUserId(false), 1800);
+    } catch {
+      // Ignore clipboard failures without showing false confirmation
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className="max-w-4xl mx-auto py-16">
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs">
-          <Loader2 className="h-7 w-7 text-blue-600 mx-auto animate-spin" />
-          <p className="text-sm font-semibold text-slate-900 mt-3">Loading user profile…</p>
-          <p className="text-xs text-slate-500 mt-1">
-            Fetching your account identity from Identity Service
+      <div className="merchant-profile-page">
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon">
+            <Loader2 className="h-6 w-6 animate-spin" />
+          </div>
+          <h2 className="merchant-state-panel__title">Loading Account Profile…</h2>
+          <p className="merchant-state-panel__desc">
+            Fetching your account identity, contact phone, and assigned platform roles from
+            Identity Service.
           </p>
         </div>
       </div>
@@ -80,112 +120,122 @@ export default function MerchantUserProfilePage() {
 
   if (fetchError || !profile) {
     return (
-      <div className="max-w-4xl mx-auto py-12">
-        <div className="bg-white border border-rose-200 rounded-2xl p-8 shadow-xs">
-          <div className="flex items-center gap-3 text-rose-700">
-            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center shrink-0">
-              <AlertCircle className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Failed to load profile</h2>
-              <p className="text-sm text-slate-600 mt-0.5">{getApiErrorMessage(fetchError)}</p>
-            </div>
+      <div className="merchant-profile-page">
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon merchant-state-panel__icon--warning">
+            <AlertCircle className="h-6 w-6" />
           </div>
+          <h2 className="merchant-state-panel__title">Failed to Load Account Profile</h2>
+          <p className="merchant-state-panel__desc">{getApiErrorMessage(fetchError)}</p>
+          <button type="button" onClick={() => refetch()} className="merchant-primary-btn">
+            <RefreshCw className="h-4 w-4" />
+            <span>Try Again</span>
+          </button>
         </div>
       </div>
     );
   }
 
   const isPending = isSubmitting || updateMutation.isPending;
-  const initials = (profile.fullName || 'MP')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('');
+  const initials =
+    (profile.fullName || 'MP')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || '')
+      .join('') || 'MP';
+
+  const accountStatusUpper = (profile.accountStatus || '').toUpperCase();
 
   return (
-    <div className="dispatcher-overview max-w-4xl mx-auto">
+    <div className="merchant-profile-page">
       {/* Page Header */}
-      <header className="dispatcher-overview__header">
-        <div className="dispatcher-overview__title-group">
-          <h1 className="dispatcher-overview__title">User Profile</h1>
-          <p className="dispatcher-overview__subtitle">
+      <header className="merchant-page-header">
+        <div className="merchant-page-header__title-group">
+          <h1 className="merchant-page-header__title">Account Profile</h1>
+          <p className="merchant-page-header__subtitle">
             Manage your personal account information, contact phone, and assigned platform roles.
           </p>
         </div>
 
-        <div className="dispatcher-overview__actions">
-          <Link href="/merchant/profile/business" className="dispatcher-overview__refresh-btn">
+        <div className="merchant-page-header__actions">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="merchant-secondary-btn"
+          >
+            <RefreshCw
+              size={15}
+              className={isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            <span>{isFetching ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+          <Link href="/merchant/profile/business" className="merchant-secondary-btn">
             <Building2 size={15} aria-hidden="true" />
             <span>Business Profile</span>
           </Link>
-          <Link href="/merchant/settings" className="dispatcher-overview__refresh-btn">
+          <Link href="/merchant/settings" className="merchant-secondary-btn">
             <Settings size={15} aria-hidden="true" />
             <span>Account Settings</span>
           </Link>
         </div>
       </header>
 
-      {/* Profile Hero Overview Card (matching Customer Dashboard Hero Card) */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-full bg-blue-50 border border-blue-200 text-blue-700 font-extrabold text-xl flex items-center justify-center shrink-0 shadow-xs">
+      {/* Hero Overview Card */}
+      <section className="merchant-biz-hero" aria-label="Account summary">
+        <div className="merchant-biz-hero__left">
+          <div className="merchant-biz-avatar" aria-hidden="true">
             {initials}
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+          <div className="merchant-biz-hero__info">
+            <div className="merchant-biz-hero__badges">
               <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                  profile.accountStatus === 'ACTIVE'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                className={`merchant-biz-status ${
+                  accountStatusUpper === 'ACTIVE'
+                    ? 'merchant-biz-status--approved'
+                    : 'merchant-biz-status--danger'
                 }`}
               >
-                {profile.accountStatus}
+                {accountStatusUpper || 'UNKNOWN'}
               </span>
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                className={`merchant-biz-status ${
                   profile.emailVerified
-                    ? 'bg-sky-50 text-sky-700 border-sky-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                    ? 'merchant-biz-status--info'
+                    : 'merchant-biz-status--pending'
                 }`}
               >
                 {profile.emailVerified ? (
                   <>
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Email Verified
+                    <span>Email Verified</span>
                   </>
                 ) : (
                   <>
                     <AlertCircle className="h-3.5 w-3.5" />
-                    Email Unverified
+                    <span>Email Unverified</span>
                   </>
                 )}
               </span>
             </div>
 
-            <h2 className="text-xl font-extrabold text-slate-900 truncate">{profile.fullName}</h2>
-            <p className="text-sm text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
-              <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">{profile.email}</span>
+            <h2 className="merchant-biz-hero__name">{profile.fullName}</h2>
+            <p className="merchant-profile-email">
+              <Mail className="h-3.5 w-3.5 shrink-0" />
+              <span className="merchant-profile-email__text">{profile.email}</span>
             </p>
           </div>
         </div>
 
-        {/* Assigned Roles */}
-        <div className="flex flex-col md:items-end gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            Assigned Roles
-          </span>
-          <div className="flex flex-wrap gap-1.5 md:justify-end">
+        <div className="merchant-profile-roles">
+          <span className="merchant-profile-roles__label">Assigned Roles</span>
+          <div className="merchant-profile-roles__list">
             {profile.roles?.map((role) => (
-              <span
-                key={role}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold"
-              >
+              <span key={role} className="merchant-profile-role-pill">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {role}
+                <span>{role}</span>
               </span>
             ))}
           </div>
@@ -196,167 +246,238 @@ export default function MerchantUserProfilePage() {
       {statusMessage && (
         <div
           role="alert"
-          className={`rounded-xl px-4 py-3.5 text-sm font-medium flex items-center gap-2.5 border ${
+          className={`merchant-biz-banner ${
             statusMessage.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
+              ? 'merchant-biz-banner--success'
+              : 'merchant-biz-banner--error'
           }`}
         >
           {statusMessage.type === 'success' ? (
-            <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+            <Check className="h-4 w-4 shrink-0" />
           ) : (
-            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+            <AlertCircle className="h-4 w-4 shrink-0" />
           )}
           <span>{statusMessage.text}</span>
         </div>
       )}
 
       {/* Personal Details Form Card */}
-      <section className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-        <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
-          <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
-            <UserIcon className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Personal Details</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Keep your personal contact details accurate for delivery and security alerts
-            </p>
+      <section className="merchant-biz-card" aria-label="Personal account details">
+        <div className="merchant-biz-card__header">
+          <div className="merchant-biz-card__header-left">
+            <div className="merchant-biz-card__icon merchant-biz-card__icon--blue">
+              <UserIcon className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="merchant-biz-card__title">Personal Details</h2>
+              <p className="merchant-biz-card__subtitle">
+                Keep your personal contact details accurate for delivery and security alerts
+              </p>
+            </div>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <form onSubmit={handleSubmit(onSubmit)} className="merchant-profile-form" noValidate>
+          <div className="merchant-form-grid">
             {/* Full Name */}
-            <div className="sm:col-span-2">
-              <label
-                htmlFor="fullName"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Full Name
+            <div className="merchant-form-field merchant-form-field--full">
+              <label htmlFor="fullName" className="merchant-form-label">
+                <span>Full Name</span>
+                <span className="merchant-form-label__req" aria-hidden="true">
+                  *
+                </span>
               </label>
-              <div className="relative">
-                <UserIcon className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="merchant-profile-input-wrap">
+                <UserIcon className="merchant-profile-input-icon h-4 w-4" aria-hidden="true" />
                 <input
                   id="fullName"
                   type="text"
                   {...register('fullName')}
                   placeholder="Your full name"
-                  className={`w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border ${
-                    errors.fullName
-                      ? 'border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-500/15'
-                      : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-600/15'
-                  } text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 transition-all`}
+                  aria-invalid={!!errors.fullName}
+                  className={`merchant-form-input merchant-form-input--with-icon ${
+                    errors.fullName ? 'merchant-form-input--error' : ''
+                  }`}
                 />
               </div>
               {errors.fullName && (
-                <p className="text-xs font-medium text-rose-600 mt-1.5">
-                  {errors.fullName.message}
+                <p className="merchant-form-error" role="alert">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{errors.fullName.message}</span>
                 </p>
               )}
             </div>
 
             {/* Email (Read-only) */}
-            <div>
-              <label
-                htmlFor="email"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Email Address{' '}
-                <span className="font-normal text-slate-400">(Managed via security)</span>
+            <div className="merchant-form-field">
+              <label htmlFor="email" className="merchant-form-label">
+                <span>Email Address</span>
+                <span className="merchant-form-label__opt">(Managed via security)</span>
               </label>
-              <div className="relative">
-                <Mail className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="merchant-profile-input-wrap">
+                <Mail className="merchant-profile-input-icon h-4 w-4" aria-hidden="true" />
                 <input
                   id="email"
                   type="email"
                   value={profile.email}
                   readOnly
                   disabled
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-500 cursor-not-allowed"
+                  className="merchant-form-input merchant-form-input--with-icon merchant-form-input--readonly"
                 />
               </div>
-              <p className="text-xs text-slate-500 mt-1.5">
+              <p className="merchant-form-hint">
                 Email address cannot be changed directly from profile.
               </p>
             </div>
 
             {/* Phone Number */}
-            <div>
-              <label
-                htmlFor="phone"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Phone Number
+            <div className="merchant-form-field">
+              <label htmlFor="phone" className="merchant-form-label">
+                <span>Phone Number</span>
+                <span className="merchant-form-label__req" aria-hidden="true">
+                  *
+                </span>
               </label>
-              <div className="relative">
-                <Phone className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="merchant-profile-input-wrap">
+                <Phone className="merchant-profile-input-icon h-4 w-4" aria-hidden="true" />
                 <input
                   id="phone"
                   type="tel"
                   {...register('phone')}
                   placeholder="+94 77 123 4567"
-                  className={`w-full h-11 pl-10 pr-3.5 rounded-xl bg-white border ${
-                    errors.phone
-                      ? 'border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-500/15'
-                      : 'border-slate-300 hover:border-slate-400 focus:border-blue-600 focus:ring-blue-600/15'
-                  } text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-4 transition-all`}
+                  aria-invalid={!!errors.phone}
+                  className={`merchant-form-input merchant-form-input--with-icon ${
+                    errors.phone ? 'merchant-form-input--error' : ''
+                  }`}
                 />
               </div>
               {errors.phone && (
-                <p className="text-xs font-medium text-rose-600 mt-1.5">{errors.phone.message}</p>
+                <p className="merchant-form-error" role="alert">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span>{errors.phone.message}</span>
+                </p>
               )}
             </div>
           </div>
 
           {/* Account Metadata Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="merchant-profile-meta-grid">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                Member Since
-              </span>
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 mt-1">
+              <span className="merchant-profile-meta__label">Member Since</span>
+              <div className="merchant-profile-meta__val">
                 <Calendar className="h-4 w-4 text-blue-600 shrink-0" />
-                <span>
-                  {new Date(profile.createdAt).toLocaleDateString(undefined, {
-                    year: 'numeric',
-                    month: 'short',
-                    day: 'numeric',
-                  })}
-                </span>
+                <span>{formatMemberDate(profile.createdAt)}</span>
               </div>
             </div>
+
             <div className="min-w-0">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                User ID
-              </span>
-              <span className="text-xs font-mono font-semibold text-slate-700 mt-1.5 block truncate">
-                {profile.userId}
-              </span>
+              <span className="merchant-profile-meta__label">User ID</span>
+              <div className="merchant-profile-meta__id-row">
+                <span className="merchant-profile-meta__id-code" title={profile.userId}>
+                  {profile.userId}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyUserId(profile.userId)}
+                  className="merchant-api-endpoint-copy"
+                  title="Copy User ID"
+                  aria-label="Copy User ID"
+                >
+                  {copiedUserId ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Submit Row */}
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
-            <button
-              type="submit"
-              disabled={isPending || !isDirty}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-sm font-semibold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Saving…</span>
-                </>
-              ) : (
-                <>
-                  <Save className="h-4 w-4" />
-                  <span>Save Changes</span>
-                </>
+          <div className="merchant-profile-form-footer">
+            {isDirty ? (
+              <span className="merchant-profile-dirty-note">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>You have unsaved changes</span>
+              </span>
+            ) : (
+              <span className="merchant-profile-clean-note">All personal details up to date</span>
+            )}
+
+            <div className="merchant-profile-footer-actions">
+              {isDirty && (
+                <button
+                  type="button"
+                  onClick={handleDiscardChanges}
+                  disabled={isPending}
+                  className="merchant-secondary-btn"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>Discard</span>
+                </button>
               )}
-            </button>
+              <button
+                type="submit"
+                disabled={isPending || !isDirty}
+                className="merchant-profile-save-btn"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Saving…</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    <span>Save Changes</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
+      </section>
+
+      {/* Quick Account Shortcuts */}
+      <section className="merchant-profile-links-grid" aria-label="Account management shortcuts">
+        <Link href="/merchant/profile/business" className="merchant-profile-link-card">
+          <div className="merchant-profile-link-card__icon merchant-profile-link-card__icon--blue">
+            <Building2 className="h-4 w-4" />
+          </div>
+          <div className="merchant-profile-link-card__body">
+            <span className="merchant-profile-link-card__title">Business Profile</span>
+            <span className="merchant-profile-link-card__desc">
+              Edit operating address &amp; documents
+            </span>
+          </div>
+          <ArrowRight className="merchant-profile-link-card__arrow h-4 w-4" />
+        </Link>
+
+        <Link href="/merchant/settings/security" className="merchant-profile-link-card">
+          <div className="merchant-profile-link-card__icon merchant-profile-link-card__icon--indigo">
+            <KeyRound className="h-4 w-4" />
+          </div>
+          <div className="merchant-profile-link-card__body">
+            <span className="merchant-profile-link-card__title">Password &amp; Security</span>
+            <span className="merchant-profile-link-card__desc">
+              Update login password &amp; safety settings
+            </span>
+          </div>
+          <ArrowRight className="merchant-profile-link-card__arrow h-4 w-4" />
+        </Link>
+
+        <Link href="/merchant/settings" className="merchant-profile-link-card">
+          <div className="merchant-profile-link-card__icon merchant-profile-link-card__icon--amber">
+            <Settings className="h-4 w-4" />
+          </div>
+          <div className="merchant-profile-link-card__body">
+            <span className="merchant-profile-link-card__title">Account Settings</span>
+            <span className="merchant-profile-link-card__desc">
+              Preferences &amp; session controls
+            </span>
+          </div>
+          <ArrowRight className="merchant-profile-link-card__arrow h-4 w-4" />
+        </Link>
       </section>
     </div>
   );

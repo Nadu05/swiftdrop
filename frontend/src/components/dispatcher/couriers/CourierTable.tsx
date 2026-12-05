@@ -135,7 +135,7 @@ export default function CourierTable({
                         </div>
                         <div className="dispatcher-cell-stack">
                           <span className="dispatcher-customer-name">{courier.name}</span>
-                          <span className="text-[11px] text-slate-500">{courier.zone.split(' - ')[0]}</span>
+                          <span className="text-xs text-slate-500">{courier.zone.split(' - ')[0]}</span>
                         </div>
                       </div>
                     </td>
@@ -143,16 +143,18 @@ export default function CourierTable({
                     {/* 3. Contact Number */}
                     <td>
                       <div className="dispatcher-cell-row">
-                        <a
-                          href={`tel:${courier.phone}`}
-                          className="dispatcher-courier-phone-btn"
-                          title={`Call ${courier.name}`}
-                          aria-label={`Call ${courier.name}`}
-                        >
-                          <Phone size={12} aria-hidden="true" />
-                        </a>
+                        {courier.phone && /\d/.test(courier.phone) && (
+                          <a
+                            href={`tel:${courier.phone}`}
+                            className="dispatcher-courier-phone-btn"
+                            title={`Call ${courier.name}`}
+                            aria-label={`Call ${courier.name}`}
+                          >
+                            <Phone size={12} aria-hidden="true" />
+                          </a>
+                        )}
                         <span className="text-xs text-slate-700 font-mono font-medium">
-                          {courier.phone}
+                          {courier.phone || '—'}
                         </span>
                       </div>
                     </td>
@@ -167,7 +169,7 @@ export default function CourierTable({
                           <span className="text-xs font-semibold text-slate-800">
                             {courier.vehicleType}
                           </span>
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-xs text-slate-400 font-mono">
                             {courier.vehiclePlate}
                           </span>
                         </div>
@@ -225,7 +227,7 @@ export default function CourierTable({
                         <span className="text-xs font-bold text-slate-900">
                           {courier.completedToday} today
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {courier.totalCompletedLifetime.toLocaleString()} total
                         </span>
                       </div>

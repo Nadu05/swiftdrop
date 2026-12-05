@@ -573,29 +573,11 @@ export default function BranchAdminDashboard() {
                 <Calendar className="h-3.5 w-3.5 text-[#60A5FA]" />
                 {currentFormattedDate}
               </span>
-              {lastUpdated && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5 text-[#60A5FA]" />
-                  Synced at {lastUpdated}
-                </span>
-              )}
             </div>
           </div>
 
           {/* Quick Actions */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleManualRefresh}
-              disabled={isLoading || isRefreshing}
-              className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
-              />
-              {isRefreshing ? 'Refreshing...' : 'Refresh Data'}
-            </button>
-
             <Link
               href="/organization/staff"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#1677E8] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#1265C5]"

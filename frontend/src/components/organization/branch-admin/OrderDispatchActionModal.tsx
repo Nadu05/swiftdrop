@@ -360,7 +360,7 @@ export function OrderDispatchActionModal({
             handoverNotes: notes.trim() || 'Dispatched from origin branch hub',
           });
         }
-      } catch {
+      } catch (manifestErr) {
         // If manifest departure requires a linehaul courier and none exist in this branch yet,
         // transition the authoritative order lifecycle to IN_TRANSIT directly so inter-branch flow is never blocked.
         if (departImmediately) {
@@ -371,6 +371,8 @@ export function OrderDispatchActionModal({
               notes.trim() ||
               `Dispatched to Inter-Branch Transport System (${vehicleType})`,
           });
+        } else {
+          throw manifestErr;
         }
       }
 

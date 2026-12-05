@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { DeliveryStatusItem } from './types';
 
 interface DeliveryStatusChartProps {

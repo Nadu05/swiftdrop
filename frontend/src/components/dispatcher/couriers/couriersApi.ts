@@ -1,4 +1,5 @@
-import { dispatchApi, type CourierProfileDto } from '@/api/services/dispatch.api';
+import type { CourierProfileDto } from '@/api/services/dispatch.api';
+import { normalizePriority } from '@/components/dispatcher/formatUtils';
 import type {
   CourierAssignmentRecord,
   CourierProfile,
@@ -25,12 +26,6 @@ function normalizeAssignedOrderStatus(value?: string): CourierAssignmentRecord['
   return 'Assigned';
 }
 
-function normalizePriority(value?: string): CourierAssignmentRecord['priority'] {
-  if (value === 'URGENT' || value === 'EXPRESS') return 'URGENT';
-  if (value === 'HIGH') return 'HIGH';
-  return 'NORMAL';
-}
-
 export function mapCourierProfileToFleetRecord(dto: CourierProfileDto): CourierProfile {
   return {
     id: String(dto.id || dto.courierCode),
@@ -46,9 +41,9 @@ export function mapCourierProfileToFleetRecord(dto: CourierProfileDto): CourierP
     maxCapacity: Number(dto.maxCapacity ?? 8),
     completedToday: Number(dto.completedToday ?? 0),
     totalCompletedLifetime: Number(dto.totalCompletedLifetime ?? 0),
-    rating: Number(dto.rating ?? 5),
-    shiftStart: dto.shiftStart || '08:00 AM',
-    lastActive: dto.lastActive || 'Active',
+    rating: dto.rating != null ? Number(dto.rating) : null,
+    shiftStart: dto.shiftStart || null,
+    lastActive: dto.lastActive || null,
     assignedOrders: (dto.assignedOrders || []).map((o) => ({
       orderId: String(o.orderId),
       trackingNumber: o.trackingNumber || '—',
@@ -74,14 +69,4 @@ export function calculateCourierSummaryMetrics(couriers: CourierProfile[]): Cour
     couriersOnDelivery,
     unavailableCouriers,
   };
-}
-
-export async function getCourierProfiles(): Promise<CourierProfile[]> {
-  const list = await dispatchApi.getCouriers();
-  return list.map(mapCourierProfileToFleetRecord);
-}
-
-export async function getCourierSummary(): Promise<CourierSummaryMetrics> {
-  const couriers = await getCourierProfiles();
-  return calculateCourierSummaryMetrics(couriers);
 }
