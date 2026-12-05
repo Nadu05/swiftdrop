@@ -32,7 +32,8 @@ export type BranchDropoffFormValues = z.infer<typeof branchDropoffSchema>;
 
 export const podSubmissionSchema = z
   .object({
-    type: z.enum(['OTP', 'SIGNATURE', 'PHOTO']),
+    // OTP was removed: no code is generated or checked anywhere, so it gave no real proof.
+    type: z.enum(['SIGNATURE', 'PHOTO']),
     receivedBy: z
       .string()
       .trim()
@@ -41,18 +42,11 @@ export const podSubmissionSchema = z
     reference: z
       .string()
       .trim()
-      .min(2, 'Provide verification proof (OTP code, signature text/data, or photo upload).')
+      .min(2, 'Provide proof of delivery (signature or photo).')
       .max(5_000_000, 'Proof payload exceeds size limit.'),
     notes: z.string().trim().max(500, 'Notes must be 500 characters or fewer.').optional(),
   })
   .superRefine((val, ctx) => {
-    if (val.type === 'OTP' && val.reference.trim().length < 4) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['reference'],
-        message: 'OTP code must be at least 4 characters.',
-      });
-    }
     if (val.type === 'PHOTO' && !val.reference.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
