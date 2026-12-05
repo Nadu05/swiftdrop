@@ -18,7 +18,6 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Truck,
   UserCog,
   X,
@@ -79,16 +78,9 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
   },
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  label: 'Settings',
-  href: '/dispatcher/settings',
-  icon: Settings,
-};
-
-const ALL_HREFS: readonly string[] = [
-  ...DISPATCHER_NAV_SECTIONS.flatMap((section) => section.items.map((item) => item.href)),
-  SETTINGS_ITEM.href,
-];
+const ALL_HREFS: readonly string[] = DISPATCHER_NAV_SECTIONS.flatMap((section) =>
+  section.items.map((item) => item.href)
+);
 
 /**
  * Returns the single nav href that best matches the current path.
@@ -247,7 +239,6 @@ function DispatcherSidebar({
 
         <div className="dispatcher-sidebar__footer">
           <ul className="dispatcher-sidebar__list">
-            <li>{renderLink(SETTINGS_ITEM)}</li>
             <li>
               <button
                 type="button"
