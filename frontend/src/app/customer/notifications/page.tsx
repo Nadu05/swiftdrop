@@ -10,6 +10,7 @@ import {
   Bell,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -150,6 +151,16 @@ export default function CustomerNotificationsPage() {
   const [activeTab, setActiveTab] = useState<NotificationTab>('ALL');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  // Records whose details are expanded; collapsed records show only their heading.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+
+  const toggleExpanded = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   // Same query key as the top bar bell and the sidebar badge, so all three stay in step.
   const {
@@ -339,13 +350,17 @@ export default function CustomerNotificationsPage() {
                 const Icon = itemIcon(item);
                 const action = itemAction(item);
                 const cat = categoryOf(item);
+                const isCompleted = (item.notificationType || '').toUpperCase() === 'DELIVERY_COMPLETED';
+                const itemKey = String(item.id ?? item.notificationCode);
+                const isExpanded = expanded.has(itemKey);
+                const detailsId = `cn-details-${itemKey}`;
                 return (
                   <li
-                    key={item.id ?? item.notificationCode}
-                    className={`cn-item${isUnread ? ' cn-item--unread' : ''}`}
+                    key={itemKey}
+                    className={`cn-item${isUnread ? ' cn-item--unread' : ''}${isExpanded ? '' : ' cn-item--collapsed'}`}
                   >
                     <div className="cn-item__icon" aria-hidden="true">
-                      <Icon size={17} />
+                      <Icon size={18} />
                     </div>
 
                     <div className="cn-item__body">
@@ -354,17 +369,43 @@ export default function CustomerNotificationsPage() {
                           {isUnread && <span className="cn-item__dot" aria-label="Unread" />}
                           {item.title}
                         </h3>
-                        <span className="cn-item__time" title={formatDateTime(item.createdAt)}>
-                          <Clock size={12} aria-hidden="true" />
-                          {formatRelative(item.createdAt)}
-                        </span>
+                        <div className="cn-item__head-right">
+                          <span className="cn-item__time" title={formatDateTime(item.createdAt)}>
+                            <Clock size={12} aria-hidden="true" />
+                            {formatRelative(item.createdAt)}
+                          </span>
+                          <button
+                            type="button"
+                            className={`cn-expand${isExpanded ? ' cn-expand--open' : ''}`}
+                            onClick={() => toggleExpanded(itemKey)}
+                            aria-expanded={isExpanded}
+                            aria-controls={detailsId}
+                            aria-label={isExpanded ? 'Hide notification details' : 'Show notification details'}
+                            title={isExpanded ? 'Hide details' : 'Show details'}
+                          >
+                            <ChevronDown size={16} aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
 
+                      {/* Collapsed: the category and tracking badges and the date/time stay visible */}
+                      {!isExpanded && (
+                        <div className="cn-item__meta">
+                          <span className={`cn-tag${isCompleted ? ' cn-tag--done' : ''}`}>{CATEGORY_LABELS[cat]}</span>
+                          {item.trackingNumber && (
+                            <span className="cn-tracking">{item.trackingNumber}</span>
+                          )}
+                          <span className="cn-date">{formatDateTime(item.createdAt)}</span>
+                        </div>
+                      )}
+
+                      {isExpanded && (
+                      <div className="cn-item__details" id={detailsId}>
                       <p className="cn-item__message">{item.message}</p>
 
                       <div className="cn-item__foot">
                         <div className="cn-item__meta">
-                          <span className="cn-tag">{CATEGORY_LABELS[cat]}</span>
+                          <span className={`cn-tag${isCompleted ? ' cn-tag--done' : ''}`}>{CATEGORY_LABELS[cat]}</span>
                           {item.trackingNumber && (
                             <span className="cn-tracking">{item.trackingNumber}</span>
                           )}
@@ -397,6 +438,8 @@ export default function CustomerNotificationsPage() {
                           )}
                         </div>
                       </div>
+                      </div>
+                      )}
                     </div>
                   </li>
                 );
@@ -624,31 +667,46 @@ export default function CustomerNotificationsPage() {
           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
         }
 
-        /* List */
+        /* List: same card, row, badge and chip styles as the My Bookings list (DeliveriesTable) */
         .cn-list-card {
-          padding: 1.25rem 1.25rem;
+          padding: 1.5rem;
         }
 
         .cn-list {
           list-style: none;
           margin: 0;
           padding: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 0.75rem;
         }
 
         .cn-item {
           display: flex;
-          gap: 0.9rem;
-          padding: 1.15rem 1.15rem 1.05rem;
-          border-bottom: 1px solid #edf1f6;
-          border-left: 3px solid transparent;
+          align-items: flex-start;
+          gap: 0.85rem;
+          padding: 0.95rem 1.15rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+          transition: border-color 0.15s, background 0.15s;
         }
 
-        .cn-item:last-child {
-          border-bottom: none;
+        .cn-item:hover {
+          border-color: #cbd5e1;
+          background: #ffffff;
         }
 
+        /* Unread: stronger blue tint and a blue line down the left edge */
         .cn-item--unread {
-          background: #f5f9ff;
+          background: #e6efff;
+          border-color: #bfdbfe;
+          border-left: 4px solid #2963f0;
+        }
+
+        .cn-item--unread:hover {
+          background: #dce8ff;
+          border-color: #93c5fd;
           border-left-color: #2963f0;
         }
 
@@ -656,9 +714,9 @@ export default function CustomerNotificationsPage() {
           display: flex;
           align-items: center;
           justify-content: center;
-          width: 34px;
-          height: 34px;
-          border-radius: 10px;
+          width: 36px;
+          height: 36px;
+          border-radius: 8px;
           background: #eff6ff;
           color: #2563eb;
           flex-shrink: 0;
@@ -669,7 +727,7 @@ export default function CustomerNotificationsPage() {
           min-width: 0;
           display: flex;
           flex-direction: column;
-          gap: 0.35rem;
+          gap: 0.3rem;
         }
 
         .cn-item__head {
@@ -684,7 +742,7 @@ export default function CustomerNotificationsPage() {
           align-items: center;
           gap: 0.45rem;
           margin: 0;
-          font-size: 0.875rem;
+          font-size: 0.8125rem;
           font-weight: 600;
           color: #1a263b;
         }
@@ -701,11 +759,68 @@ export default function CustomerNotificationsPage() {
           flex-shrink: 0;
         }
 
+        .cn-item--collapsed {
+          align-items: center;
+        }
+
+        .cn-item--collapsed .cn-item__head {
+          align-items: center;
+        }
+
+        .cn-item__head-right {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          flex-shrink: 0;
+        }
+
+        /* Drop-down toggle: same look as the booking action chips */
+        .cn-expand {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 28px;
+          height: 28px;
+          padding: 0;
+          border-radius: 6px;
+          border: 1px solid #cbd5e1;
+          background: #ffffff;
+          color: #334155;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+
+        .cn-expand:hover {
+          background: #eff6ff;
+          border-color: #93c5fd;
+          color: #2563eb;
+        }
+
+        .cn-expand svg {
+          transition: transform 0.2s ease;
+        }
+
+        .cn-expand--open {
+          background: #eff6ff;
+          border-color: #93c5fd;
+          color: #2563eb;
+        }
+
+        .cn-expand--open svg {
+          transform: rotate(180deg);
+        }
+
+        .cn-item__details {
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+        }
+
         .cn-item__time {
           display: inline-flex;
           align-items: center;
           gap: 0.3rem;
-          font-size: 0.74rem;
+          font-size: 0.6875rem;
           color: #64748b;
           white-space: nowrap;
           flex-shrink: 0;
@@ -714,7 +829,7 @@ export default function CustomerNotificationsPage() {
         .cn-item__message {
           margin: 0;
           font-size: 0.8125rem;
-          color: #475569;
+          color: #334155;
           line-height: 1.5;
         }
 
@@ -724,82 +839,78 @@ export default function CustomerNotificationsPage() {
           justify-content: space-between;
           flex-wrap: wrap;
           gap: 0.75rem;
-          margin-top: 0.3rem;
+          margin-top: 0.2rem;
         }
 
         .cn-item__meta {
           display: flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 0.65rem;
+          gap: 0.5rem;
         }
 
+        /* Category badge: My Bookings status badge */
         .cn-tag {
-          display: inline-flex;
-          align-items: center;
-          padding: 0.2rem 0.5rem;
-          border-radius: 6px;
-          background: #f1f5f9;
-          color: #475569;
-          font-size: 0.72rem;
-          font-weight: 600;
-        }
-
-        .cn-tracking {
-          display: inline-flex;
-          align-items: center;
-          padding: 0.2rem 0.45rem;
-          border-radius: 6px;
+          display: inline-block;
+          width: fit-content;
+          padding: 2px 8px;
+          border-radius: 9999px;
           background: #eff6ff;
           color: #1d4ed8;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 0.74rem;
+          font-size: 0.7rem;
+          font-weight: 700;
+        }
+
+        .cn-tag--done {
+          background: #ecfdf5;
+          color: #15803d;
+        }
+
+        /* Tracking badge: My Bookings tracking-code font in a pill */
+        .cn-tracking {
+          display: inline-block;
+          width: fit-content;
+          padding: 2px 8px;
+          border-radius: 9999px;
+          background: #f1f5f9;
+          color: #1a263b;
+          font-family: 'JetBrains Mono', monospace;
+          font-size: 0.7rem;
           font-weight: 700;
         }
 
         .cn-date {
-          font-size: 0.74rem;
+          font-size: 0.6875rem;
           color: #64748b;
         }
 
         .cn-item__actions {
           display: flex;
           align-items: center;
-          gap: 0.5rem;
+          gap: 0.4rem;
         }
 
+        /* Action buttons: My Bookings action chips */
         .cn-action {
           display: inline-flex;
           align-items: center;
-          gap: 0.35rem;
-          padding: 0.38rem 0.7rem;
-          border-radius: 8px;
-          border: 1px solid #e0e5ed;
+          gap: 0.3rem;
+          padding: 0.35rem 0.65rem;
+          border-radius: 6px;
+          border: 1px solid #cbd5e1;
           background: #ffffff;
           color: #334155;
           font-size: 0.75rem;
           font-weight: 600;
           text-decoration: none;
           cursor: pointer;
-          transition: all 0.15s ease;
+          transition: all 0.15s;
         }
 
-        .cn-action:hover {
-          background: #f1f5f9;
-          border-color: #cbd5e1;
-          color: #1a263b;
-        }
-
-        .cn-action--mark {
+        .cn-action:hover:not(:disabled) {
           background: #eff6ff;
-          border-color: #bfdbfe;
-          color: #1d4ed8;
-        }
-
-        .cn-action--mark:hover:not(:disabled) {
-          background: #dbeafe;
           border-color: #93c5fd;
-          color: #1d4ed8;
+          color: #2563eb;
         }
 
         .cn-action--mark:disabled {
@@ -808,9 +919,9 @@ export default function CustomerNotificationsPage() {
         }
 
         .cn-read-label {
-          padding: 0 0.5rem;
-          font-size: 0.75rem;
-          font-weight: 500;
+          padding: 0 0.4rem;
+          font-size: 0.6875rem;
+          font-weight: 600;
           color: #64748b;
         }
 
@@ -881,6 +992,7 @@ export default function CustomerNotificationsPage() {
         .cn-btn:focus-visible,
         .cn-tab:focus-visible,
         .cn-action:focus-visible,
+        .cn-expand:focus-visible,
         .cn-clear-btn:focus-visible {
           outline: none;
           box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.3);
