@@ -18,13 +18,13 @@ import {
   X,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   Truck,
   CreditCard,
   Banknote,
   MapPin,
   Package,
   LogIn,
+  Phone,
 } from 'lucide-react';
 import { getOrderQuote, createOrder, OrderApiError } from '@/api/services/orders.api';
 import { checkPostalCodeCoverage } from '@/api/services/organization.api';
@@ -158,6 +158,16 @@ const MIN_WEIGHT_KG = 0.1;
 const MAX_WEIGHT_KG = 500;
 const ADDRESS_MAX = 500;
 const INSTRUCTIONS_MAX = 250;
+
+/** 'Sanduni Bandara' -> 'SB' (review step avatars) */
+function reviewInitials(name?: string): string {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return parts
+    .slice(0, 2)
+    .map((p) => p.charAt(0).toUpperCase())
+    .join('');
+}
 
 export default function RequestDeliveryPage() {
   const router = useRouter();
@@ -303,6 +313,17 @@ export default function RequestDeliveryPage() {
 
   const quoteError = quoteErrorRaw as OrderApiError | null;
 
+  // COD: auto-fill the amount collected from the recipient with the calculated estimated delivery fee,
+  // and keep it in step whenever the quote is recalculated.
+  const quotedFee = quote?.estimatedFee;
+  useEffect(() => {
+    if (watchedValues.paymentMethod !== 'COD' || quotedFee === undefined || quotedFee === null) return;
+    const amount = Math.round(Number(quotedFee) * 100) / 100;
+    if (Number.isFinite(amount) && getValues('codAmount') !== amount) {
+      setValue('codAmount', amount, { shouldValidate: true });
+    }
+  }, [watchedValues.paymentMethod, quotedFee, getValues, setValue]);
+
   const isMerchantBooking = activeRole === 'MERCHANT';
 
   // Order creation mutation (POST /api/v1/orders)
@@ -438,6 +459,20 @@ export default function RequestDeliveryPage() {
     const next = Math.min(MAX_WEIGHT_KG, Math.max(MIN_WEIGHT_KG, Math.round((current + delta) * 10) / 10));
     setValue('weightKg', next, { shouldValidate: true });
   };
+
+  // Review step values
+  const pickupAreaName = selectedPickupArea?.areaName || '';
+  const dropoffAreaName = selectedDropoffArea?.areaName || '';
+  const pickupAreaMeta = [watchedValues.pickupPostalCode, selectedPickupArea?.districtName && `${selectedPickupArea.districtName} District`]
+    .filter(Boolean)
+    .join(' · ');
+  const dropoffAreaMeta = [watchedValues.dropoffPostalCode, selectedDropoffArea?.districtName && `${selectedDropoffArea.districtName} District`]
+    .filter(Boolean)
+    .join(' · ');
+  const reviewOriginBranch = quote?.originBranch?.branchName || originBranch?.branchName || '';
+  const reviewDestinationBranch = quote?.destinationBranch?.branchName || destinationBranch?.branchName || '';
+  const reviewSizeLabel =
+    PARCEL_SIZE_OPTIONS.find((opt) => opt.value === watchedValues.parcelSize)?.label || watchedValues.parcelSize;
 
   const onConfirmSubmit = (values: BookingFormValues) => {
     createOrderMutation.mutate(values);
@@ -894,9 +929,9 @@ export default function RequestDeliveryPage() {
                       <input
                         id="codAmount"
                         type="number"
-                        step="50"
+                        step="0.01"
                         min="1"
-                        placeholder="e.g. 4500.00"
+                        placeholder="Calculated from the estimated delivery fee"
                         {...register('codAmount', { valueAsNumber: true })}
                         className={`sd-text-input ${errors.codAmount ? 'has-error' : ''}`}
                       />
@@ -1114,10 +1149,10 @@ export default function RequestDeliveryPage() {
             {/* ---------------- STEP 2: REVIEW & CONFIRM ---------------- */}
             {step === 2 && (
               <div className="sd-step2-layout">
-                <div className="sd-intro-block" style={{ marginBottom: '1.25rem' }}>
+                <div className="sd-intro-block sd-rv-intro">
                   <h2 className="sd-section-heading">Review your delivery</h2>
                   <p className="sd-section-subheading">
-                    Confirm your booking details and submit to the SwiftDrop Order Service (`POST /api/v1/orders`).
+                    Confirm your booking details and dispatch with SwiftDrop.
                   </p>
                 </div>
 
@@ -1164,113 +1199,154 @@ export default function RequestDeliveryPage() {
                   </div>
                 )}
 
-                {/* 2-Column Review Grid */}
-                <div className="sd-review-grid">
-                  {/* Left Card: Summary Details */}
-                  <div className="sd-review-summary-card">
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Sender &amp; Pickup:</span>
-                      <span className="sd-review-value">
-                        {watchedValues.pickupContactName} ({watchedValues.pickupContactPhone}) ·{' '}
-                        {watchedValues.pickupAddress} ({watchedValues.pickupPostalCode})
-                      </span>
+                {/* Review card */}
+                <div className="sd-rv-card">
+                  <div className="sd-rv-hero">
+                    <div className="sd-rv-hero__icon">
+                      {watchedValues.pickupMethod === 'BRANCH_DROPOFF' ? <Building2 size={24} /> : <Truck size={24} />}
                     </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Recipient &amp; Destination:</span>
-                      <span className="sd-review-value">
-                        {watchedValues.dropoffContactName} ({watchedValues.dropoffContactPhone}) ·{' '}
-                        {watchedValues.dropoffAddress} ({watchedValues.dropoffPostalCode})
+                    <h3 className="sd-rv-hero__title">
+                      {watchedValues.pickupMethod === 'BRANCH_DROPOFF'
+                        ? `Drop off your parcel at ${reviewOriginBranch || 'your origin branch'}`
+                        : 'Your courier is ready to pick up your parcel'}
+                    </h3>
+                  </div>
+
+                  {/* Route: pickup -> delivery, side by side */}
+                  <div className="sd-rv-route">
+                    <div className="sd-rv-stop">
+                      <span className="sd-rv-stop__pin sd-rv-stop__pin--pickup">
+                        <MapPin size={14} />
                       </span>
+                      <div className="sd-rv-stop__body">
+                        <div className="sd-rv-stop__label">
+                          Pickup
+                          {pickupAreaName && <span className="sd-rv-chip">{pickupAreaName}</span>}
+                        </div>
+                        <div className="sd-rv-stop__address">{reviewOriginBranch || 'Resolved on submission'}</div>
+                        {pickupAreaMeta && <div className="sd-rv-stop__meta">{pickupAreaMeta}</div>}
+                      </div>
                     </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Origin Branch:</span>
-                      <span className="sd-review-value">
-                        {quote?.originBranch?.branchName || 'Resolved on submission'} (
-                        {quote?.originBranch?.branchCode || '—'})
+                    <div className="sd-rv-stop">
+                      <span className="sd-rv-stop__pin sd-rv-stop__pin--drop">
+                        <MapPin size={14} />
                       </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Destination Branch:</span>
-                      <span className="sd-review-value">
-                        {quote?.destinationBranch?.branchName || 'Resolved on submission'} (
-                        {quote?.destinationBranch?.branchCode || '—'})
-                      </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Route Distance:</span>
-                      <span className="sd-review-value">
-                        {quote?.estimatedDistanceKm !== undefined
-                          ? `${Number(quote.estimatedDistanceKm).toFixed(2)} km`
-                          : '—'}
-                      </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Parcel Details:</span>
-                      <span className="sd-review-value">
-                        {watchedValues.parcelDescription} · {watchedValues.parcelSize} (
-                        {watchedValues.weightKg} kg)
-                      </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Pickup Method:</span>
-                      <span className="sd-review-value">
-                        {watchedValues.pickupMethod === 'BRANCH_DROPOFF'
-                          ? 'Branch Drop-Off at Origin Branch'
-                          : 'Courier Pickup from Sender'}
-                      </span>
-                    </div>
-                    <div className="sd-review-row">
-                      <span className="sd-review-label">Payment Method:</span>
-                      <span className="sd-review-value">
-                        {watchedValues.paymentMethod === 'COD'
-                          ? `Cash on Delivery (COD Collection: LKR ${Number(
-                              watchedValues.codAmount || 0
-                            ).toFixed(2)})`
-                          : 'Prepaid'}
-                      </span>
-                    </div>
-                    <div className="sd-review-divider" />
-                    <div className="sd-review-row total">
-                      <span className="sd-review-total-label">Estimated Delivery Charge:</span>
-                      <span className="sd-review-total-amount">
-                        {quote?.currency || 'LKR'}{' '}
-                        {Number(quote?.estimatedFee || 0).toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </span>
+                      <div className="sd-rv-stop__body">
+                        <div className="sd-rv-stop__label">
+                          Delivery
+                          {dropoffAreaName && <span className="sd-rv-chip">{dropoffAreaName}</span>}
+                        </div>
+                        <div className="sd-rv-stop__address">{reviewDestinationBranch || 'Resolved on submission'}</div>
+                        {dropoffAreaMeta && <div className="sd-rv-stop__meta">{dropoffAreaMeta}</div>}
+                      </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Actions */}
-                  <div className="sd-review-actions-panel">
-                    <div className="sd-verification-note">
-                      <ShieldCheck size={16} color="#16a34a" style={{ flexShrink: 0 }} />
-                      <span>
-                        Authoritative quote &amp; branch route verified by SwiftDrop Order Service.
-                      </span>
-                    </div>
+                  {/* Sender / Recipient */}
+                  <div className="sd-rv-people">
+                    {(
+                      [
+                        {
+                          role: 'Sender',
+                          name: watchedValues.pickupContactName,
+                          phone: watchedValues.pickupContactPhone,
+                          address: watchedValues.pickupAddress,
+                        },
+                        {
+                          role: 'Recipient',
+                          name: watchedValues.dropoffContactName,
+                          phone: watchedValues.dropoffContactPhone,
+                          address: watchedValues.dropoffAddress,
+                        },
+                      ] as const
+                    ).map((p) => (
+                      <div key={p.role} className="sd-rv-tile sd-rv-person">
+                        <span className="sd-rv-avatar">{reviewInitials(p.name)}</span>
+                        <div className="sd-rv-tile__body">
+                          <div className="sd-rv-tile__label">{p.role}</div>
+                          <div className="sd-rv-tile__value">{p.name}</div>
+                          <div className="sd-rv-tile__sub">
+                            <Phone size={12} aria-hidden="true" /> {p.phone}
+                          </div>
+                          <div className="sd-rv-tile__sub sd-rv-tile__sub--address">
+                            <MapPin size={12} aria-hidden="true" />
+                            <span>{p.address}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
 
+                  {/* Parcel category / Cargo / Handling branch */}
+                  <div className="sd-rv-facts">
+                    <div className="sd-rv-tile">
+                      <span className="sd-rv-tile__icon">
+                        <Package size={16} />
+                      </span>
+                      <div className="sd-rv-tile__body">
+                        <div className="sd-rv-tile__label">Parcel Category</div>
+                        <div className="sd-rv-tile__value">
+                          {reviewSizeLabel} ({Number(watchedValues.weightKg || 0).toFixed(1)} kg)
+                        </div>
+                      </div>
+                    </div>
+                    <div className="sd-rv-tile">
+                      <span className="sd-rv-tile__icon">
+                        <Archive size={16} />
+                      </span>
+                      <div className="sd-rv-tile__body">
+                        <div className="sd-rv-tile__label">Cargo</div>
+                        <div className="sd-rv-tile__value">{watchedValues.parcelDescription || '—'}</div>
+                      </div>
+                    </div>
+                    <div className="sd-rv-tile">
+                      <span className="sd-rv-tile__icon">
+                        <Home size={16} />
+                      </span>
+                      <div className="sd-rv-tile__body">
+                        <div className="sd-rv-tile__label">Handling Branch</div>
+                        <div className="sd-rv-tile__value">{reviewOriginBranch || 'Resolved on submission'}</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Total */}
+                  <div className="sd-rv-total">
+                    <div>
+                      <div className="sd-rv-total__label">Total Delivery Fee</div>
+                      <div className="sd-rv-total__sub">
+                        {watchedValues.paymentMethod === 'COD'
+                          ? `Cash on Delivery · collect LKR ${Number(watchedValues.codAmount || 0).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })} from recipient`
+                          : 'Prepaid'}
+                      </div>
+                    </div>
+                    <div className="sd-rv-total__amount">
+                      {quote?.currency || 'LKR'}{' '}
+                      {Number(quote?.estimatedFee || 0).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="sd-rv-actions">
                     <button
                       type="submit"
                       disabled={createOrderMutation.isPending || submitError?.status === 422}
-                      className="sd-submit-btn"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.5rem',
-                      }}
+                      className="sd-rv-btn sd-rv-btn--primary"
                     >
                       {createOrderMutation.isPending ? (
                         <>
                           <Loader2 size={16} className="animate-spin" /> Creating Order...
                         </>
                       ) : (
-                        <>Confirm booking &amp; create order →</>
+                        <>Confirm booking &amp; dispatch</>
                       )}
                     </button>
-
                     <button
                       type="button"
                       onClick={() => {
@@ -1278,9 +1354,9 @@ export default function RequestDeliveryPage() {
                         setStep(1);
                       }}
                       disabled={createOrderMutation.isPending}
-                      className="sd-secondary-btn"
+                      className="sd-rv-btn sd-rv-btn--secondary"
                     >
-                      ← Back to edit details
+                      Back to edit details
                     </button>
                   </div>
                 </div>
@@ -1843,75 +1919,281 @@ export default function RequestDeliveryPage() {
           gap: 0.65rem;
           margin-bottom: 1.25rem;
         }
-        .sd-review-grid {
-          display: grid;
-          grid-template-columns: 1.35fr 1fr;
-          gap: 2rem;
-          align-items: flex-start;
-        }
-        .sd-review-summary-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 1.75rem;
-          display: flex;
-          flex-direction: column;
-          gap: 0.85rem;
-        }
-        .sd-review-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          gap: 1rem;
-          font-size: 0.88rem;
-        }
-        .sd-review-label {
-          color: #64748b;
-          font-weight: 500;
-        }
-        .sd-review-value {
-          color: #0f172a;
-          font-weight: 600;
-          text-align: right;
-        }
         .sd-review-divider {
           height: 1px;
           background: #e2e8f0;
           margin: 0.35rem 0;
         }
-        .sd-review-total-label {
-          font-size: 1.05rem;
+        /* ---- Step 2: Review card ---- */
+        .sd-rv-intro {
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+          margin-bottom: 1.5rem;
+        }
+        .sd-step2-layout > .sd-screenshot-error {
+          max-width: 820px;
+          margin-left: auto;
+          margin-right: auto;
+        }
+        .sd-rv-card {
+          max-width: 820px;
+          margin: 0 auto;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 16px;
+          box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+          padding: 1.75rem 2.1rem 2rem;
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+        .sd-rv-hero {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 0.85rem;
+          text-align: center;
+        }
+        .sd-rv-hero__icon {
+          width: 72px;
+          height: 72px;
+          border-radius: 50%;
+          background: #e8f0fe;
+          box-shadow: 0 0 0 6px #f3f7ff;
+          color: #2563eb;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .sd-rv-hero__title {
+          margin: 0;
+          font-size: 1rem;
           font-weight: 700;
           color: #0f172a;
         }
-        .sd-review-total-amount {
-          font-size: 1.4rem;
-          font-weight: 800;
-          color: #16a34a;
-        }
-        .sd-review-actions-panel {
-          display: flex;
-          flex-direction: column;
+        .sd-rv-route {
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          /* Same column grid as the Sender / Recipient tiles below, so Delivery lines up with Recipient */
+          padding: 1.1rem 0;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          align-items: center;
           gap: 1rem;
         }
-        .sd-verification-note {
+        .sd-rv-stop {
+          display: flex;
+          align-items: flex-start;
+          gap: 0.8rem;
+          min-width: 0;
+          padding: 0 1.1rem;
+        }
+        .sd-rv-stop__pin {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .sd-rv-stop__pin--pickup {
+          background: #e8f0fe;
+          color: #2563eb;
+        }
+        .sd-rv-stop__pin--drop {
+          background: #dcfce7;
+          color: #16a34a;
+        }
+        .sd-rv-stop__body {
+          min-width: 0;
+          padding-top: 0.2rem;
+        }
+        .sd-rv-stop__label {
           display: flex;
           align-items: center;
           gap: 0.5rem;
-          font-size: 0.8rem;
-          color: #16a34a;
-          font-weight: 600;
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: #64748b;
         }
-        .sd-secondary-btn {
-          width: 100%;
+        .sd-rv-chip {
+          padding: 2px 8px;
+          border-radius: 9999px;
+          background: #e8f0fe;
+          color: #2563eb;
+          font-size: 0.7rem;
+          font-weight: 600;
+          letter-spacing: 0;
+          text-transform: none;
+        }
+        .sd-rv-stop__address {
+          margin-top: 0.3rem;
+          font-size: 0.9rem;
+          font-weight: 600;
+          color: #0f172a;
+          word-break: break-word;
+        }
+        .sd-rv-stop__meta {
+          margin-top: 0.15rem;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+        .sd-rv-people {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+        }
+        .sd-rv-facts {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1rem;
+        }
+        .sd-rv-tile {
+          display: flex;
+          align-items: center;
+          gap: 0.8rem;
+          padding: 0.9rem 1rem;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          min-width: 0;
+        }
+        .sd-rv-person {
+          padding: 1rem 1.1rem;
+          align-items: flex-start;
+        }
+        .sd-rv-tile__sub--address {
+          align-items: flex-start;
+          line-height: 1.4;
+          word-break: break-word;
+        }
+        .sd-rv-tile__sub--address svg {
+          flex-shrink: 0;
+          margin-top: 2px;
+        }
+        .sd-rv-avatar {
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          background: #e8f0fe;
+          color: #2563eb;
+          font-size: 0.8rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .sd-rv-tile__icon {
+          width: 34px;
+          height: 34px;
+          border-radius: 9px;
+          background: #e8f0fe;
+          color: #2563eb;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .sd-rv-tile__body {
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          gap: 0.15rem;
+        }
+        .sd-rv-tile__label {
+          font-size: 0.68rem;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          color: #64748b;
+        }
+        .sd-rv-tile__value {
+          font-size: 0.88rem;
+          font-weight: 600;
+          color: #0f172a;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .sd-rv-tile__sub {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          font-size: 0.76rem;
+          color: #64748b;
+        }
+        .sd-rv-total {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 1rem;
+          padding: 1.25rem 1.4rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-left: 4px solid #16a34a;
+          border-radius: 12px;
+        }
+        .sd-rv-total__label {
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: #0f172a;
+        }
+        .sd-rv-total__sub {
+          margin-top: 0.15rem;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+        .sd-rv-total__amount {
+          font-size: 1.6rem;
+          font-weight: 800;
+          color: #16a34a;
+          white-space: nowrap;
+        }
+        .sd-rv-actions {
+          display: grid;
+          grid-template-columns: 1.65fr 1fr;
+          gap: 1rem;
+        }
+        .sd-rv-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          padding: 0.95rem 1rem;
+          border-radius: 10px;
+          font-size: 0.875rem;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background 0.15s, border-color 0.15s;
+        }
+        .sd-rv-btn:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+        .sd-rv-btn--primary {
+          background: #2563eb;
+          color: #ffffff;
+          border: none;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .sd-rv-btn--primary:hover:not(:disabled) {
+          background: #1d4ed8;
+        }
+        .sd-rv-btn--secondary {
           background: #f1f5f9;
           color: #334155;
           border: 1px solid #e2e8f0;
-          border-radius: 11px;
-          padding: 0.85rem;
-          font-size: 0.8125rem;
           font-weight: 600;
-          cursor: pointer;
+        }
+        .sd-rv-btn--secondary:hover:not(:disabled) {
+          background: #e2e8f0;
         }
         @media (max-width: 1180px) {
           .sd-pair-grid {
@@ -1919,7 +2201,7 @@ export default function RequestDeliveryPage() {
           }
         }
         @media (max-width: 992px) {
-          .sd-review-grid {
+          .sd-rv-facts {
             grid-template-columns: 1fr;
           }
         }
@@ -1933,6 +2215,18 @@ export default function RequestDeliveryPage() {
           }
           .sd-card-panel {
             padding: 1.35rem 1.15rem;
+          }
+          .sd-rv-card {
+            padding: 1.35rem 1.15rem;
+          }
+          .sd-rv-people,
+          .sd-rv-actions,
+          .sd-rv-route {
+            grid-template-columns: 1fr;
+          }
+          .sd-rv-total {
+            flex-direction: column;
+            align-items: flex-start;
           }
         }
       `}</style>
