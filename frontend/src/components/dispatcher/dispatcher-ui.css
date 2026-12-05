@@ -2229,3 +2229,176 @@
   font-size: 0.8125rem;
   font-weight: 600;
 }
+
+
+/* ============================================================================
+ * 13. Mobile header, notification bell and stacked queue table
+ *     (all scoped to .dispatcher-shell; Customer styles are untouched)
+ * ============================================================================ */
+
+/* Notification bell: in the dispatcher it is a <Link>, and links are inline, so give it
+   the same box and centring the Customer portal applies (customer-shell.css). The unread
+   badge is absolutely positioned against this button. */
+.dispatcher-shell .sd-topbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.dispatcher-shell .sd-topbar__icon-btn > svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+.dispatcher-shell .dispatcher-shell__body,
+.dispatcher-shell .dispatcher-shell__main {
+  min-width: 0;
+}
+
+/* Compact navy mobile header (hidden at tablet / desktop) */
+.dispatcher-shell .dispatcher-mobile-topbar {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .dispatcher-shell .dispatcher-mobile-topbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 56px;
+    padding: 0 1rem;
+    background: #142947;
+    border-bottom: 1px solid #1e375d;
+    position: sticky;
+    top: 0;
+    z-index: 31;
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -0.5rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #ffffff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.45);
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__brand {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.15;
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__name {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #f8fafc;
+  }
+
+  .dispatcher-shell .dispatcher-mobile-topbar__subtitle {
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  /* Keep the breadcrumb/profile bar stacked directly under the navy bar and below the drawer overlay */
+  .dispatcher-shell .sd-topbar {
+    top: 56px;
+    z-index: 30;
+    padding: 0 1rem;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar__overlay--visible {
+    backdrop-filter: blur(2px);
+  }
+
+  .dispatcher-shell .dispatcher-sidebar {
+    box-shadow: none;
+  }
+
+  .dispatcher-shell .dispatcher-sidebar--open {
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.6);
+  }
+
+  /* ---- Stacked "card" rows for the Branch Orders Queue table ---- */
+  .dispatcher-shell .dispatcher-table-wrapper:has(.dispatcher-table--stack) {
+    overflow-x: visible;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack,
+  .dispatcher-shell .dispatcher-table--stack tbody,
+  .dispatcher-shell .dispatcher-table--stack tr,
+  .dispatcher-shell .dispatcher-table--stack td {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack thead {
+    display: none;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody tr {
+    padding: 0.9rem 1rem;
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody td {
+    padding: 0.3rem 0;
+    border: none;
+    min-height: 0;
+    text-align: left !important;
+    overflow-wrap: anywhere;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.15rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody td:first-child::before,
+  .dispatcher-shell .dispatcher-table--stack tbody td[data-label="Action"]::before {
+    display: none;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody td[data-label="Action"] {
+    padding-top: 0.6rem;
+  }
+
+  .dispatcher-shell .dispatcher-table--stack tbody td[data-label="Action"] .dispatcher-btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
