@@ -56,6 +56,8 @@ const DOWNLOAD_RECEIPT_CSS = `
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #ffffff; color: #0f172a; margin: 0; padding: 24px; line-height: 1.5; }
     .receipt { max-width: 760px; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 12px; padding: 32px; }
     .header { display: flex; justify-content: space-between; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 24px; }
+    .brand-row { display: flex; align-items: flex-start; gap: 14px; }
+    .logo { width: 48px; height: 48px; border-radius: 10px; border: 1px solid #e2e8f0; display: block; flex-shrink: 0; }
     .brand { font-size: 24px; font-weight: 800; color: #0f172a; }
     .brand span { color: #2563eb; }
     .brand-sub { font-size: 12px; color: #64748b; margin-top: 2px; }
@@ -86,7 +88,6 @@ const DOWNLOAD_RECEIPT_CSS = `
     .calc-row { display: flex; justify-content: space-between; font-size: 13px; color: #475569; padding: 7px 0; }
     .calc-hint { display: block; font-size: 11px; color: #94a3b8; margin-top: 2px; }
     .total-amount { font-size: 26px; font-weight: 800; color: #0f172a; }
-    .cod-note { font-size: 11px; color: #92400e; margin-top: 4px; }
     .footer { border-top: 1px dashed #cbd5e1; padding-top: 16px; font-size: 11px; color: #64748b; text-align: center; }
     .verified { color: #16a34a; font-weight: 700; margin-bottom: 4px; }
     @media print { body { padding: 0; } .receipt { border: none; padding: 0; } }
@@ -100,8 +101,10 @@ export function buildReceiptHtml(args: {
   isPaid: boolean;
   feeLines: FeeLine[];
   barcode: number[];
+  /** Embedded logo (data URL) so the saved file shows it offline; omitted if it could not be loaded. */
+  logoSrc?: string;
 }) {
-  const { order, currency, paymentLabel, isPaid, feeLines, barcode } = args;
+  const { order, currency, paymentLabel, isPaid, feeLines, barcode, logoSrc } = args;
   const e = escapeHtml;
   const branchLine = order.originBranchName
     ? `Branch: ${order.originBranchName}${order.originBranchCode ? ` (${order.originBranchCode})` : ''}`
@@ -121,10 +124,13 @@ export function buildReceiptHtml(args: {
 <body>
   <div class="receipt">
     <div class="header">
-      <div>
-        <div class="brand">Swift<span>Drop</span> Logistics</div>
-        <div class="brand-sub">Parcel Delivery &amp; Courier Management System</div>
-        ${branchLine ? `<div class="brand-sub">${e(branchLine)}</div>` : ''}
+      <div class="brand-row">
+        ${logoSrc ? `<img class="logo" src="${logoSrc}" alt="SwiftDrop logo">` : ''}
+        <div>
+          <div class="brand">Swift<span>Drop</span> Logistics</div>
+          <div class="brand-sub">Parcel Delivery &amp; Courier Management System</div>
+          ${branchLine ? `<div class="brand-sub">${e(branchLine)}</div>` : ''}
+        </div>
       </div>
       <div class="meta">
         <div class="tracking-title">Official Business Receipt</div>
@@ -203,11 +209,6 @@ export function buildReceiptHtml(args: {
       </div>
       <div class="total-title">${isPaid ? 'Total Amount Paid' : 'Total Amount'}</div>
       <div class="total-amount">${e(money(currency, order.deliveryFee))}</div>
-      ${
-        order.paymentMethod === 'COD' && Number(order.codAmount || 0) > 0
-          ? `<div class="cod-note">Cash on delivery: ${e(money(currency, order.codAmount))} will be collected from the recipient for the item. This is separate from the delivery fee.</div>`
-          : ''
-      }
     </div>
 
     <div class="footer">
@@ -249,8 +250,35 @@ export function receiptFeeLines(order?: DeliveryOrder | null): FeeLine[] {
   ];
 }
 
+/**
+ * Loads the SwiftDrop logo and returns a small square copy as a data URL, cropped the
+ * same way as the on-screen logo, so the saved receipt file shows it without the site.
+ */
+function loadReceiptLogo(size = 120): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return resolve(undefined);
+        ctx.drawImage(img, img.naturalWidth - side, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.9));
+      } catch {
+        resolve(undefined);
+      }
+    };
+    img.onerror = () => resolve(undefined);
+    img.src = '/swiftdrop_logo.jpeg';
+  });
+}
+
 /** Saves the receipt as a standalone HTML file. */
-export function downloadReceiptFile(order: DeliveryOrder) {
+export async function downloadReceiptFile(order: DeliveryOrder) {
+  const logoSrc = await loadReceiptLogo();
   const payment = receiptPayment(order);
   const html = buildReceiptHtml({
     order,
@@ -259,6 +287,7 @@ export function downloadReceiptFile(order: DeliveryOrder) {
     isPaid: payment.tone === 'paid',
     feeLines: receiptFeeLines(order),
     barcode: barcodeBars(order.trackingNumber ?? ''),
+    logoSrc,
   });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
   const link = document.createElement('a');

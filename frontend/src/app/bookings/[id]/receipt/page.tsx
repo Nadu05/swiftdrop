@@ -11,7 +11,6 @@ import {
   Clock,
   Copy,
   Download,
-  FileText,
   Loader2,
   MapPin,
   Package,
@@ -25,6 +24,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { getOrderById } from '@/api/services/orders.api';
 import type { DeliveryOrder } from '@/types/order.types';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import {
   barcodeBars,
   downloadReceiptFile,
@@ -92,7 +92,7 @@ export default function CustomerReceiptPage() {
   const feeLines = useMemo(() => receiptFeeLines(order), [order]);
 
   const handleDownload = () => {
-    if (order) downloadReceiptFile(order);
+    if (order) void downloadReceiptFile(order);
   };
 
   return (
@@ -157,9 +157,7 @@ export default function CustomerReceiptPage() {
             {/* Brand and receipt meta */}
             <div className="rc-top">
               <div className="rc-brand">
-                <div className="rc-brand__logo">
-                  <FileText size={20} color="#ffffff" />
-                </div>
+                <SwiftDropLogo size={48} borderRadius={10} className="rc-brand__logo" />
                 <div>
                   <div className="rc-brand__name">
                     Swift<span>Drop</span> Logistics
@@ -335,12 +333,6 @@ export default function CustomerReceiptPage() {
                 <span className="rc-total__label">{isPaid ? 'Total Amount Paid' : 'Total Amount'}</span>
                 <span className="rc-total__amount">{money(currency, order.deliveryFee)}</span>
               </div>
-              {order.paymentMethod === 'COD' && Number(order.codAmount || 0) > 0 && (
-                <div className="rc-cod">
-                  Cash on delivery: <strong>{money(currency, order.codAmount)}</strong> will be collected from the
-                  recipient for the item. This is separate from the delivery fee.
-                </div>
-              )}
             </div>
 
             {/* Footer */}
@@ -565,13 +557,9 @@ export default function CustomerReceiptPage() {
         .rc-brand__logo {
           width: 40px;
           height: 40px;
-          border-radius: 10px;
-          background: #2963f0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
+          border: 1px solid #e2e8f0;
           flex-shrink: 0;
-          box-shadow: 0 4px 10px rgba(41, 99, 240, 0.25);
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
         }
 
         .rc-brand__name {
@@ -985,15 +973,6 @@ export default function CustomerReceiptPage() {
           white-space: nowrap;
         }
 
-        .rc-cod {
-          margin-top: 0.85rem;
-          padding: 0.6rem 0.8rem;
-          font-size: 0.6875rem;
-          color: #92400e;
-          background: #fffbeb;
-          border: 1px solid #fde68a;
-          border-radius: 6px;
-        }
 
         /* Footer */
         .rc-footer {

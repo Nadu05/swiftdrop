@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useCurrentUser, useLogout } from '@/hooks/api/use-auth';
 import { getDashboardRouteForRole, resolvePrimaryRole } from '@/lib/auth/role-resolver';
 import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
@@ -89,8 +90,11 @@ export default function CustomerSidebar() {
         {/* Brand Header (matches Head Office sidebar brand) */}
         <div className="cust-sb__header">
           <Link href={dashboardHref} className="cust-sb__brand">
-            <span className="cust-sb__brand-name">SwiftDrop</span>
-            <span className="cust-sb__brand-subtitle">Customer Portal</span>
+            <SwiftDropLogo size={38} borderRadius={10} />
+            <span className="cust-sb__brand-text">
+              <span className="cust-sb__brand-name">SwiftDrop</span>
+              <span className="cust-sb__brand-subtitle">Customer Portal</span>
+            </span>
           </Link>
         </div>
 
@@ -262,11 +266,18 @@ export default function CustomerSidebar() {
 
         .cust-sb__brand {
           display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
+          align-items: center;
+          gap: 0.7rem;
           text-decoration: none;
           color: #ffffff;
           border-radius: 8px;
+        }
+
+        .cust-sb__brand-text {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          min-width: 0;
         }
 
         .cust-sb__brand-name {
