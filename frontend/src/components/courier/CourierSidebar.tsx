@@ -7,7 +7,6 @@ import type { LucideIcon } from 'lucide-react';
 import {
   History,
   LayoutDashboard,
-  Layers,
   LogOut,
   Navigation,
   Package,
@@ -33,21 +32,21 @@ interface NavSection {
 
 export const COURIER_NAV_SECTIONS: readonly NavSection[] = [
   {
-    id: 'operations',
-    title: 'Operations Menu',
+    id: 'work',
+    title: 'Work',
     items: [
-      { label: 'Overview Dashboard', href: '/courier/dashboard', icon: LayoutDashboard },
-      { label: 'Active Delivery', href: '/courier/active', icon: Navigation },
-      { label: 'My Deliveries', href: '/courier/deliveries', icon: Package },
-      { label: 'Job History', href: '/courier/history', icon: History },
+      { label: 'Dashboard', href: '/courier/dashboard', icon: LayoutDashboard },
+      { label: 'Active delivery', href: '/courier/active', icon: Navigation },
+      { label: 'My deliveries', href: '/courier/deliveries', icon: Package },
+      { label: 'History', href: '/courier/history', icon: History },
     ],
   },
   {
     id: 'account',
-    title: 'Finances & Profile',
+    title: 'Account',
     items: [
-      { label: 'Payout Earnings', href: '/courier/earnings', icon: Wallet },
-      { label: 'Courier Profile', href: '/courier/profile', icon: User },
+      { label: 'Earnings', href: '/courier/earnings', icon: Wallet },
+      { label: 'Profile', href: '/courier/profile', icon: User },
     ],
   },
 ];
@@ -134,31 +133,16 @@ function CourierSidebar({
           <Link
             href="/courier/dashboard"
             className="dispatcher-sidebar__brand"
-            aria-label="SwiftDrop Courier Field Portal – go to overview"
+            aria-label="SwiftDrop Courier – go to dashboard"
             onClick={onNavigate}
           >
-            <span
-              className="dispatcher-sidebar__logo"
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: '9px',
-                background: '#2563eb',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-hidden="true"
-            >
-              <Truck size={18} color="#ffffff" strokeWidth={2.2} />
+            <span className="dispatcher-sidebar__logo courier-sidebar__logo" aria-hidden="true">
+              <Truck size={18} strokeWidth={2.2} />
             </span>
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
-              <span
-                className="dispatcher-sidebar__brand-subtitle"
-                style={{ color: '#94a3b8', fontWeight: 600 }}
-              >
-                Courier Portal
+              <span className="dispatcher-sidebar__brand-subtitle courier-sidebar__subtitle">
+                Courier
               </span>
             </span>
           </Link>
@@ -195,16 +179,6 @@ function CourierSidebar({
         <div className="dispatcher-sidebar__footer">
           <ul className="dispatcher-sidebar__list">
             <li>
-              <Link
-                href="/"
-                className="dispatcher-sidebar__link"
-                onClick={onNavigate}
-              >
-                <Layers className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
-                <span className="dispatcher-sidebar__label">Platform Overview</span>
-              </Link>
-            </li>
-            <li>
               <button
                 type="button"
                 className="dispatcher-sidebar__link dispatcher-sidebar__link--logout"
@@ -219,22 +193,17 @@ function CourierSidebar({
 
           <div className="dispatcher-sidebar__profile">
             <div
-              className="dispatcher-sidebar__profile-avatar"
-              style={{
-                background: '#1e3a8a',
-                color: '#ffffff',
-                fontWeight: 700,
-              }}
+              className="dispatcher-sidebar__profile-avatar courier-sidebar__avatar"
               aria-hidden="true"
             >
               {initials}
             </div>
             <div className="dispatcher-sidebar__profile-info">
               <span className="dispatcher-sidebar__profile-name">
-                {user?.fullName || 'Active Courier'}
+                {user?.fullName || 'Courier'}
               </span>
               <span className="dispatcher-sidebar__profile-role">
-                FIELD COURIER
+                Courier
               </span>
             </div>
           </div>

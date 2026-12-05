@@ -5,7 +5,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   Building2,
-  Calendar,
   CheckCircle2,
   Clock,
   Package,
@@ -23,21 +22,20 @@ import {
   StatCard,
   VehicleIcon,
   formatLkr,
+  formatRating,
   formatTime,
 } from '@/components/courier/CourierUI';
 import { isActiveJob, isToday, useCourierData } from '@/hooks/api/use-courier';
 
+function loadLevel(pct: number) {
+  if (pct > 80) return 'high';
+  if (pct > 50) return 'medium';
+  return 'low';
+}
+
 export default function CourierDashboardPage() {
   const { profile, setProfile, jobs, replaceJob, loading, error, reload } = useCourierData();
   const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const [todayLabel] = useState(() =>
-    new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    }).format(new Date())
-  );
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
@@ -50,20 +48,14 @@ export default function CourierDashboardPage() {
 
   const activeJobs = useMemo(() => jobs.filter(isActiveJob), [jobs]);
   const newJobs = useMemo(() => jobs.filter((j) => j.status === 'ASSIGNED'), [jobs]);
-  const assignedDeliveriesCount = newJobs.length + activeJobs.length;
+  const openJobsCount = newJobs.length + activeJobs.length;
 
+  // Pickup tasks the courier still has to collect (IN_TRANSIT means it is already collected).
   const pendingPickupsCount = useMemo(
     () =>
       jobs.filter(
-        (j) =>
-          (j.taskType === 'PICKUP' || j.status === 'ASSIGNED') &&
-          (j.status === 'ASSIGNED' || isActiveJob(j))
+        (j) => j.taskType === 'PICKUP' && (j.status === 'ASSIGNED' || j.status === 'ACCEPTED')
       ).length,
-    [jobs]
-  );
-
-  const completedDeliveries = useMemo(
-    () => jobs.filter((j) => j.status === 'DELIVERED'),
     [jobs]
   );
 
@@ -80,36 +72,45 @@ export default function CourierDashboardPage() {
     [finishedToday]
   );
 
-  const earningsToday = useMemo(
-    () => deliveredToday.reduce((sum, j) => sum + j.payoutLkr, 0),
-    [deliveredToday]
-  );
+  // Only sum payouts Dispatch actually reported; null means "not available", not zero.
+  const earningsToday = useMemo(() => {
+    const paid = deliveredToday.filter((j) => j.payoutLkr != null);
+    if (paid.length === 0) return null;
+    return paid.reduce((sum, j) => sum + (j.payoutLkr ?? 0), 0);
+  }, [deliveredToday]);
 
-  if (loading && !profile) return <LoadingState text="Loading courier dashboard…" />;
+  if (loading && !profile) return <LoadingState text="Loading your dashboard…" />;
   if (error || !profile)
     return (
       <ErrorState
-        message={error ?? 'Could not load your courier dashboard from Dispatch Service.'}
+        message={error ?? 'Could not load your dashboard. Please try again.'}
         onRetry={reload}
       />
     );
 
   const online = profile.status !== 'OFFLINE';
-  const maxCapacity = profile.maxCapacity || 1;
-  const capacityPct = Math.min(100, Math.round((activeJobs.length / maxCapacity) * 100));
+  const capacityPct = profile.maxCapacity
+    ? Math.min(100, Math.round((activeJobs.length / profile.maxCapacity) * 100))
+    : null;
   const hasPlate = Boolean(profile.vehiclePlate && profile.vehiclePlate !== '—');
-  const deliveryWord = deliveredToday.length === 1 ? 'delivery' : 'deliveries';
+  const hasBranch = Boolean(profile.branchName && profile.branchName !== '—');
+
+  // The profile's counters come from Dispatch's full history; the job list only holds open jobs.
+  const completedTodayCount = profile.completedToday ?? deliveredToday.length;
+  const lifetimeCount = profile.totalCompletedLifetime;
 
   return (
     <div className="cr-dashboard">
-      {/* Header */}
       <header className="cr-header">
         <div className="cr-header__identity">
           <div className="cr-header__title-row">
-            <h1 className="cr-header__title">Courier Dashboard</h1>
-            <span className="cr-rating-pill" title="Courier rating">
-              <Star size={12} color="#d97706" fill="#f59e0b" aria-hidden="true" />
-              <span>{profile.rating.toFixed(1)}</span>
+            <h1 className="cr-header__title">Dashboard</h1>
+            <span
+              className="cr-rating-pill"
+              title={profile.rating == null ? 'No ratings yet' : 'Your rating'}
+            >
+              <Star size={12} className="cr-rating-pill__star" aria-hidden="true" />
+              <span>{formatRating(profile.rating)}</span>
             </span>
           </div>
 
@@ -120,32 +121,30 @@ export default function CourierDashboardPage() {
         </div>
 
         <div className="cr-header__controls">
-          <div className="cr-date-pill" title="Current date">
-            <Calendar size={14} aria-hidden="true" />
-            <span>{todayLabel}</span>
-          </div>
-
           <button
             type="button"
-            className="cr-icon-btn"
+            className="cr-icon-btn cr-icon-btn--square"
             onClick={handleManualRefresh}
             disabled={isRefreshing || loading}
-            aria-label="Refresh dashboard data"
+            aria-label="Refresh"
+            title="Refresh"
           >
             <RefreshCw
-              size={14}
+              size={15}
               className={isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
-          <AvailabilityToggle profile={profile} onChange={setProfile} />
+          <AvailabilityToggle
+            profile={profile}
+            activeJobCount={activeJobs.length}
+            onChange={setProfile}
+          />
         </div>
       </header>
 
-      {/* Compact Operations & Capacity Bar */}
-      <section className="cr-load-bar" aria-label="Vehicle and load capacity">
+      <section className="cr-load-bar" aria-label="Vehicle and current load">
         <div className="cr-load-bar__left">
           <span className="cr-meta-item">
             <VehicleIcon vehicleType={profile.vehicleType} size={15} />
@@ -155,69 +154,78 @@ export default function CourierDashboardPage() {
             </span>
           </span>
 
-          <span className="cr-meta-item">
-            <Building2 size={15} aria-hidden="true" />
-            <span>{profile.branchName}</span>
-          </span>
+          {hasBranch && (
+            <span className="cr-meta-item">
+              <Building2 size={15} aria-hidden="true" />
+              <span>{profile.branchName}</span>
+            </span>
+          )}
         </div>
 
         <div className="cr-load-bar__right">
-          <span className="cr-load-bar__label">Active Load</span>
-          <span className="cr-load-bar__value">
-            {activeJobs.length} / {profile.maxCapacity} ({capacityPct}%)
-          </span>
-          <div className="cr-load-track" title={`Capacity: ${capacityPct}%`}>
-            <div
-              className="cr-load-fill"
-              style={{
-                width: `${capacityPct}%`,
-                background:
-                  capacityPct > 80 ? '#ef4444' : capacityPct > 50 ? '#f59e0b' : '#2563eb',
-              }}
-            />
-          </div>
+          <span className="cr-load-bar__label">Current load</span>
+          {capacityPct == null ? (
+            <span className="cr-load-bar__value">{activeJobs.length} active</span>
+          ) : (
+            <>
+              <span className="cr-load-bar__value">
+                {activeJobs.length} / {profile.maxCapacity}
+              </span>
+              <div
+                className="cr-load-track"
+                role="progressbar"
+                aria-label="Current load"
+                aria-valuenow={capacityPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`cr-load-fill cr-load-fill--${loadLevel(capacityPct)}`}
+                  style={{ width: `${capacityPct}%` }}
+                />
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      {/* Primary KPI Grid (Single 4-Card Row) */}
-      <section className="cr-kpi-grid" aria-label="Key courier metrics">
+      <section className="cr-kpi-grid" aria-label="Today at a glance">
         <StatCard
-          label="Assigned Tasks"
-          value={assignedDeliveriesCount}
+          label="Open jobs"
+          value={openJobsCount}
           hint={`${newJobs.length} new · ${activeJobs.length} in progress`}
           icon={<Package size={17} />}
         />
         <StatCard
-          label="Pending Pickups"
+          label="Pickups to collect"
           value={pendingPickupsCount}
-          hint="Awaiting collection or drop-off"
+          hint={pendingPickupsCount === 1 ? '1 pickup waiting' : 'Pickup tasks not yet collected'}
           icon={<Clock size={17} />}
         />
         <StatCard
-          label="Completed Today"
-          value={deliveredToday.length}
-          hint={`${completedDeliveries.length} delivered all-time`}
+          label="Completed today"
+          value={completedTodayCount}
+          hint={lifetimeCount != null ? `${lifetimeCount.toLocaleString()} all-time` : 'Delivered today'}
           icon={<CheckCircle2 size={17} />}
         />
         <StatCard
-          label="Today's Earnings"
+          label="Earned today"
           value={formatLkr(earningsToday)}
-          hint={`${deliveredToday.length} ${deliveryWord} completed today`}
+          hint={earningsToday == null ? 'Payouts not available yet' : 'From today’s deliveries'}
           icon={<Wallet size={17} />}
         />
       </section>
 
-      {/* Active Deliveries */}
       {activeJobs.length > 0 && (
-        <section className="cr-section" aria-label="Active deliveries in progress">
+        <section className="cr-section" aria-labelledby="cr-in-progress-title">
           <div className="cr-section__head">
             <div className="cr-section__title-wrap">
-              <h2 className="cr-section__title">In Progress</h2>
+              <h2 id="cr-in-progress-title" className="cr-section__title">In progress</h2>
               <span className="cr-section__count">{activeJobs.length}</span>
             </div>
 
             <Link href="/courier/active" className="cr-section__link">
-              <span>Active Route View</span>
+              <span>Open active delivery</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </div>
@@ -235,16 +243,15 @@ export default function CourierDashboardPage() {
         </section>
       )}
 
-      {/* New Assignments */}
-      <section className="cr-section" aria-label="New delivery assignments">
+      <section className="cr-section" aria-labelledby="cr-new-title">
         <div className="cr-section__head">
           <div className="cr-section__title-wrap">
-            <h2 className="cr-section__title">New Assignments</h2>
+            <h2 id="cr-new-title" className="cr-section__title">New assignments</h2>
             <span className="cr-section__count">{newJobs.length}</span>
           </div>
 
           <Link href="/courier/deliveries" className="cr-section__link">
-            <span>All Deliveries ({assignedDeliveriesCount})</span>
+            <span>All deliveries</span>
             <ArrowRight size={14} aria-hidden="true" />
           </Link>
         </div>
@@ -253,8 +260,8 @@ export default function CourierDashboardPage() {
           <EmptyState
             text={
               online
-                ? 'No new assignments right now.'
-                : 'You are offline. Switch to Available to receive new assignments.'
+                ? 'No new assignments yet. New jobs appear here automatically.'
+                : 'You are offline. Go online to receive new assignments.'
             }
           />
         ) : (
@@ -271,16 +278,15 @@ export default function CourierDashboardPage() {
         )}
       </section>
 
-      {/* Finished Today Table */}
-      <section className="dispatcher-table-card" aria-label="Completed today table">
+      <section className="dispatcher-table-card" aria-labelledby="cr-finished-title">
         <div className="cr-table-head">
           <div className="cr-section__title-wrap">
-            <h2 className="cr-section__title">Finished Today</h2>
+            <h2 id="cr-finished-title" className="cr-section__title">Finished today</h2>
             <span className="cr-section__count">{finishedToday.length}</span>
           </div>
 
           <Link href="/courier/history" className="cr-section__link">
-            <span>Job History</span>
+            <span>History</span>
             <ArrowRight size={13} aria-hidden="true" />
           </Link>
         </div>
@@ -293,50 +299,34 @@ export default function CourierDashboardPage() {
                 <th>Destination</th>
                 <th>Completed</th>
                 <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Payout</th>
+                <th className="cr-cell--right">Payout</th>
               </tr>
             </thead>
             <tbody>
               {finishedToday.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                    No finished jobs today.
+                  <td colSpan={5} className="cr-table-empty">
+                    Nothing finished yet today.
                   </td>
                 </tr>
               ) : (
                 finishedToday.map((job) => (
                   <tr key={job.assignmentId}>
                     <td>
-                      <div className="cr-tracking-id" style={{ fontSize: '0.85rem' }}>
-                        {job.trackingNumber}
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        {job.merchantName}
-                      </div>
+                      <div className="cr-tracking-id cr-tracking-id--sm">{job.trackingNumber}</div>
+                      <div className="cr-cell-sub">{job.merchantName}</div>
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: '#334155' }}>
-                        {job.recipient.city}
-                      </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                        {job.recipient.address}
-                      </div>
+                      <div className="cr-cell-main">{job.recipient.city}</div>
+                      <div className="cr-cell-sub">{job.recipient.address}</div>
                     </td>
-                    <td>
-                      <span style={{ fontSize: '0.8125rem', color: '#475569' }}>
-                        {formatTime(job.completedAt)}
-                      </span>
-                    </td>
+                    <td className="cr-cell-time">{formatTime(job.completedAt)}</td>
                     <td>
                       <JobStatusBadge status={job.status} />
                     </td>
-                    <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                    <td className="cr-cell--right">
                       <span
-                        style={{
-                          fontWeight: 700,
-                          fontSize: '0.875rem',
-                          color: job.status === 'DELIVERED' ? '#047857' : '#94a3b8',
-                        }}
+                        className={`cr-cell-payout${job.status === 'DELIVERED' && job.payoutLkr != null ? '' : ' cr-cell-payout--none'}`}
                       >
                         {job.status === 'DELIVERED' ? formatLkr(job.payoutLkr) : '—'}
                       </span>

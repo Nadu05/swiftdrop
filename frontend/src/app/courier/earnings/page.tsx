@@ -32,7 +32,7 @@ export default function EarningsPage() {
   const weekStart = Date.now() - WEEK_MS;
   const today = delivered.filter((j) => isToday(j.completedAt));
   const week = delivered.filter((j) => j.completedAt && new Date(j.completedAt).getTime() >= weekStart);
-  const sum = (list: typeof delivered) => list.reduce((total, j) => total + j.payoutLkr, 0);
+  const sum = (list: typeof delivered) => list.reduce((total, j) => total + (j.payoutLkr ?? 0), 0);
   const average = delivered.length ? Math.round(sum(delivered) / delivered.length) : 0;
 
   return (

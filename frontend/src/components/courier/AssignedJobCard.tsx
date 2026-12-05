@@ -67,7 +67,7 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
           )}
         </div>
 
-        <span className="cr-payout">{formatLkr(job.payoutLkr)}</span>
+        {job.payoutLkr != null && <span className="cr-payout">{formatLkr(job.payoutLkr)}</span>}
       </div>
 
       <div className="cr-route">
@@ -75,9 +75,9 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
           <div className="cr-stop__marker cr-stop__marker--origin" aria-hidden="true">
             <Building2 size={14} />
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div className="cr-stop__body">
             <div className="cr-stop__label">
-              {isPickup ? 'Collect From' : 'Origin Branch'}
+              {isPickup ? 'Collect from' : 'From'}
             </div>
             <div className="cr-stop__title">{job.merchantName}</div>
             <div className="cr-stop__address">{job.pickupAddress}</div>
@@ -88,9 +88,9 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
           <div className="cr-stop__marker cr-stop__marker--dest" aria-hidden="true">
             <MapPin size={14} />
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div className="cr-stop__body">
             <div className="cr-stop__label">
-              {isPickup ? 'Destination Hub' : 'Deliver To'}
+              {isPickup ? 'Drop at' : 'Deliver to'}
             </div>
             <div className="cr-stop__title">{job.recipient.name}</div>
             <div className="cr-stop__address">
@@ -109,12 +109,20 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
 
       <div className="cr-job-card__footer">
         <div className="cr-job-card__meta">
-          <Clock size={13} aria-hidden="true" />
-          <span>Assigned {formatTime(job.assignedAt)}</span>
-          {job.distanceKm > 0 && <span>· {job.distanceKm} km</span>}
+          {job.assignedAt && (
+            <>
+              <Clock size={13} aria-hidden="true" />
+              <span>Assigned {formatTime(job.assignedAt)}</span>
+            </>
+          )}
+          {job.distanceKm > 0 && <span>{job.assignedAt ? '· ' : ''}{job.distanceKm} km</span>}
         </div>
 
         <div className="cr-job-card__actions">
+          {showAccept && !canAccept && (
+            <span className="cr-job-card__hint">Go online to accept</span>
+          )}
+
           {showAccept && (
             <button
               type="button"
@@ -130,7 +138,7 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
               ) : (
                 <>
                   <CheckCircle2 size={14} aria-hidden="true" />
-                  <span>Accept Job</span>
+                  <span>Accept</span>
                 </>
               )}
             </button>
@@ -142,7 +150,7 @@ export default function AssignedJobCard({ job, canAccept, onUpdated }: AssignedJ
               className="cr-btn-secondary"
             >
               <Navigation size={13} aria-hidden="true" />
-              <span>Open Active Route</span>
+              <span>Continue</span>
               <ArrowRight size={13} aria-hidden="true" />
             </Link>
           )}
