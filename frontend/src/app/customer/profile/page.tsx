@@ -1,941 +1,596 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { updateProfileSchema, type UpdateProfileFormValues } from '@/schema/user.schema';
+import { useUserProfile, useUpdateProfile } from '@/hooks/api/use-user';
+import { getApiErrorMessage } from '@/api/services/auth.api';
 import {
-  User,
+  User as UserIcon,
   Mail,
   Phone,
-  MapPin,
   ShieldCheck,
-  CheckCircle2,
   Calendar,
+  CheckCircle2,
   AlertCircle,
-  Loader2,
-  RotateCcw,
-  Check,
   Save,
-  Package,
-  Clock,
-  Compass,
-  PlusCircle,
-  ExternalLink,
+  Loader2,
+  Check,
 } from 'lucide-react';
-import { getCurrentUserProfile } from '@/api/services/auth.api';
-import { getCustomerOrders } from '@/api/services/orders.api';
-import type { UserProfile } from '@/types/auth.types';
-import type { DeliveryOrder } from '@/types/order.types';
 
 /**
- * Member 06: Customer Profile Page
- * Route: /customer/profile
+ * Customer "My Profile" page
+ * Route: /customer/profile (sidebar "My Profile" tab)
  *
- * Full-page enterprise layout matching the established design system:
- * - Edge-to-edge deep navy header bar
- * - 100% light canvas (#f4f7fb) with zero dark blue margins
- * - Verified customer badge & avatar
- * - Editable contact details & saved delivery addresses
- * - Delivery statistics summary & security assurance
+ * Same content as the top-bar "My Profile" page (/profile): profile overview, personal details
+ * form (full name, read-only email, phone), member-since / user ID, and Save Changes through the
+ * Identity Service (GET/PUT /api/v1/users/me). Styled in the light customer-portal theme.
  */
 export default function CustomerProfilePage() {
-  const router = useRouter();
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [orders, setOrders] = useState<DeliveryOrder[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: profile, isLoading, error: fetchError } = useUserProfile();
+  const updateMutation = useUpdateProfile();
 
-  // Form edit state
-  const [nameInput, setNameInput] = useState<string>('');
-  const [phoneInput, setPhoneInput] = useState<string>('');
-  const [addressInput, setAddressInput] = useState<string>('');
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
+  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Load authenticated customer profile and delivery history
-  const loadProfile = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm<UpdateProfileFormValues>({
+    resolver: zodResolver(updateProfileSchema),
+    defaultValues: {
+      fullName: '',
+      phone: '',
+    },
+  });
 
-    try {
-      const [userProfile, customerOrders] = await Promise.all([
-        getCurrentUserProfile(),
-        getCustomerOrders().catch(() => [] as DeliveryOrder[]),
-      ]);
-
-      setProfile(userProfile);
-      setOrders(Array.isArray(customerOrders) ? customerOrders : []);
-
-      setNameInput(userProfile.name || 'Kasun Perera');
-      setPhoneInput(userProfile.phone || '+94 77 123 4567');
-      setAddressInput(userProfile.address || 'Union Place, Colombo 02, Western Province');
-    } catch {
-      // Fallback to default customer profile so the profile always renders directly without requiring login
-      const fallbackProfile: UserProfile = {
-        id: 'CUST-001',
-        name: 'Kasun Perera',
-        email: 'customer@swiftdrop.lk',
-        phone: '+94 77 123 4567',
-        address: 'Union Place, Colombo 02, Western Province',
-        role: 'CUSTOMER',
-        status: 'ACTIVE',
-      };
-      setProfile(fallbackProfile);
-      setNameInput(fallbackProfile.name || 'Kasun Perera');
-      setPhoneInput(fallbackProfile.phone || '+94 77 123 4567');
-      setAddressInput(fallbackProfile.address || 'Union Place, Colombo 02, Western Province');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
+  // Populate form once profile loads
   useEffect(() => {
-    loadProfile();
-  }, [loadProfile]);
+    if (profile) {
+      reset({
+        fullName: profile.fullName || '',
+        phone: profile.phone || '',
+      });
+    }
+  }, [profile, reset]);
 
-  // Save profile updates to active session storage
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSaving(true);
-    setSaveSuccess(false);
-
-    const updatedProfile: UserProfile = {
-      ...(profile || {
-        email: 'customer@swiftdrop.lk',
-        role: 'CUSTOMER',
-      }),
-      name: nameInput.trim() || 'Kasun Perera',
-      phone: phoneInput.trim() || '+94 77 123 4567',
-      address: addressInput.trim() || 'Union Place, Colombo 02, Western Province',
-      status: 'ACTIVE',
-    };
-
+  const onSubmit = async (values: UpdateProfileFormValues) => {
+    setStatusMessage(null);
     try {
-      localStorage.setItem('swiftdrop_user', JSON.stringify(updatedProfile));
-      sessionStorage.setItem('swiftdrop_user', JSON.stringify(updatedProfile));
-      setProfile(updatedProfile);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
-    } catch {
-      // Fallback
-    } finally {
-      setIsSaving(false);
+      await updateMutation.mutateAsync(values);
+      setStatusMessage({ type: 'success', text: 'Profile updated successfully!' });
+      setTimeout(() => setStatusMessage(null), 4000);
+    } catch (err) {
+      setStatusMessage({ type: 'error', text: getApiErrorMessage(err) });
     }
   };
 
-  // Helper for initials
-  const getInitials = (name?: string) => {
-    if (!name) return 'KP';
-    const parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[1][0]).toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  };
-
-  const activeOrdersCount = orders.filter((o) => {
-    const s = (o.status || '').toUpperCase();
-    return s === 'CREATED' || s === 'PICKED UP' || s === 'IN TRANSIT' || s === 'OUT FOR DELIVERY';
-  }).length;
-
-  const deliveredOrdersCount = orders.filter(
-    (o) => (o.status || '').toUpperCase() === 'DELIVERED'
-  ).length;
+  const isPending = isSubmitting || updateMutation.isPending;
+  const isActive = profile?.accountStatus === 'ACTIVE';
 
   return (
-    <div className="sd-fullpage-root">
-      {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      {/* ---------------- MAIN BODY CANVAS (100% LIGHT, ZERO BLUE MARGINS) ---------------- */}
-      <main className="sd-fullpage-body">
-        <div className="sd-content-wrapper">
-          {/* LOADING STATE */}
-          {isLoading && (
-            <div className="sd-loading-card">
-              <Loader2 size={32} color="#2563eb" className="animate-spin" />
-              <div className="sd-loading-title">Loading customer profile...</div>
-              <p className="sd-loading-sub">Retrieving verified records from Identity Service</p>
+    <div className="cp-page">
+      <div className="cp-wrapper">
+        {isLoading ? (
+          <div className="cp-loading" role="status">
+            <Loader2 size={32} className="cp-spin" />
+          </div>
+        ) : fetchError || !profile ? (
+          <div className="cp-error" role="alert">
+            <div className="cp-error__title">
+              <AlertCircle size={20} />
+              <h3>Failed to load profile</h3>
             </div>
-          )}
-
-          {/* ERROR STATE */}
-          {!isLoading && error && (
-            <div className="sd-error-card">
-              <AlertCircle size={24} color="#dc2626" />
-              <div className="sd-error-title">Unable to Load Profile</div>
-              <p className="sd-error-sub">{error}</p>
-              <button type="button" onClick={loadProfile} className="sd-retry-btn">
-                Try Again
-              </button>
+            <p>{getApiErrorMessage(fetchError)}</p>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="cp-header">
+              <h1 className="cp-header__title">User Profile</h1>
+              <p className="cp-header__subtitle">Manage your personal information, roles, and account identity</p>
             </div>
-          )}
 
-          {/* ---------------- ACTIVE PROFILE CONTENT ---------------- */}
-          {!isLoading && !error && profile && (
-            <div className="sd-profile-layout">
-              {/* Profile Top Hero Card */}
-              <div className="sd-hero-card">
-                <div className="sd-hero-left">
-                  <div className="sd-avatar-circle">
-                    {getInitials(profile.name)}
+            {/* Profile Overview Card */}
+            <div className="cp-card cp-overview">
+              <div className="cp-overview__identity">
+                <div className="cp-avatar">{profile.fullName.charAt(0).toUpperCase()}</div>
+                <div>
+                  <div className="cp-overview__name-row">
+                    <h2 className="cp-overview__name">{profile.fullName}</h2>
+                    <span className={`cp-status${isActive ? '' : ' cp-status--inactive'}`}>{profile.accountStatus}</span>
+                  </div>
+                  <p className="cp-overview__email">{profile.email}</p>
+                </div>
+              </div>
+
+              {/* Roles & Verification badges */}
+              <div className="cp-overview__meta">
+                <div className="cp-roles">
+                  {profile.roles?.map((role) => (
+                    <span key={role} className="cp-role">
+                      <ShieldCheck size={13} />
+                      {role}
+                    </span>
+                  ))}
+                </div>
+                <span className={`cp-verified${profile.emailVerified ? '' : ' cp-verified--no'}`}>
+                  {profile.emailVerified ? (
+                    <>
+                      <CheckCircle2 size={13} />
+                      Email verified
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={13} />
+                      Email unverified
+                    </>
+                  )}
+                </span>
+              </div>
+            </div>
+
+            {/* Status banner */}
+            {statusMessage && (
+              <div role="alert" className={`cp-banner cp-banner--${statusMessage.type}`}>
+                {statusMessage.type === 'success' ? <Check size={18} /> : <AlertCircle size={18} />}
+                <span>{statusMessage.text}</span>
+              </div>
+            )}
+
+            {/* Edit Profile Form */}
+            <div className="cp-card cp-form-card">
+              <h3 className="cp-card__title">Personal Details</h3>
+
+              <form onSubmit={handleSubmit(onSubmit)} className="cp-form">
+                {/* Full Name */}
+                <div>
+                  <label className="cp-label" htmlFor="cp-fullName">
+                    Full Name
+                  </label>
+                  <div className="cp-input-wrap">
+                    <input
+                      id="cp-fullName"
+                      type="text"
+                      {...register('fullName')}
+                      placeholder="Your full name"
+                      className={`cp-input${errors.fullName ? ' cp-input--error' : ''}`}
+                    />
+                    <span className="cp-input-icon">
+                      <UserIcon size={16} />
+                    </span>
+                  </div>
+                  {errors.fullName && <p className="cp-error-text">{errors.fullName.message}</p>}
+                </div>
+
+                {/* Email (Read-only) */}
+                <div>
+                  <label className="cp-label" htmlFor="cp-email">
+                    Email Address <span className="cp-label__hint">(Managed via security)</span>
+                  </label>
+                  <div className="cp-input-wrap">
+                    <input id="cp-email" type="email" value={profile.email} readOnly disabled className="cp-input cp-input--readonly" />
+                    <span className="cp-input-icon">
+                      <Mail size={16} />
+                    </span>
+                  </div>
+                  <p className="cp-help">Email address cannot be changed directly from profile.</p>
+                </div>
+
+                {/* Phone */}
+                <div>
+                  <label className="cp-label" htmlFor="cp-phone">
+                    Phone Number
+                  </label>
+                  <div className="cp-input-wrap">
+                    <input
+                      id="cp-phone"
+                      type="tel"
+                      {...register('phone')}
+                      placeholder="+1234567890"
+                      className={`cp-input${errors.phone ? ' cp-input--error' : ''}`}
+                    />
+                    <span className="cp-input-icon">
+                      <Phone size={16} />
+                    </span>
+                  </div>
+                  {errors.phone && <p className="cp-error-text">{errors.phone.message}</p>}
+                </div>
+
+                {/* Metadata Grid */}
+                <div className="cp-meta-grid">
+                  <div>
+                    <span className="cp-meta__label">MEMBER SINCE</span>
+                    <div className="cp-meta__value">
+                      <Calendar size={14} className="cp-meta__icon" />
+                      <span>
+                        {new Date(profile.createdAt).toLocaleDateString(undefined, {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </span>
+                    </div>
                   </div>
                   <div>
-                    <div className="sd-badges-row">
-                      <span className="sd-badge-verified">VERIFIED CUSTOMER</span>
-                      <span className="sd-badge-active">ACTIVE ACCOUNT</span>
-                    </div>
-                    <h2 className="sd-hero-name">{profile.name || 'Kasun Perera'}</h2>
-                    <div className="sd-hero-meta">
-                      <Mail size={13} color="#64748b" />
-                      <span>{profile.email || 'customer@swiftdrop.lk'}</span>
-                      <span className="sd-dot">·</span>
-                      <ShieldCheck size={13} color="#16a34a" />
-                      <span style={{ color: '#16a34a' }}>Identity Verified</span>
-                    </div>
+                    <span className="cp-meta__label">USER ID</span>
+                    <span className="cp-meta__value cp-meta__value--mono">{profile.userId}</span>
                   </div>
                 </div>
 
-                <div className="sd-hero-actions">
-                  <button
-                    type="button"
-                    onClick={loadProfile}
-                    className="sd-secondary-action-btn"
-                    title="Reload latest records from server"
-                  >
-                    <RotateCcw size={14} /> Refresh
+                {/* Save Button */}
+                <div className="cp-actions">
+                  <button type="submit" disabled={isPending || !isDirty} className="cp-btn">
+                    {isPending ? (
+                      <>
+                        <Loader2 size={16} className="cp-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Save size={16} />
+                        <span>Save Changes</span>
+                      </>
+                    )}
                   </button>
-                  <Link href="/book" className="sd-primary-action-btn">
-                    <PlusCircle size={15} /> Book Delivery
-                  </Link>
                 </div>
-              </div>
-
-              {/* Success Notification Alert */}
-              {saveSuccess && (
-                <div className="sd-success-banner">
-                  <CheckCircle2 size={16} color="#15803d" />
-                  <span>Profile and default delivery address successfully saved!</span>
-                </div>
-              )}
-
-              {/* 2-Column Responsive Information Grid */}
-              <div className="sd-profile-grid">
-                {/* ==============================================================
-                    LEFT COLUMN: PERSONAL & CONTACT INFORMATION
-                   ============================================================== */}
-                <div className="sd-card-panel">
-                  <div className="sd-panel-header">
-                    <User size={18} color="#2563eb" />
-                    <span>Personal Details & Contact</span>
-                  </div>
-
-                  <form onSubmit={handleSaveProfile} className="sd-form-fields">
-                    {/* Full Name */}
-                    <div className="sd-field-group">
-                      <label htmlFor="profileName" className="sd-field-label">
-                        Full Name
-                      </label>
-                      <input
-                        id="profileName"
-                        type="text"
-                        value={nameInput}
-                        onChange={(e) => setNameInput(e.target.value)}
-                        className="sd-text-input"
-                        placeholder="Your full name"
-                        required
-                      />
-                    </div>
-
-                    {/* Email (Readonly) */}
-                    <div className="sd-field-group">
-                      <label htmlFor="profileEmail" className="sd-field-label">
-                        Email Address
-                      </label>
-                      <div className="sd-readonly-input-wrap">
-                        <input
-                          id="profileEmail"
-                          type="email"
-                          value={profile.email || 'customer@swiftdrop.lk'}
-                          disabled
-                          className="sd-text-input readonly"
-                        />
-                        <span className="sd-verified-tag">
-                          <Check size={12} strokeWidth={3} /> Verified
-                        </span>
-                      </div>
-                      <span className="sd-field-hint">
-                        Managed by SwiftDrop Identity Service.
-                      </span>
-                    </div>
-
-                    {/* Phone Number */}
-                    <div className="sd-field-group">
-                      <label htmlFor="profilePhone" className="sd-field-label">
-                        Contact Phone
-                      </label>
-                      <input
-                        id="profilePhone"
-                        type="tel"
-                        value={phoneInput}
-                        onChange={(e) => setPhoneInput(e.target.value)}
-                        className="sd-text-input"
-                        placeholder="+94 77 123 4567"
-                        required
-                      />
-                    </div>
-
-                    {/* Primary Saved Delivery Address */}
-                    <div className="sd-field-group">
-                      <label htmlFor="profileAddress" className="sd-field-label">
-                        Default Delivery Address
-                      </label>
-                      <textarea
-                        id="profileAddress"
-                        rows={3}
-                        value={addressInput}
-                        onChange={(e) => setAddressInput(e.target.value)}
-                        className="sd-text-input"
-                        placeholder="Enter your default pickup or drop-off address"
-                        required
-                      />
-                      <span className="sd-field-hint">
-                        Automatically suggested when creating new courier deliveries.
-                      </span>
-                    </div>
-
-                    {/* Save Button */}
-                    <button
-                      type="submit"
-                      disabled={isSaving}
-                      className="sd-submit-btn"
-                    >
-                      {isSaving ? (
-                        <>
-                          <Loader2 size={15} className="animate-spin" /> Saving changes...
-                        </>
-                      ) : (
-                        <>
-                          <Save size={15} /> Save Profile Changes
-                        </>
-                      )}
-                    </button>
-                  </form>
-                </div>
-
-                {/* ==============================================================
-                    RIGHT COLUMN: ACCOUNT PREFERENCES & ACTIVITY STATS
-                   ============================================================== */}
-                <div className="sd-profile-right-col">
-                  {/* Delivery Activity Summary Card */}
-                  <div className="sd-card-panel">
-                    <div className="sd-panel-header">
-                      <Package size={18} color="#2563eb" />
-                      <span>Booking Activity Summary</span>
-                    </div>
-
-                    <div className="sd-stats-grid">
-                      <div className="sd-stat-box">
-                        <span className="sd-stat-number">{orders.length}</span>
-                        <span className="sd-stat-label">Total Orders</span>
-                      </div>
-                      <div className="sd-stat-box active">
-                        <span className="sd-stat-number">{activeOrdersCount}</span>
-                        <span className="sd-stat-label">Active In-Transit</span>
-                      </div>
-                      <div className="sd-stat-box delivered">
-                        <span className="sd-stat-number">{deliveredOrdersCount}</span>
-                        <span className="sd-stat-label">Delivered</span>
-                      </div>
-                    </div>
-
-                    <div className="sd-panel-footer-link">
-                      <Link href="/bookings" className="sd-link-with-arrow">
-                        <span>View complete delivery history</span>
-                        <ExternalLink size={13} />
-                      </Link>
-                    </div>
-                  </div>
-
-                  {/* Account Security & Role Card */}
-                  <div className="sd-card-panel">
-                    <div className="sd-panel-header">
-                      <ShieldCheck size={18} color="#16a34a" />
-                      <span>Security & Permissions</span>
-                    </div>
-
-                    <div className="sd-security-rows">
-                      <div className="sd-security-row">
-                        <span className="lbl">Portal Access Role</span>
-                        <span className="val badge-role">{profile.role || 'CUSTOMER'}</span>
-                      </div>
-                      <div className="sd-security-row">
-                        <span className="lbl">Authentication Mode</span>
-                        <span className="val">JWT Bearer Token</span>
-                      </div>
-                      <div className="sd-security-row">
-                        <span className="lbl">Data Privacy Scope</span>
-                        <span className="val">Restricted to User ID</span>
-                      </div>
-                      <div className="sd-security-row">
-                        <span className="lbl">Account Status</span>
-                        <span className="val status-ok">● Active & Operational</span>
-                      </div>
-                    </div>
-
-                    <div className="sd-security-notice">
-                      Your customer account is protected by SwiftDrop Token authentication. Only you can view your personal orders, payment receipts, and delivery history.
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </form>
             </div>
-          )}
-        </div>
-      </main>
+          </>
+        )}
+      </div>
 
-      {/* ---------------- STYLES (MATCHES BOOKING & TRACKING DESIGN SYSTEM) ---------------- */}
       <style jsx global>{`
-        /* Fullpage Root: Breaks out to touch sidebar directly with zero blue margins */
-        .sd-fullpage-root {
+        /* Customer portal theme: Head Office font and type scale */
+        .cp-page {
           width: 100%;
-          min-height: 100vh;
+          min-height: calc(100vh - 56px);
           background: #f4f7fb;
-          display: flex;
-          flex-direction: column;
+          padding: 1.75rem 2rem 3rem;
+          box-sizing: border-box;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #1a263b;
+        }
+        .cp-page button,
+        .cp-page input {
           font-family: inherit;
         }
-
-        /* Top Header Bar */
-        .sd-fullpage-header {
-          background: #0f1f38;
-          color: #ffffff;
-          padding: 1.5rem 2.5rem;
-          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-          width: 100%;
-        }
-
-        .sd-header-inner {
-          display: flex;
-          align-items: center;
-          gap: 1.25rem;
-          max-width: 1280px;
+        .cp-wrapper {
+          max-width: 800px;
           margin: 0 auto;
-        }
-
-        .sd-back-btn {
-          background: transparent;
-          border: none;
-          color: #ffffff;
-          padding: 0;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          transition: opacity 0.15s;
-        }
-
-        .sd-back-btn:hover {
-          opacity: 0.8;
-        }
-
-        .sd-header-title {
-          font-size: 1.35rem;
-          font-weight: 700;
-          color: #ffffff;
-          letter-spacing: -0.01em;
-          margin: 0;
-          line-height: 1.2;
-        }
-
-        .sd-header-sub {
-          font-size: 0.78rem;
-          color: #8fa3bf;
-          margin-top: 3px;
-          font-weight: 500;
-        }
-
-        /* Main Body Canvas */
-        .sd-fullpage-body {
-          flex: 1;
-          padding: 2.25rem 2.5rem 4rem 2.5rem;
-          background: #f4f7fb;
-          width: 100%;
-        }
-
-        .sd-content-wrapper {
-          max-width: 1280px;
-          margin: 0 auto;
-        }
-
-        /* Loading & Error Cards */
-        .sd-loading-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 3rem 2rem;
-          text-align: center;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 0.75rem;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-        }
-
-        .sd-loading-title {
-          font-size: 1rem;
-          font-weight: 700;
-          color: #0f172a;
-        }
-
-        .sd-loading-sub {
-          font-size: 0.8rem;
-          color: #64748b;
-          margin: 0;
-        }
-
-        .sd-error-card {
-          background: #fff1f2;
-          border: 1px solid #fecdd3;
-          border-radius: 16px;
-          padding: 2.5rem 2rem;
-          text-align: center;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 0.65rem;
-        }
-
-        .sd-error-title {
-          font-size: 1.05rem;
-          font-weight: 700;
-          color: #991b1b;
-        }
-
-        .sd-error-sub {
-          font-size: 0.85rem;
-          color: #b91c1c;
-          max-width: 420px;
-          margin: 0;
-        }
-
-        .sd-retry-btn {
-          margin-top: 0.5rem;
-          background: #dc2626;
-          color: #ffffff;
-          border: none;
-          padding: 0.5rem 1.25rem;
-          border-radius: 7px;
-          font-size: 0.825rem;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
-        /* Profile Layout */
-        .sd-profile-layout {
           display: flex;
           flex-direction: column;
           gap: 1.5rem;
         }
 
-        /* Hero Header Card */
-        .sd-hero-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 1.5rem 1.75rem;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+        .cp-loading {
           display: flex;
-          justify-content: space-between;
           align-items: center;
+          justify-content: center;
+          min-height: 60vh;
+          color: #2963f0;
+        }
+        .cp-error {
+          padding: 1.5rem;
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          border-radius: 12px;
+        }
+        .cp-error__title {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+          color: #dc2626;
+        }
+        .cp-error__title h3 {
+          margin: 0;
+          font-size: 0.95rem;
+          font-weight: 700;
+        }
+        .cp-error p {
+          margin: 0.5rem 0 0;
+          font-size: 0.85rem;
+          color: #64748b;
+        }
+
+        /* Header */
+        .cp-header__title {
+          margin: 0;
+          font-size: 1.75rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.2;
+          color: #1a263b;
+        }
+        .cp-header__subtitle {
+          margin: 0.3rem 0 0;
+          font-size: 0.875rem;
+          color: #64748b;
+        }
+
+        /* Cards */
+        .cp-card {
+          background: #ffffff;
+          border: 1px solid #e0e5ed;
+          border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+        }
+        .cp-card__title {
+          margin: 0 0 1.35rem;
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+
+        /* Overview */
+        .cp-overview {
+          padding: 1.5rem 1.75rem;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
           flex-wrap: wrap;
           gap: 1.25rem;
         }
-
-        .sd-hero-left {
+        .cp-overview__identity {
           display: flex;
           align-items: center;
-          gap: 1.25rem;
+          gap: 1.1rem;
         }
-
-        .sd-avatar-circle {
-          width: 58px;
-          height: 58px;
+        .cp-avatar {
+          width: 60px;
+          height: 60px;
           border-radius: 50%;
-          background: #e0ecfe;
-          color: #2563eb;
-          font-weight: 800;
-          font-size: 1.25rem;
+          background: #e8f0fe;
+          color: #2963f0;
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+          font-size: 1.4rem;
+          font-weight: 800;
           flex-shrink: 0;
         }
-
-        .sd-badges-row {
+        .cp-overview__name-row {
           display: flex;
           align-items: center;
-          gap: 0.5rem;
-          margin-bottom: 0.25rem;
+          gap: 0.65rem;
+          flex-wrap: wrap;
         }
-
-        .sd-badge-verified {
-          background: #e8fbf0;
-          color: #15803d;
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.05em;
-          padding: 3px 9px;
-          border-radius: 9999px;
-        }
-
-        .sd-badge-active {
-          background: #e0ecfe;
-          color: #1d4ed8;
-          font-size: 0.68rem;
-          font-weight: 800;
-          letter-spacing: 0.05em;
-          padding: 3px 9px;
-          border-radius: 9999px;
-        }
-
-        .sd-hero-name {
-          font-size: 1.45rem;
-          font-weight: 800;
-          color: #0f172a;
-          letter-spacing: -0.02em;
+        .cp-overview__name {
           margin: 0;
-          line-height: 1.2;
+          font-size: 1.25rem;
+          font-weight: 800;
+          color: #1a263b;
+        }
+        .cp-status {
+          padding: 2px 8px;
+          border-radius: 9999px;
+          background: #ecfdf5;
+          color: #15803d;
+          font-size: 0.7rem;
+          font-weight: 700;
+        }
+        .cp-status--inactive {
+          background: #fef2f2;
+          color: #dc2626;
+        }
+        .cp-overview__email {
+          margin: 0.2rem 0 0;
+          font-size: 0.85rem;
+          color: #64748b;
+        }
+        .cp-overview__meta {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0.5rem;
+        }
+        .cp-roles {
+          display: flex;
+          gap: 0.4rem;
+          flex-wrap: wrap;
+        }
+        .cp-role {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          padding: 0.25rem 0.6rem;
+          border-radius: 6px;
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          color: #1d4ed8;
+          font-size: 0.72rem;
+          font-weight: 700;
+        }
+        .cp-verified {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.35rem;
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: #16a34a;
+        }
+        .cp-verified--no {
+          color: #d97706;
         }
 
-        .sd-hero-meta {
+        /* Status banner */
+        .cp-banner {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0.85rem 1.25rem;
+          border-radius: 10px;
+          font-size: 0.85rem;
+          font-weight: 600;
+        }
+        .cp-banner--success {
+          background: #ecfdf5;
+          border: 1px solid #a7f3d0;
+          color: #15803d;
+        }
+        .cp-banner--error {
+          background: #fef2f2;
+          border: 1px solid #fecaca;
+          color: #dc2626;
+        }
+
+        /* Form */
+        .cp-form-card {
+          padding: 1.75rem;
+        }
+        .cp-form {
+          display: flex;
+          flex-direction: column;
+          gap: 1.35rem;
+        }
+        .cp-label {
+          display: block;
+          margin-bottom: 0.4rem;
+          font-size: 0.8125rem;
+          font-weight: 600;
+          color: #334155;
+        }
+        .cp-label__hint {
+          color: #94a3b8;
+          font-weight: 400;
+        }
+        .cp-input-wrap {
+          position: relative;
+        }
+        .cp-input {
+          width: 100%;
+          box-sizing: border-box;
+          padding: 0.7rem 0.85rem 0.7rem 2.5rem;
+          background: #ffffff;
+          border: 1px solid #e0e5ed;
+          border-radius: 10px;
+          color: #0f172a;
+          font-size: 0.875rem;
+          outline: none;
+          transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .cp-input:focus {
+          border-color: #2963f0;
+          box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.15);
+        }
+        .cp-input--error {
+          border-color: #fca5a5;
+        }
+        .cp-input--readonly {
+          background: #f8fafc;
+          color: #64748b;
+          cursor: not-allowed;
+        }
+        .cp-input-icon {
+          position: absolute;
+          left: 0.85rem;
+          top: 50%;
+          transform: translateY(-50%);
+          display: flex;
+          align-items: center;
+          color: #94a3b8;
+          pointer-events: none;
+        }
+        .cp-help {
+          margin: 0.35rem 0 0;
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+        .cp-error-text {
+          margin: 0.35rem 0 0;
+          font-size: 0.75rem;
+          color: #dc2626;
+        }
+
+        .cp-meta-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+          gap: 1rem;
+          padding: 1rem 1.1rem;
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+        }
+        .cp-meta__label {
+          display: block;
+          font-size: 0.7rem;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+          color: #64748b;
+        }
+        .cp-meta__value {
           display: flex;
           align-items: center;
           gap: 0.4rem;
-          font-size: 0.8rem;
-          color: #64748b;
+          margin-top: 0.25rem;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #1a263b;
+        }
+        .cp-meta__value--mono {
+          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+          font-size: 0.78rem;
+          font-weight: 500;
+          word-break: break-all;
+        }
+        .cp-meta__icon {
+          color: #2963f0;
+        }
+
+        .cp-actions {
+          display: flex;
+          justify-content: flex-end;
           margin-top: 0.25rem;
         }
-
-        .sd-dot {
-          color: #cbd5e1;
-        }
-
-        .sd-hero-actions {
-          display: flex;
-          align-items: center;
-          gap: 0.75rem;
-        }
-
-        .sd-primary-action-btn {
-          background: #2563eb;
-          color: #ffffff;
-          padding: 0.6rem 1.15rem;
-          border-radius: 8px;
-          font-size: 0.85rem;
-          font-weight: 600;
-          text-decoration: none;
+        .cp-btn {
           display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          transition: background 0.15s;
-        }
-
-        .sd-primary-action-btn:hover {
-          background: #1d4ed8;
-        }
-
-        .sd-secondary-action-btn {
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
-          color: #334155;
-          padding: 0.6rem 1rem;
-          border-radius: 8px;
-          font-size: 0.85rem;
-          font-weight: 600;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          transition: all 0.15s;
-        }
-
-        .sd-secondary-action-btn:hover {
-          background: #e2e8f0;
-          color: #0f172a;
-        }
-
-        .sd-success-banner {
-          display: flex;
           align-items: center;
           gap: 0.5rem;
-          background: #f0fdf4;
-          border: 1px solid #bbf7d0;
-          color: #15803d;
-          padding: 0.75rem 1rem;
-          border-radius: 8px;
-          font-size: 0.85rem;
-          font-weight: 500;
-        }
-
-        /* 2-Column Responsive Grid */
-        .sd-profile-grid {
-          display: grid;
-          grid-template-columns: 1.25fr 1fr;
-          gap: 1.75rem;
-          align-items: flex-start;
-        }
-
-        .sd-profile-right-col {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-        }
-
-        /* White Card Panels */
-        .sd-card-panel {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 1.75rem;
-          box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
-          display: flex;
-          flex-direction: column;
-          gap: 1.25rem;
-        }
-
-        .sd-panel-header {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 1rem;
-          font-weight: 800;
-          color: #0f172a;
-          letter-spacing: -0.01em;
-          border-bottom: 1px solid #f1f5f9;
-          padding-bottom: 0.85rem;
-        }
-
-        .sd-form-fields {
-          display: flex;
-          flex-direction: column;
-          gap: 1.15rem;
-        }
-
-        .sd-field-group {
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-        }
-
-        .sd-field-label {
-          font-size: 0.825rem;
-          font-weight: 700;
-          color: #1e293b;
-        }
-
-        .sd-text-input {
-          width: 100%;
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 9px;
-          padding: 0.75rem 0.95rem;
-          font-size: 0.9rem;
-          color: #0f172a;
-          outline: none;
-          transition: all 0.15s ease;
-          font-family: inherit;
-        }
-
-        .sd-text-input:focus {
-          border-color: #2563eb;
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-        }
-
-        .sd-readonly-input-wrap {
-          position: relative;
-          display: flex;
-          align-items: center;
-        }
-
-        .sd-text-input.readonly {
-          background: #f8fafc;
-          color: #64748b;
-          cursor: not-allowed;
-          padding-right: 5rem;
-        }
-
-        .sd-verified-tag {
-          position: absolute;
-          right: 12px;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.25rem;
-          font-size: 0.72rem;
-          font-weight: 700;
-          color: #16a34a;
-          background: #e8fbf0;
-          padding: 2px 7px;
-          border-radius: 9999px;
-        }
-
-        .sd-field-hint {
-          font-size: 0.75rem;
-          color: #64748b;
-          margin-top: 2px;
-        }
-
-        .sd-submit-btn {
-          background: #2563eb;
+          padding: 0.65rem 1.5rem;
+          background: #2963f0;
           color: #ffffff;
           border: none;
-          padding: 0.85rem 1.25rem;
-          border-radius: 8px;
-          font-size: 0.9rem;
+          border-radius: 10px;
+          font-size: 0.8125rem;
           font-weight: 600;
           cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 0.5rem;
+          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
           transition: background 0.15s;
-          margin-top: 0.5rem;
         }
-
-        .sd-submit-btn:hover {
+        .cp-btn:hover:not(:disabled) {
           background: #1d4ed8;
         }
-
-        .sd-submit-btn:disabled {
-          background: #93c5fd;
+        .cp-btn:disabled {
+          opacity: 0.5;
           cursor: not-allowed;
+          box-shadow: none;
         }
 
-        /* Activity Stats Grid */
-        .sd-stats-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 0.75rem;
+        .cp-spin {
+          animation: cp-spin 0.8s linear infinite;
         }
-
-        .sd-stat-box {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 12px;
-          padding: 1rem 0.75rem;
-          text-align: center;
-          display: flex;
-          flex-direction: column;
-          gap: 0.25rem;
-        }
-
-        .sd-stat-number {
-          font-size: 1.5rem;
-          font-weight: 800;
-          color: #0f172a;
-          line-height: 1.1;
-        }
-
-        .sd-stat-box.active .sd-stat-number {
-          color: #f59e0b;
-        }
-
-        .sd-stat-box.delivered .sd-stat-number {
-          color: #10b981;
-        }
-
-        .sd-stat-label {
-          font-size: 0.72rem;
-          color: #64748b;
-          font-weight: 600;
-        }
-
-        .sd-panel-footer-link {
-          border-top: 1px solid #f1f5f9;
-          padding-top: 0.75rem;
-        }
-
-        .sd-link-with-arrow {
-          display: inline-flex;
-          align-items: center;
-          gap: 0.35rem;
-          color: #2563eb;
-          font-size: 0.825rem;
-          font-weight: 600;
-          text-decoration: none;
-        }
-
-        .sd-link-with-arrow:hover {
-          text-decoration: underline;
-        }
-
-        /* Security Rows */
-        .sd-security-rows {
-          display: flex;
-          flex-direction: column;
-          gap: 0.65rem;
-          font-size: 0.825rem;
-        }
-
-        .sd-security-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          gap: 1rem;
-        }
-
-        .sd-security-row .lbl {
-          color: #64748b;
-          font-weight: 500;
-        }
-
-        .sd-security-row .val {
-          color: #0f172a;
-          font-weight: 600;
-        }
-
-        .sd-security-row .val.badge-role {
-          background: #e0ecfe;
-          color: #1d4ed8;
-          font-size: 0.72rem;
-          padding: 2px 8px;
-          border-radius: 4px;
-        }
-
-        .sd-security-row .val.status-ok {
-          color: #16a34a;
-        }
-
-        .sd-security-notice {
-          background: #f8fafc;
-          border-left: 3px solid #16a34a;
-          padding: 0.65rem 0.85rem;
-          border-radius: 4px;
-          font-size: 0.75rem;
-          color: #475569;
-          line-height: 1.4;
-          margin-top: 0.35rem;
-        }
-
-        /* Responsive Breakpoints (< 860px) */
-        @media (max-width: 860px) {
-          .sd-fullpage-root {
-            width: 100%;
-            margin: 0;
+        @keyframes cp-spin {
+          to {
+            transform: rotate(360deg);
           }
+        }
 
-          .sd-fullpage-header {
-            padding: 1.25rem 1.5rem;
+        @media (max-width: 992px) {
+          .cp-page {
+            padding: 1.25rem 1.5rem 2.5rem;
           }
-
-          .sd-fullpage-body {
-            padding: 1.25rem 1rem 3rem 1rem;
+        }
+        @media (max-width: 640px) {
+          .cp-page {
+            padding: 1rem 1rem 2rem;
           }
-
-          .sd-profile-grid {
-            grid-template-columns: 1fr;
+          .cp-overview__meta {
+            align-items: flex-start;
           }
-
-          .sd-stats-grid {
-            grid-template-columns: 1fr 1fr 1fr;
+          .cp-form-card {
+            padding: 1.35rem 1.15rem;
           }
         }
       `}</style>
