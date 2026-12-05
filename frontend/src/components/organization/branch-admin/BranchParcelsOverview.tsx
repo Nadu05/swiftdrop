@@ -25,8 +25,6 @@ import {
 import type { OrderResponse } from '@/types/order.types';
 import { isOrderAuthorizedForBranch } from '@/lib/auth/branch-admin-permissions';
 import { useBranchAdminContext } from './useBranchAdminContext';
-import BranchScopeBanner from './BranchScopeBanner';
-import OrderDispatchActionModal from './OrderDispatchActionModal';
 import {
   classifyOrderForBranchIncomingFlow,
   resolveParcelModalCapabilities,
@@ -137,8 +135,6 @@ export default function BranchParcelsOverview({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedModalRecord, setSelectedModalRecord] =
-    useState<ParcelFlowRecord | null>(null);
 
   useEffect(() => {
     setActiveFlow(defaultFlow);
@@ -1040,17 +1036,13 @@ export default function BranchParcelsOverview({
                   <th scope="col">Backend Status</th>
                   <th scope="col">Manifest / Courier</th>
                   <th scope="col">Last Updated</th>
-                  <th scope="col" className="org-table__th--actions">
-                    Action
-                  </th>
                 </tr>
               </thead>
               <tbody>
                 {displayedRecords.map((rec) => (
                   <tr
                     key={rec.key}
-                    onClick={() => setSelectedModalRecord(rec)}
-                    className="org-table__row cursor-pointer transition hover:bg-[#F5F7FA]"
+                    className="org-table__row transition hover:bg-[#F5F7FA]"
                   >
                     <td data-label="Tracking ID">
                       <span className="org-branch-code">{rec.trackingNumber}</span>
@@ -1096,20 +1088,6 @@ export default function BranchParcelsOverview({
                         {formatDateTime(rec.updatedAt)}
                       </span>
                     </td>
-
-                    <td
-                      data-label="Action"
-                      className="org-table__td--actions"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedModalRecord(rec)}
-                        className="org-action-btn"
-                      >
-                        <span>{rec.actionLabel || 'Manage Order'}</span>
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1117,21 +1095,6 @@ export default function BranchParcelsOverview({
           </div>
         )}
       </section>
-
-      <OrderDispatchActionModal
-        isOpen={selectedModalRecord !== null}
-        orderIdOrTracking={
-          selectedModalRecord?.orderId ??
-          selectedModalRecord?.trackingNumber ??
-          null
-        }
-        initialOrder={selectedModalRecord?.orderObject ?? null}
-        effectiveBranchId={effectiveBranchId}
-        allBranches={allBranches}
-        manifestCode={selectedModalRecord?.manifestCode}
-        onClose={() => setSelectedModalRecord(null)}
-        onUpdated={() => loadParcelFlowData(true)}
-      />
     </div>
   );
 }
