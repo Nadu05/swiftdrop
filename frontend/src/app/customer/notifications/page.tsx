@@ -366,7 +366,6 @@ export default function CustomerNotificationsPage() {
                     <div className="cn-item__body">
                       <div className="cn-item__head">
                         <h3 className="cn-item__title">
-                          {isUnread && <span className="cn-item__dot" aria-label="Unread" />}
                           {item.title}
                         </h3>
                         <div className="cn-item__head-right">
@@ -686,7 +685,7 @@ export default function CustomerNotificationsPage() {
           align-items: flex-start;
           gap: 0.85rem;
           padding: 0.95rem 1.15rem;
-          background: #f8fafc;
+          background: #ffffff;
           border: 1px solid #e2e8f0;
           border-radius: 10px;
           transition: border-color 0.15s, background 0.15s;
@@ -694,19 +693,19 @@ export default function CustomerNotificationsPage() {
 
         .cn-item:hover {
           border-color: #cbd5e1;
-          background: #ffffff;
+          background: #f8fafc;
         }
 
-        /* Unread: stronger blue tint and a blue line down the left edge */
+        /* Unread: same background as the My Bookings rows plus a soft blue line down the left edge; read rows are white */
         .cn-item--unread {
-          background: #e6efff;
-          border-color: #bfdbfe;
+          background: #f8fafc;
+          border-color: #e2e8f0;
           border-left: 4px solid #2963f0;
         }
 
         .cn-item--unread:hover {
-          background: #dce8ff;
-          border-color: #93c5fd;
+          background: #ffffff;
+          border-color: #cbd5e1;
           border-left-color: #2963f0;
         }
 
@@ -749,14 +748,6 @@ export default function CustomerNotificationsPage() {
 
         .cn-item--unread .cn-item__title {
           font-weight: 700;
-        }
-
-        .cn-item__dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #2963f0;
-          flex-shrink: 0;
         }
 
         .cn-item--collapsed {
