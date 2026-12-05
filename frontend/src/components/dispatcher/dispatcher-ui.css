@@ -82,14 +82,14 @@
 }
 
 /* ============================================================================
- * 1. Organization-Matched Navy Sidebar (#142947, 248px expanded / 72px rail)
- *    Mirrors .org-sidebar tokens and interaction states strictly scoped to
- *    .dispatcher-shell without modifying globals.css.
+ * 1. Customer-Matched Midnight Navy Sidebar (#07101e, 248px expanded / 72px rail)
+ *    Mirrors CustomerSidebar tokens and interaction states strictly scoped to
+ *    .dispatcher-shell without modifying globals.css or CustomerSidebar.tsx.
  * ============================================================================ */
 
 .dispatcher-shell .dispatcher-sidebar {
-  background-color: #142947;
-  border-right: 1px solid #1e375d;
+  background-color: #07101e;
+  border-right: 1px solid rgba(15, 23, 42, 0.25);
   width: 248px;
   color: #cbd5e1;
   transition: width 0.2s ease, transform 0.22s ease;
@@ -166,7 +166,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .dispatcher-shell .dispatcher-sidebar__collapse-btn {
@@ -216,7 +216,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
+  gap: 0.9rem;
   padding: 0.5rem 0.85rem 1rem;
   overflow-x: hidden;
   overflow-y: auto;
@@ -231,19 +231,20 @@
 }
 
 .dispatcher-shell .dispatcher-sidebar__section-title {
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #64748b;
+  color: rgba(148, 163, 184, 0.55);
   padding: 0 0.85rem;
   margin-bottom: 0.35rem;
+  white-space: nowrap;
 }
 
 .dispatcher-shell .dispatcher-sidebar__list {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 3px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -262,34 +263,34 @@
   background: transparent;
   font-size: 0.875rem; /* 14px */
   font-weight: 500;
-  color: #94a3b8;
+  color: #cbd5e1;
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .dispatcher-shell .dispatcher-sidebar__icon {
   flex-shrink: 0;
-  color: #64748b;
+  color: rgba(148, 163, 184, 0.7);
   transition: color 0.15s ease;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link:hover {
   background-color: rgba(255, 255, 255, 0.06);
-  color: #f8fafc;
+  color: #ffffff;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link:hover .dispatcher-sidebar__icon {
-  color: #cbd5e1;
+  color: #e2e8f0;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px #3b82f6;
+  box-shadow: 0 0 0 3px rgba(29, 104, 237, 0.28);
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--active,
 .dispatcher-shell .dispatcher-sidebar__link--active:hover {
-  background-color: rgba(41, 99, 240, 0.24);
+  background-color: #1d68ed;
   border-color: transparent;
   color: #ffffff;
   font-weight: 600;
@@ -297,18 +298,11 @@
 
 .dispatcher-shell .dispatcher-sidebar__link--active .dispatcher-sidebar__icon,
 .dispatcher-shell .dispatcher-sidebar__link--active:hover .dispatcher-sidebar__icon {
-  color: #60a5fa;
+  color: #2dd4bf;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--active::before {
-  content: '';
-  position: absolute;
-  top: 7px;
-  bottom: 7px;
-  left: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: #3b82f6;
+  content: none;
 }
 
 .dispatcher-shell .dispatcher-sidebar__badge {
@@ -320,7 +314,7 @@
   height: 20px;
   padding: 0 0.4rem;
   border-radius: 9999px;
-  background: #2963f0;
+  background: #1d68ed;
   color: #ffffff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -329,33 +323,33 @@
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--active .dispatcher-sidebar__badge {
-  background: #3b82f6;
-  color: #ffffff;
+  background: #ffffff;
+  color: #1d68ed;
 }
 
 .dispatcher-shell .dispatcher-sidebar__footer {
   margin-top: auto;
   padding: 1rem 0.85rem 1.25rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  background: transparent;
+  color: #cbd5e1;
   cursor: pointer;
   text-align: left;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout .dispatcher-sidebar__icon {
-  color: #f87171;
+  color: rgba(148, 163, 184, 0.7);
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout:hover .dispatcher-sidebar__icon {
@@ -2269,8 +2263,8 @@
     gap: 0.75rem;
     height: 56px;
     padding: 0 1rem;
-    background: #142947;
-    border-bottom: 1px solid #1e375d;
+    background: #07101e;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     position: sticky;
     top: 0;
     z-index: 31;
