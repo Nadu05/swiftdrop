@@ -350,7 +350,11 @@ export default function CustomerDashboardPage() {
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center gap-3">
                         <div className="relative min-w-[240px] flex-1">
-                          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+                          {/* left-3 is not one of the utilities in design-system.css, so set the inset inline */}
+                          <Search
+                            className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                            style={{ left: '0.75rem' }}
+                          />
                           <input
                             type="search"
                             value={searchQuery}

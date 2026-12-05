@@ -23,19 +23,32 @@ import { useCurrentUser, useLogout } from '@/hooks/api/use-auth';
 import { getDashboardRouteForRole, resolvePrimaryRole } from '@/lib/auth/role-resolver';
 import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
 
-const customerNavItems = [
-  { name: 'Dashboard', href: '/customer/dashboard', icon: LayoutGrid },
-  { name: 'Create Delivery', href: '/book', icon: PlusCircle },
-  { name: 'My Bookings', href: '/bookings', icon: Package },
-  { name: 'Track Parcel', href: '/tracking', icon: Compass },
-  { name: 'Notifications', href: '/customer/notifications', icon: Bell },
-  { name: 'My Profile', href: '/customer/profile', icon: User },
+/** Grouped like the Courier sidebar's "Work" / "Account" sections. */
+const customerNavSections = [
+  {
+    id: 'deliveries',
+    title: 'Deliveries',
+    items: [
+      { name: 'Dashboard', href: '/customer/dashboard', icon: LayoutGrid },
+      { name: 'Create Delivery', href: '/book', icon: PlusCircle },
+      { name: 'My Bookings', href: '/bookings', icon: Package },
+      { name: 'Track Parcel', href: '/tracking', icon: Compass },
+    ],
+  },
+  {
+    id: 'account',
+    title: 'Account',
+    items: [
+      { name: 'Notifications', href: '/customer/notifications', icon: Bell },
+      { name: 'My Profile', href: '/customer/profile', icon: User },
+    ],
+  },
 ];
 
 /**
  * Customer sidebar.
- * Visual styling mirrors the Head Office (Organization) sidebar (.org-sidebar in globals.css):
- * navy #142947 surface, slate link text, translucent blue active pill with a left accent bar.
+ * Colours mirror the Courier sidebar (.dispatcher-sidebar tokens in globals.css):
+ * midnight navy #07101e surface, #cbd5e1 link text, solid brand-blue active pill with a teal icon.
  */
 export default function CustomerSidebar() {
   const pathname = usePathname() || '';
@@ -101,27 +114,39 @@ export default function CustomerSidebar() {
         {/* Navigation Links */}
         <nav className="cust-sb__nav">
           {user ? (
-            customerNavItems.map((item) => {
-              const Icon = item.icon;
-              const active = isItemActive(item.href);
-              const targetHref =
-                item.href === '/customer/dashboard' ? dashboardHref : item.href;
-
+            customerNavSections.map((section) => {
+              const headingId = `customer-nav-${section.id}`;
               return (
-                <Link
-                  key={item.name}
-                  href={targetHref}
-                  className={`cust-sb__link${active ? ' cust-sb__link--active' : ''}`}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  <Icon className="cust-sb__icon" size={17} aria-hidden="true" />
-                  <span className="cust-sb__label">{item.name}</span>
-                  {item.href === '/customer/notifications' && unreadCount > 0 && (
-                    <span className="cust-sb__badge" aria-label={`${unreadCount} unread`}>
-                      {unreadCount > 99 ? '99+' : unreadCount}
-                    </span>
-                  )}
-                </Link>
+                <div key={section.id} className="cust-sb__section">
+                  <h2 id={headingId} className="cust-sb__section-title">
+                    {section.title}
+                  </h2>
+                  <div className="cust-sb__list" role="group" aria-labelledby={headingId}>
+                    {section.items.map((item) => {
+                      const Icon = item.icon;
+                      const active = isItemActive(item.href);
+                      const targetHref =
+                        item.href === '/customer/dashboard' ? dashboardHref : item.href;
+
+                      return (
+                        <Link
+                          key={item.name}
+                          href={targetHref}
+                          className={`cust-sb__link${active ? ' cust-sb__link--active' : ''}`}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          <Icon className="cust-sb__icon" size={17} aria-hidden="true" />
+                          <span className="cust-sb__label">{item.name}</span>
+                          {item.href === '/customer/notifications' && unreadCount > 0 && (
+                            <span className="cust-sb__badge" aria-label={`${unreadCount} unread`}>
+                              {unreadCount > 99 ? '99+' : unreadCount}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })
           ) : (
@@ -147,10 +172,12 @@ export default function CustomerSidebar() {
             onClick={() => logoutMutation.mutate()}
             disabled={logoutMutation.isPending}
             className="cust-sb__link cust-sb__link--logout"
+            title="Log out of SwiftDrop"
+            aria-label="Log out"
           >
             <LogOut className="cust-sb__icon" size={17} aria-hidden="true" />
             <span className="cust-sb__label">
-              {logoutMutation.isPending ? 'Logging out…' : 'Log out'}
+              {logoutMutation.isPending ? 'Logging out...' : 'Log out'}
             </span>
           </button>
         ) : (
@@ -214,12 +241,12 @@ export default function CustomerSidebar() {
       </aside>
 
       <style jsx global>{`
-        /* ---- Customer sidebar: same tokens as Head Office .org-sidebar ---- */
+        /* ---- Customer sidebar: same colours as the Courier sidebar (.dispatcher-sidebar tokens) ---- */
         .customer-sidebar-root {
           width: 248px;
           min-width: 248px;
-          background: #142947;
-          border-right: 1px solid #1e375d;
+          background: #07101e;
+          border-right: 1px solid rgba(15, 23, 42, 0.25);
           color: #cbd5e1;
           position: sticky;
           top: 0;
@@ -270,7 +297,7 @@ export default function CustomerSidebar() {
           font-weight: 700;
           letter-spacing: 0.08em;
           text-transform: uppercase;
-          color: #64748b;
+          color: #94a3b8;
         }
 
         .cust-sb__nav {
@@ -283,6 +310,27 @@ export default function CustomerSidebar() {
           overflow-y: auto;
         }
 
+        .cust-sb__section + .cust-sb__section {
+          margin-top: 0.9rem;
+        }
+
+        .cust-sb__section-title {
+          margin: 0 0 0.35rem;
+          padding: 0 0.85rem;
+          font-size: 0.64rem;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          color: rgba(148, 163, 184, 0.55);
+          white-space: nowrap;
+        }
+
+        .cust-sb__list {
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+        }
+
         .cust-sb__link {
           position: relative;
           display: flex;
@@ -291,7 +339,7 @@ export default function CustomerSidebar() {
           width: 100%;
           padding: 0.62rem 0.85rem;
           border-radius: 8px;
-          color: #94a3b8;
+          color: #cbd5e1;
           font-size: 0.875rem;
           font-weight: 500;
           font-family: inherit;
@@ -301,7 +349,7 @@ export default function CustomerSidebar() {
 
         .cust-sb__icon {
           flex-shrink: 0;
-          color: #64748b;
+          color: rgba(148, 163, 184, 0.7);
           transition: color 0.15s ease;
         }
 
@@ -321,7 +369,7 @@ export default function CustomerSidebar() {
           height: 20px;
           padding: 0 0.4rem;
           border-radius: 9999px;
-          background: #2963f0;
+          background: #1d68ed;
           color: #ffffff;
           font-size: 0.7rem;
           font-weight: 700;
@@ -330,56 +378,49 @@ export default function CustomerSidebar() {
 
         .cust-sb__link:hover {
           background: rgba(255, 255, 255, 0.06);
-          color: #f8fafc;
+          color: #ffffff;
         }
 
         .cust-sb__link:hover .cust-sb__icon {
-          color: #cbd5e1;
+          color: #e2e8f0;
         }
 
         .cust-sb__link--active,
         .cust-sb__link--active:hover {
-          background: rgba(41, 99, 240, 0.24);
+          background: #1d68ed;
           color: #ffffff;
           font-weight: 600;
         }
 
         .cust-sb__link--active .cust-sb__icon,
         .cust-sb__link--active:hover .cust-sb__icon {
-          color: #60a5fa;
+          color: #2dd4bf;
         }
 
-        .cust-sb__link--active::before {
-          content: '';
-          position: absolute;
-          top: 7px;
-          bottom: 7px;
-          left: 0;
-          width: 3px;
-          border-radius: 0 3px 3px 0;
-          background: #3b82f6;
+        /* Keep the unread badge readable on the solid blue active pill */
+        .cust-sb__link--active .cust-sb__badge {
+          background: #ffffff;
+          color: #1d68ed;
         }
 
+        /* Matches .org-sidebar__link--logout: neutral at rest, red tint only on hover. */
         .cust-sb__link--logout {
           border: none;
-          background: rgba(239, 68, 68, 0.12);
+          background: transparent;
           cursor: pointer;
+          width: 100%;
           text-align: left;
           margin-bottom: 0.85rem;
-          color: #f87171;
-        }
-
-        .cust-sb__link--logout .cust-sb__icon {
-          color: #f87171;
+          color: #cbd5e1;
         }
 
         .cust-sb__link--logout:hover:not(:disabled) {
-          background: rgba(239, 68, 68, 0.2);
-          color: #fca5a5;
+          background: rgba(239, 68, 68, 0.12);
+          color: #f87171;
         }
 
         .cust-sb__link--logout:hover:not(:disabled) .cust-sb__icon {
-          color: #fca5a5;
+          color: #f87171;
         }
 
         .cust-sb__link--logout:disabled {
@@ -390,7 +431,7 @@ export default function CustomerSidebar() {
         .cust-sb__footer {
           margin-top: auto;
           padding: 1rem 1.35rem 1.25rem;
-          border-top: 1px solid rgba(255, 255, 255, 0.07);
+          border-top: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .cust-sb__signed-in {
@@ -418,7 +459,7 @@ export default function CustomerSidebar() {
           gap: 0.45rem;
           padding: 0.6rem;
           border-radius: 8px;
-          background: #2963f0;
+          background: #1d68ed;
           color: #ffffff;
           font-size: 0.8rem;
           font-weight: 600;
@@ -429,7 +470,7 @@ export default function CustomerSidebar() {
         .cust-sb__brand:focus-visible,
         .cust-sb__signed-in:focus-visible {
           outline: none;
-          box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.3);
+          box-shadow: 0 0 0 3px rgba(29, 104, 237, 0.28);
         }
 
         .customer-mobile-topbar {
@@ -437,8 +478,8 @@ export default function CustomerSidebar() {
           align-items: center;
           justify-content: space-between;
           padding: 0.85rem 1.25rem;
-          background: #142947;
-          border-bottom: 1px solid #1e375d;
+          background: #07101e;
+          border-bottom: 1px solid rgba(255, 255, 255, 0.08);
           position: sticky;
           top: 0;
           z-index: 50;
