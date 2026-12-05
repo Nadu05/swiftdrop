@@ -26,7 +26,6 @@ import { getOrderById } from '@/api/services/orders.api';
 import type { DeliveryOrder } from '@/types/order.types';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import {
-  barcodeBars,
   downloadReceiptFile,
   formatDate,
   money,
@@ -68,8 +67,6 @@ export default function CustomerReceiptPage() {
   const error = orderQuery.error
     ? orderQuery.error.message || 'Unable to retrieve order receipt. Please check your network connection.'
     : null;
-
-  const barcode = useMemo(() => barcodeBars(order?.trackingNumber ?? ''), [order?.trackingNumber]);
 
   const handleCopyTracking = () => {
     if (order?.trackingNumber) {
@@ -191,23 +188,11 @@ export default function CustomerReceiptPage() {
               </div>
             </div>
 
-            {/* Tracking number with barcode */}
+            {/* Tracking number */}
             <div className="rc-tracking">
               <div className="rc-tracking__text">
                 <span className="rc-tracking__label">Official Tracking Number</span>
                 <span className="rc-tracking__number">{order.trackingNumber}</span>
-              </div>
-              <div className="rc-barcode" aria-hidden="true">
-                <div className="rc-barcode__bars">
-                  {barcode.map((count, i) => (
-                    <span key={i} className="rc-barcode__group">
-                      {Array.from({ length: count }, (_, j) => (
-                        <span key={j} />
-                      ))}
-                    </span>
-                  ))}
-                </div>
-                <span className="rc-barcode__code">{order.trackingNumber}</span>
               </div>
               <button
                 type="button"
@@ -689,48 +674,12 @@ export default function CustomerReceiptPage() {
           color: #1d4ed8;
         }
 
-        .rc-barcode {
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 0.2rem;
-          padding: 0.45rem 0.65rem 0.3rem;
-          background: #ffffff;
-          border: 1px solid #e0e5ed;
-          border-radius: 6px;
-        }
-
-        .rc-barcode__bars {
-          display: flex;
-          justify-content: space-between;
-          height: 14px;
-          overflow: hidden;
-        }
-
-        .rc-barcode__group {
-          display: flex;
-          gap: 3px;
-          flex-shrink: 0;
-        }
-
-        .rc-barcode__group span {
-          width: 2px;
-          background: #1a263b;
-        }
-
-        .rc-barcode__code {
-          align-self: flex-end;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-          font-size: 0.5625rem;
-          color: #94a3b8;
-        }
-
         .rc-copy {
           display: inline-flex;
           align-items: center;
           gap: 0.3rem;
           flex-shrink: 0;
+          margin-left: auto;
           padding: 0.35rem 0.65rem;
           border: 1px solid #e0e5ed;
           border-radius: 6px;
@@ -1026,10 +975,6 @@ export default function CustomerReceiptPage() {
           .rc-tracking {
             flex-wrap: wrap;
           }
-          .rc-barcode {
-            order: 3;
-            flex-basis: 100%;
-          }
           .rc-parties {
             grid-template-columns: 1fr;
           }
@@ -1099,11 +1044,6 @@ export default function CustomerReceiptPage() {
           .rc-tracking {
             flex-wrap: nowrap !important;
             padding: 8px 12px !important;
-          }
-
-          .rc-barcode {
-            order: 0 !important;
-            flex-basis: auto !important;
           }
 
           .rc-parties {

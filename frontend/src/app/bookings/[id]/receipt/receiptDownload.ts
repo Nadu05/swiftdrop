@@ -20,11 +20,6 @@ export function receiptPayment(order?: DeliveryOrder | null) {
   return PAYMENT_STATUS_LABELS[String(order?.paymentStatus ?? 'PENDING_PAYMENT')] ?? PAYMENT_STATUS_LABELS.PENDING_PAYMENT;
 }
 
-/** Decorative barcode: one cluster of 1-4 bars per tracking-number character, so each receipt looks distinct. */
-export function barcodeBars(code: string): number[] {
-  return Array.from(code, (ch) => 1 + (ch.charCodeAt(0) % 4));
-}
-
 export const money = (currency: string, value?: number | string | null) =>
   `${currency} ${Number(value || 0).toFixed(2)}`;
 
@@ -66,11 +61,6 @@ const DOWNLOAD_RECEIPT_CSS = `
     .tracking-banner { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
     .tracking-title { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 700; }
     .tracking-code { font-size: 20px; font-weight: 800; color: #1e40af; font-family: monospace; }
-    .barcode { text-align: right; }
-    .barcode-bars { display: inline-flex; align-items: stretch; gap: 5px; height: 28px; }
-    .barcode-bars span { display: inline-flex; gap: 2px; }
-    .barcode-bars i { display: block; width: 2px; background: #0f172a; }
-    .barcode-code { font-size: 10px; color: #64748b; font-family: monospace; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
     .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; }
     .box-title { font-size: 12px; font-weight: 700; color: #2563eb; text-transform: uppercase; margin-bottom: 8px; }
@@ -100,11 +90,10 @@ export function buildReceiptHtml(args: {
   paymentLabel: string;
   isPaid: boolean;
   feeLines: FeeLine[];
-  barcode: number[];
   /** Embedded logo (data URL) so the saved file shows it offline; omitted if it could not be loaded. */
   logoSrc?: string;
 }) {
-  const { order, currency, paymentLabel, isPaid, feeLines, barcode, logoSrc } = args;
+  const { order, currency, paymentLabel, isPaid, feeLines, logoSrc } = args;
   const e = escapeHtml;
   const branchLine = order.originBranchName
     ? `Branch: ${order.originBranchName}${order.originBranchCode ? ` (${order.originBranchCode})` : ''}`
@@ -144,12 +133,6 @@ export function buildReceiptHtml(args: {
       <div>
         <div class="tracking-title">Official Tracking Number</div>
         <div class="tracking-code">${e(order.trackingNumber)}</div>
-      </div>
-      <div class="barcode">
-        <div class="barcode-bars">${barcode
-          .map((count) => `<span>${'<i></i>'.repeat(count)}</span>`)
-          .join('')}</div>
-        <div class="barcode-code">${e(order.trackingNumber)}</div>
       </div>
     </div>
 
@@ -286,7 +269,6 @@ export async function downloadReceiptFile(order: DeliveryOrder) {
     paymentLabel: payment.label,
     isPaid: payment.tone === 'paid',
     feeLines: receiptFeeLines(order),
-    barcode: barcodeBars(order.trackingNumber ?? ''),
     logoSrc,
   });
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
