@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { Bot, Minus, RotateCcw, X } from 'lucide-react';
 
 interface ChatHeaderProps {

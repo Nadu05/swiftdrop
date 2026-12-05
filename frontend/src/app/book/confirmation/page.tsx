@@ -1,19 +1,12 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   CheckCircle2,
   Copy,
   Check,
-  Package,
   MapPin,
-  PlusCircle,
-  LayoutDashboard,
-  Truck,
-  FileText,
-  ArrowLeft,
 } from 'lucide-react';
 
 function ConfirmationContent() {
@@ -34,6 +27,17 @@ function ConfirmationContent() {
   const paymentStatus = searchParams.get('paymentStatus') || '';
   const pickupMethod = searchParams.get('pickupMethod') || '';
 
+  const isBranchDropoff = pickupMethod.toUpperCase() === 'BRANCH_DROPOFF';
+  const isCod = paymentMethod.toUpperCase() === 'COD';
+  const heroMessage = isBranchDropoff
+    ? `Your delivery has been booked. Please drop off your parcel at ${originBranch || 'your origin branch'}${
+        isCod ? '' : ' and pay the delivery fee there'
+      } to start the delivery.`
+    : `Your delivery has been booked. A courier${originBranch ? ` from ${originBranch}` : ''} will be assigned shortly to collect your parcel${
+        isCod ? '' : ' - please pay the delivery fee at pickup'
+      }.`;
+  const paymentNote = isCod ? ' The courier will collect the payment from the recipient on delivery.' : '';
+
   const handleCopy = () => {
     if (trackingNumber && trackingNumber !== 'TRK-PENDING') {
       navigator.clipboard.writeText(trackingNumber);
@@ -43,36 +47,8 @@ function ConfirmationContent() {
   };
 
   return (
-    <div className="sd-fullpage-root">
+    <div className="sd-fullpage-root sd-confirm-page">
       {/* ---------------- EDGE-TO-EDGE TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
-        <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <Link href="/customer/dashboard" className="sd-back-btn" aria-label="Back to Dashboard">
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">Booking Confirmation</h1>
-              <div className="sd-header-sub">
-                Order #{orderId}
-              </div>
-            </div>
-          </div>
-
-          <div className="sd-header-actions" style={{ flexWrap: 'wrap' }}>
-            <Link href="/bookings" className="sd-header-action-btn secondary">
-              <Package size={15} /> My Deliveries
-            </Link>
-            <Link
-              href={`/tracking?number=${encodeURIComponent(trackingNumber)}`}
-              className="sd-header-book-btn"
-            >
-              <Truck size={15} /> Track Parcel
-            </Link>
-          </div>
-        </div>
-      </header>
-
       {/* ---------------- BODY CONTENT ---------------- */}
       <div className="sd-fullpage-body">
         <div className="sd-content-wrapper" style={{ maxWidth: '880px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -118,7 +94,7 @@ function ConfirmationContent() {
                   borderRadius: '9999px',
                 }}
               >
-                Official Confirmation
+                Booking Confirmed
               </span>
               <span
                 style={{
@@ -132,7 +108,7 @@ function ConfirmationContent() {
                   borderRadius: '9999px',
                 }}
               >
-                Ready for Dispatch
+                Courier Coming Soon
               </span>
             </div>
 
@@ -140,11 +116,12 @@ function ConfirmationContent() {
               Booking Confirmed!
             </h2>
             <p style={{ color: '#475569', fontSize: '0.92rem', maxWidth: '580px', margin: 0, lineHeight: 1.5 }}>
-              Your delivery booking has been confirmed. Our dispatch team will assign a courier shortly.
+              {heroMessage}
+              {paymentNote}
             </p>
           </div>
 
-          {/* Tracking Number Card */}
+          {/* Authoritative Tracking Number Card */}
           <div
             className="sd-card"
             style={{
@@ -157,7 +134,7 @@ function ConfirmationContent() {
             }}
           >
             <div style={{ fontSize: '0.78rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 700 }}>
-              Tracking Number
+              Authoritative Tracking Number
             </div>
 
             <div
@@ -173,7 +150,7 @@ function ConfirmationContent() {
                 justifyContent: 'center',
               }}
             >
-              <code style={{ fontSize: 'clamp(1.15rem, 4.5vw, 1.6rem)', fontWeight: 800, color: '#1d4ed8', letterSpacing: '0.04em', wordBreak: 'break-all' }}>
+              <code style={{ fontSize: '1.6rem', fontWeight: 800, color: '#1d4ed8', letterSpacing: '0.04em' }}>
                 {trackingNumber}
               </code>
               <button
@@ -212,13 +189,12 @@ function ConfirmationContent() {
           </div>
 
           {/* Order Summary Details Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '1.15rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.15rem' }}>
             <div className="sd-card" style={{ padding: '1.35rem' }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
                 Order ID
               </div>
               <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#0f172a' }}>#{orderId}</div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Booking Reference</div>
             </div>
 
             <div className="sd-card" style={{ padding: '1.35rem' }}>
@@ -229,7 +205,6 @@ function ConfirmationContent() {
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
                 {status}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Current Status</div>
             </div>
 
             <div className="sd-card" style={{ padding: '1.35rem' }}>
@@ -239,7 +214,6 @@ function ConfirmationContent() {
               <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#2563eb' }}>
                 {currency} {fee !== '—' && !isNaN(Number(fee)) ? Number(fee).toFixed(2) : fee}
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.25rem' }}>Estimated Total</div>
             </div>
           </div>
 
@@ -249,9 +223,9 @@ function ConfirmationContent() {
               className="sd-card"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
                 gap: '1.5rem',
-                padding: '1.25rem',
+                padding: '1.5rem',
               }}
             >
               <div>
@@ -282,119 +256,43 @@ function ConfirmationContent() {
               </div>
             </div>
           )}
-
-          {/* Next Actions Navigation */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              paddingTop: '0.5rem',
-            }}
-          >
-            <Link
-              href="/customer/dashboard"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                background: '#ffffff',
-                color: '#0f172a',
-                border: '1px solid #cbd5e1',
-                borderRadius: '8px',
-                padding: '0.6rem 1.05rem',
-                fontSize: '0.85rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}
-            >
-              <LayoutDashboard size={15} /> Customer Dashboard
-            </Link>
-
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <Link
-                href="/book"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  background: '#ffffff',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '0.6rem 1.05rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                <PlusCircle size={15} /> Book Another
-              </Link>
-
-              <Link
-                href="/bookings"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  background: '#ffffff',
-                  color: '#0f172a',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '0.6rem 1.05rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                <Package size={15} /> View My Deliveries
-              </Link>
-
-              {orderId && orderId !== '—' && (
-                <Link
-                  href={`/bookings/${orderId}/receipt`}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.45rem',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '8px',
-                    padding: '0.6rem 1.05rem',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    textDecoration: 'none',
-                  }}
-                >
-                  <FileText size={15} /> View Receipt
-                </Link>
-              )}
-
-              <Link
-                href={`/tracking?number=${encodeURIComponent(trackingNumber)}`}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  background: '#2563eb',
-                  color: '#ffffff',
-                  border: '1px solid #2563eb',
-                  borderRadius: '8px',
-                  padding: '0.6rem 1.15rem',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                }}
-              >
-                <Truck size={15} /> Track My Parcel
-              </Link>
-            </div>
-          </div>
         </div>
       </div>
+
+      {/* Page layout: centred content column with the same padding and font as the Create Delivery page */}
+      <style jsx global>{`
+        .sd-confirm-page {
+          width: 100%;
+          min-height: calc(100vh - 56px);
+          background: #f4f7fb;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #1a263b;
+          box-sizing: border-box;
+        }
+        .sd-confirm-page .sd-fullpage-body {
+          width: 100%;
+          padding: 2rem 2.5rem 4rem;
+          box-sizing: border-box;
+        }
+        .sd-confirm-page .sd-content-wrapper {
+          width: 100%;
+          margin: 0 auto;
+        }
+        .sd-confirm-page button,
+        .sd-confirm-page a {
+          font-family: inherit;
+        }
+        @media (max-width: 992px) {
+          .sd-confirm-page .sd-fullpage-body {
+            padding: 1.5rem 1.5rem 3rem;
+          }
+        }
+        @media (max-width: 640px) {
+          .sd-confirm-page .sd-fullpage-body {
+            padding: 1rem 1rem 2rem;
+          }
+        }
+      `}</style>
     </div>
   );
 }

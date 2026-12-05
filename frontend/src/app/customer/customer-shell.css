@@ -1,0 +1,112 @@
+/* ==========================================================================
+   Customer shell styles
+   Imported by src/components/CustomerShell.tsx.
+   ========================================================================== */
+
+/* Customer TopBar: uses the shared .sd-topbar styles exactly like the Head Office
+   (Organization) shell; only the Head Office font family is applied here. */
+.customer-app-shell .sd-topbar {
+  font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Notification bell: in the customer portal it is a link (<a>) to the notifications
+   page, and links are inline, so give it the box and centring a <button> gets. */
+.customer-app-shell .sd-topbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* My Bookings list card + empty/loading/error box: same sizes as the Head Office
+   directory card (.org-directory-card) and .org-state-box. */
+.sd-card.cust-list-card {
+  font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  border: 1px solid #e0e5ed;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+}
+.cust-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.55rem;
+  padding: 2.75rem 1.5rem;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+}
+.cust-state-box__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #e0ebff;
+  color: #2963f0;
+  margin-bottom: 0.25rem;
+}
+.cust-state-box__title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #1a263b;
+}
+.cust-state-box__desc {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #64748b;
+  max-width: 480px;
+}
+
+.cust-state-box--error {
+  background: #fff5f5;
+  border-color: #fecaca;
+}
+
+.cust-state-box__icon--error {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.cust-state-box__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.cust-state-box__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1rem;
+  border: none;
+  border-radius: 8px;
+  background: #2963f0;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cust-state-box__btn:hover {
+  background: #1d4ed8;
+}
+
+/* Head Office summary cards (.org-summary-card in globals.css) on the customer dashboard:
+   the --org-* colours are defined only inside .org-shell, so set them here. */
+.cust-summary-grid {
+  --org-surface: #ffffff;
+  --org-border: #E0E5ED;
+  --org-text: #1A263B;
+  --org-text-muted: #64748b;
+}

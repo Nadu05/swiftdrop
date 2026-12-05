@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import type { SuggestedQuestionItem } from './types';
 
 interface SuggestedQuestionsProps {

@@ -2,6 +2,7 @@ package com.swiftdrop.order.service;
 
 import com.swiftdrop.order.dto.OrderStatusUpdateRequest;
 import com.swiftdrop.order.entity.DeliveryOrder;
+import com.swiftdrop.order.entity.PaymentReference;
 import com.swiftdrop.order.entity.TrackingEvent;
 import com.swiftdrop.order.entity.enums.OrderLifecycleStatus;
 import com.swiftdrop.order.entity.enums.PaymentMethod;
@@ -223,9 +224,20 @@ public class OrderLifecycleService {
                 }
             }
             order.setDeliveredAt(LocalDateTime.now());
-            if (order.getPaymentMethod() == PaymentMethod.COD) {
-                order.setPaymentStatus(PaymentStatus.COD_COLLECTED);
-            }
+        }
+
+        // Payment is settled when the parcel changes hands: prepaid when the courier picks it up
+        // (or when a branch drop-off is received at the counter), COD when it is delivered.
+        boolean prepaidHandover = order.getPaymentMethod() == PaymentMethod.PREPAID
+                && (effectiveTargetStatus == OrderLifecycleStatus.PICKED_UP
+                || (effectiveTargetStatus == OrderLifecycleStatus.AT_ORIGIN_BRANCH
+                && order.getPickupMethod() == PickupMethod.BRANCH_DROPOFF));
+        boolean codDelivered = order.getPaymentMethod() == PaymentMethod.COD
+                && effectiveTargetStatus == OrderLifecycleStatus.DELIVERED;
+        if (prepaidHandover) {
+            markPaid(order, "Prepaid delivery fee collected when the parcel was handed over");
+        } else if (codDelivered) {
+            markPaid(order, "Cash on delivery collected when the parcel was delivered");
         }
 
         order.setStatus(effectiveTargetStatus);
@@ -245,6 +257,24 @@ public class OrderLifecycleService {
         event.setActorId(actorId != null ? actorId : "system");
         event.setActorRole(actorRole != null ? actorRole : "SYSTEM");
         order.addTrackingEvent(event);
+    }
+
+    /** Marks the order and its still-open payment references as PAID. Already-paid orders are left alone. */
+    private void markPaid(DeliveryOrder order, String note) {
+        if (order.getPaymentStatus() == PaymentStatus.PAID) {
+            return;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        order.setPaymentStatus(PaymentStatus.PAID);
+        for (PaymentReference ref : order.getPaymentReferences()) {
+            if (ref.getPaymentStatus() == PaymentStatus.PENDING_PAYMENT
+                    || ref.getPaymentStatus() == PaymentStatus.COD_PENDING_COLLECTION) {
+                ref.setPaymentStatus(PaymentStatus.PAID);
+                ref.setVerified(true);
+                ref.setVerifiedAt(now);
+                ref.setNotes(note);
+            }
+        }
     }
 
     private String resolveDefaultLocation(DeliveryOrder order, OrderLifecycleStatus status) {

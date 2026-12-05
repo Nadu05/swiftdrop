@@ -1,24 +1,28 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
-import Link from 'next/link';
+import { Suspense, useState, useEffect, type FormEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowLeft,
-  Search,
   Check,
   AlertCircle,
+  CheckCircle2,
   Loader2,
+  MapPin,
   Package,
+  PackageCheck,
+  PackageOpen,
   Copy,
+  Phone,
   Truck,
-  ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
-import { getPublicTracking, OrderApiError } from '@/api/services/orders.api';
+import type { LucideIcon } from 'lucide-react';
+import { getCustomerOrders, getPublicTracking, OrderApiError } from '@/api/services/orders.api';
+import type { PublicTrackingEvent } from '@/types/order.types';
 import { useBookingStore } from '@/store/booking.store';
 
 const trackingSearchSchema = z.object({
@@ -30,6 +34,92 @@ const trackingSearchSchema = z.object({
 
 type TrackingSearchForm = z.infer<typeof trackingSearchSchema>;
 
+/** Same shape the Order Service accepts for a tracking number (case-insensitive). */
+const TRACKING_NUMBER_PATTERN = /^[A-Z0-9][A-Z0-9-]{5,29}$/i;
+
+const PROGRESS_STEPS: { label: string; icon: LucideIcon; tone: string }[] = [
+  { label: 'Created', icon: PackageCheck, tone: 'teal' },
+  { label: 'Picked Up', icon: Package, tone: 'blue' },
+  { label: 'In Transit', icon: Truck, tone: 'orange' },
+  { label: 'Out for Delivery', icon: MapPin, tone: 'violet' },
+  { label: 'Delivered', icon: PackageOpen, tone: 'green' },
+];
+
+/** Which of the five progress steps a lifecycle status belongs to. */
+function progressStepIndex(status?: string): number {
+  switch ((status || '').toUpperCase()) {
+    case 'PICKED_UP':
+    case 'AT_ORIGIN_BRANCH':
+      return 1;
+    case 'IN_TRANSIT':
+    case 'AT_DESTINATION_BRANCH':
+      return 2;
+    case 'OUT_FOR_DELIVERY':
+    case 'DELIVERY_FAILED':
+    case 'PENDING_DISPATCHER_DECISION':
+      return 3;
+    case 'DELIVERED':
+      return 4;
+    default:
+      return 0;
+  }
+}
+
+/** Headline and sentence shown at the top of the result for each status. */
+function trackingHero(status: string): { title: string; sub: string } {
+  switch (status) {
+    case 'PICKED_UP':
+    case 'AT_ORIGIN_BRANCH':
+      return { title: 'Parcel picked up', sub: 'Your parcel has been collected and is at the origin branch.' };
+    case 'IN_TRANSIT':
+    case 'AT_DESTINATION_BRANCH':
+      return { title: 'Your parcel is on the way', sub: 'Your parcel is moving through the SwiftDrop network to the destination branch.' };
+    case 'OUT_FOR_DELIVERY':
+      return { title: 'Your parcel is out for delivery', sub: 'A courier is bringing your parcel to the recipient.' };
+    case 'DELIVERY_FAILED':
+    case 'PENDING_DISPATCHER_DECISION':
+      return { title: 'We could not deliver your parcel', sub: 'Our team will arrange the next delivery attempt.' };
+    case 'DELIVERED':
+      return { title: 'Your parcel has been delivered', sub: 'The parcel was handed over to the recipient.' };
+    case 'CANCELLED':
+      return { title: 'This booking was cancelled', sub: 'This parcel will not be delivered.' };
+    default:
+      return { title: 'Booking received & confirmed', sub: 'Your booking is being prepared for courier assignment.' };
+  }
+}
+
+/** e.g. "9:11 PM, Nov 14, 2026" */
+const formatStamp = (ts?: string) => {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return `${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, ${d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })}`;
+};
+
+const initials = (name?: string) =>
+  (name || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || '—';
+
+/** Latest recorded event for each progress step. */
+function latestEventPerStep(events?: PublicTrackingEvent[]) {
+  const byStep = new Map<number, PublicTrackingEvent>();
+  (events || []).forEach((ev) => {
+    if (!ev.timestamp) return;
+    const step = progressStepIndex(ev.status);
+    const current = byStep.get(step);
+    if (!current || new Date(ev.timestamp) > new Date(current.timestamp as string)) byStep.set(step, ev);
+  });
+  return byStep;
+}
+
 function DeliveryTrackingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -37,11 +127,13 @@ function DeliveryTrackingContent() {
 
   const [currentTrackingNumber, setCurrentTrackingNumber] = useState<string>(initialNumber);
   const [copied, setCopied] = useState<boolean>(false);
-  const { recentTrackingSearches, addRecentTrackingSearch } = useBookingStore();
+  const [showEntry, setShowEntry] = useState<boolean>(false);
+  const [entryValue, setEntryValue] = useState<string>('');
+  const entryTrimmed = entryValue.trim();
+  const entryValid = TRACKING_NUMBER_PATTERN.test(entryTrimmed);
+  const { addRecentTrackingSearch } = useBookingStore();
 
   const {
-    register,
-    handleSubmit,
     setValue,
     formState: { errors },
   } = useForm<TrackingSearchForm>({
@@ -60,7 +152,7 @@ function DeliveryTrackingContent() {
 
   const {
     data: trackingData,
-    isFetching: isLoading,
+    isFetching,
     error: errorRaw,
     refetch,
   } = useQuery({
@@ -72,15 +164,33 @@ function DeliveryTrackingContent() {
     },
     enabled: Boolean(currentTrackingNumber),
     retry: false,
+    // Refresh the shown parcel every 10 seconds until it is delivered;
+    // numbers that were never found are not polled.
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (!status || status.toUpperCase() === 'DELIVERED') return false;
+      return 10_000;
+    },
   });
 
-  const errorObj = errorRaw as OrderApiError | null;
+  // Background refreshes keep the current result on screen: the loader and error
+  // panel only show while there is no result yet for this tracking number.
+  const isLoading = isFetching && !trackingData;
+  const errorObj = trackingData ? null : (errorRaw as OrderApiError | null);
   const error = errorObj?.message || null;
 
   const onSearchSubmit = (values: TrackingSearchForm) => {
     const clean = values.trackingNumber.trim().toUpperCase();
     setCurrentTrackingNumber(clean);
     router.replace(`/tracking?trackingNumber=${encodeURIComponent(clean)}`);
+  };
+
+  const handleEntrySubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!entryValid) return;
+    const clean = entryTrimmed.toUpperCase();
+    setValue('trackingNumber', clean);
+    onSearchSubmit({ trackingNumber: clean });
   };
 
   const handleCopy = () => {
@@ -91,64 +201,50 @@ function DeliveryTrackingContent() {
     }
   };
 
-  const originBranch = trackingData?.branch || 'Origin Dispatch Branch';
-  const destinationBranch = trackingData?.destinationBranch || 'Destination Hub';
-  const distance = trackingData?.distanceKm ?? 0;
+  // The signed-in customer's own booking adds sender, recipient, courier and total to the public data.
+  const { data: myOrders } = useQuery({
+    queryKey: ['customer-orders'],
+    queryFn: () => getCustomerOrders(),
+    enabled: Boolean(trackingData),
+    retry: false,
+  });
+  const myOrder = trackingData
+    ? myOrders?.find((o) => o.trackingNumber?.toUpperCase() === trackingData.trackingNumber?.toUpperCase())
+    : undefined;
 
   const statusCode = (trackingData?.status || '').toUpperCase();
   const statusLabel = trackingData?.statusLabel || trackingData?.status || 'In Progress';
+  const isCancelled = statusCode === 'CANCELLED';
   const isDelivered = statusCode === 'DELIVERED';
-  const isCreated = statusCode === 'CREATED' || statusCode === 'CONFIRMED';
-
-  const formatEventTime = (ts?: string) => {
-    if (!ts) return '';
-    try {
-      return new Date(ts).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return ts;
+  const hero = trackingHero(statusCode);
+  const currentStep = progressStepIndex(statusCode);
+  const stepEvents = latestEventPerStep(trackingData?.events);
+  const lastEvent = trackingData?.events?.length ? trackingData.events[trackingData.events.length - 1] : undefined;
+  const lastUpdated = lastEvent?.timestamp || trackingData?.updatedAt || myOrder?.updatedAt || myOrder?.createdAt;
+  // A reached step with no event of its own (e.g. pickup not recorded) takes the time of the next recorded step.
+  const reachedStepTime = (idx: number) => {
+    for (let j = idx; j <= currentStep; j += 1) {
+      const ts = stepEvents.get(j)?.timestamp;
+      if (ts) return ts;
     }
+    return lastUpdated;
   };
+  const assignedBranch = trackingData?.branch || myOrder?.originBranchName || '—';
+  const parcelLine = myOrder
+    ? [myOrder.parcelSize && `${myOrder.parcelSize} parcel`, myOrder.weightKg && `${myOrder.weightKg} kg`]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const orderTotal =
+    myOrder && myOrder.deliveryFee !== undefined && myOrder.deliveryFee !== null
+      ? `${myOrder.currency || 'LKR'} ${Number(myOrder.deliveryFee).toLocaleString('en-US', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`
+      : null;
 
   return (
     <div className="sd-fullpage-root">
-      {/* ---------------- TOP HEADER BAR ---------------- */}
-      <header className="sd-fullpage-header">
-        <div className="sd-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-            <Link href="/customer/dashboard" className="sd-back-btn" aria-label="Back to Customer Dashboard">
-              <ArrowLeft size={20} />
-            </Link>
-            <div>
-              <h1 className="sd-header-title">Delivery tracking</h1>
-              <div className="sd-header-sub">
-                {currentTrackingNumber ? `Tracking ${currentTrackingNumber}` : 'Public Parcel Tracking Portal'}
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Header Search */}
-          <div className="sd-header-search-wrap">
-            <form onSubmit={handleSubmit(onSearchSubmit)} className="sd-hdr-search-form" noValidate>
-              <Search size={14} color="#8fa3bf" />
-              <input
-                type="text"
-                placeholder="Enter SD-XXXXX..."
-                {...register('trackingNumber')}
-                className="sd-hdr-search-inp"
-              />
-              <button type="submit" className="sd-hdr-search-btn">
-                Track
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-
       {/* ---------------- MAIN TRACKING CANVAS ---------------- */}
       <main className="sd-fullpage-body">
         <div className="sd-content-wrapper">
@@ -158,34 +254,56 @@ function DeliveryTrackingContent() {
             </div>
           )}
 
+          {/* PAGE HEADING (hidden once a parcel's details are shown) */}
+          {!(!isLoading && !error && trackingData) && (
+            <div className="cust-track-heading">
+              <h2 className="cust-track-heading__title">Delivery Tracking</h2>
+              <p className="cust-track-heading__sub">Follow your parcel from pickup to your doorstep in real time.</p>
+            </div>
+          )}
+
           {/* EMPTY PROMPT WHEN NO TRACKING NUMBER SPECIFIED */}
           {!currentTrackingNumber && !isLoading && (
-            <div className="sd-white-panel" style={{ padding: '3rem 2rem', textAlign: 'center', maxWidth: '640px', margin: '0 auto' }}>
-              <Package size={38} color="#2563eb" style={{ margin: '0 auto 0.75rem auto' }} />
-              <h2 className="sd-hero-title" style={{ fontSize: '1.35rem', marginBottom: '0.5rem' }}>
-                Track a SwiftDrop Parcel
-              </h2>
-              <p className="sd-hero-sub" style={{ marginBottom: '1.25rem' }}>
-                Enter your tracking number (e.g. <code>SD-XXXXX</code>) above to view live parcel status and public milestone history.
+            <div className="cust-track-entry">
+              <div className="cust-state-box" role="status">
+              <div className="cust-state-box__icon">
+                <Truck size={22} />
+              </div>
+              <h3 className="cust-state-box__title">Track your delivery</h3>
+              <p className="cust-state-box__desc">
+                Enter the tracking number from your booking to see the live status of your delivery.
               </p>
-              {recentTrackingSearches.length > 0 && (
-                <div className="sd-quick-badges-row" style={{ justifyContent: 'center' }}>
-                  <span className="sd-quick-lbl">Recent lookups:</span>
-                  {recentTrackingSearches.map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => {
-                        setValue('trackingNumber', num);
-                        setCurrentTrackingNumber(num);
-                      }}
-                      className="sd-quick-pill"
-                    >
-                      {num}
-                    </button>
-                  ))}
+              {!showEntry ? (
+                <div className="cust-state-box__actions">
+                  <button type="button" className="cust-state-box__btn" onClick={() => setShowEntry(true)}>
+                    Enter your tracking number
+                  </button>
                 </div>
+              ) : (
+                <form className="cust-track-entry__form" onSubmit={handleEntrySubmit} noValidate>
+                  <div className="cust-track-entry__row">
+                    <input
+                      type="text"
+                      autoFocus
+                      value={entryValue}
+                      onChange={(e) => setEntryValue(e.target.value)}
+                      placeholder="e.g. SD-261114-4TLZHCQF"
+                      className={`cust-track-entry__input ${entryTrimmed && !entryValid ? 'invalid' : ''}`}
+                      aria-label="Tracking number"
+                      aria-invalid={entryTrimmed !== '' && !entryValid}
+                    />
+                    <button type="submit" className="cust-state-box__btn cust-track-entry__submit" disabled={!entryValid}>
+                      Track
+                    </button>
+                  </div>
+                  {entryTrimmed && !entryValid && (
+                    <span className="cust-track-entry__hint">
+                      Use 6–30 letters, numbers or dashes, like SD-261114-4TLZHCQF.
+                    </span>
+                  )}
+                </form>
               )}
+              </div>
             </div>
           )}
 
@@ -194,7 +312,7 @@ function DeliveryTrackingContent() {
             <div className="sd-loading-card">
               <Loader2 size={32} color="#2563eb" className="animate-spin" />
               <div className="sd-loading-title">Looking up parcel {currentTrackingNumber}...</div>
-              <p className="sd-loading-sub">Fetching live parcel status and delivery milestones</p>
+              <p className="sd-loading-sub">Querying SwiftDrop Order Service public tracking endpoint</p>
             </div>
           )}
 
@@ -216,171 +334,148 @@ function DeliveryTrackingContent() {
             </div>
           )}
 
-          {/* ---------------- BALANCED 2-COLUMN DESKTOP / 1-COLUMN MOBILE LAYOUT ---------------- */}
+          {/* ---------------- TRACKING RESULT ---------------- */}
           {!isLoading && !error && trackingData && (
-            <div className="sd-tracking-grid">
-              {/* LEFT COLUMN: STATUS HERO, ROUTE MAP & SAFE NETWORK SUMMARY */}
-              <div className="sd-tracking-left-col">
-                <div className="sd-status-hero">
-                  <div>
-                    {isDelivered ? (
-                      <span className="sd-badge-success">{statusLabel}</span>
-                    ) : isCreated ? (
-                      <span className="sd-badge-pending">{statusLabel}</span>
-                    ) : (
-                      <span className="sd-badge-assigned">{statusLabel}</span>
-                    )}
-                  </div>
-
-                  <h2 className="sd-hero-title">
-                    {isDelivered
-                      ? 'Your parcel has been delivered'
-                      : isCreated
-                      ? 'Order registered with SwiftDrop'
-                      : `Parcel status: ${statusLabel}`}
-                  </h2>
-
-                  <p className="sd-hero-sub">
-                    Route managed from <strong>{originBranch}</strong> to <strong>{destinationBranch}</strong>.
-                  </p>
-                </div>
-
-                {/* Live Route Map Graphic */}
-                <div className="sd-map-card">
-                  <div className="sd-map-grid-bg" />
-                  <svg className="sd-map-svg" viewBox="0 0 400 180" preserveAspectRatio="none">
-                    <path
-                      d="M 60,65 Q 150,40 200,90 T 320,125"
-                      fill="none"
-                      stroke="#93c5fd"
-                      strokeWidth="3"
-                      strokeDasharray="6 4"
-                    />
-                  </svg>
-                  <div className="sd-map-marker marker-p" title="Origin">
-                    <span>O</span>
-                  </div>
-                  <div className="sd-map-marker marker-courier" title="Parcel Status">
-                    <div className="sd-courier-pulse" />
-                    <div className="sd-courier-core" />
-                  </div>
-                  <div className="sd-map-marker marker-d" title="Destination">
-                    <span>D</span>
-                  </div>
-                  <div className="sd-map-distance-tag">
-                    Estimated route distance · {Number(distance).toFixed(2)} km
-                  </div>
-                </div>
-
-                {/* Safe Network Dispatch Card (No private phone numbers or emails exposed) */}
-                <div className="sd-courier-card">
-                  <div className="sd-courier-top-row">
-                    <div className="sd-courier-left">
-                      <div className="sd-courier-avatar">
-                        <Truck size={20} />
-                      </div>
-                      <div>
-                        <div className="sd-courier-name">{originBranch}</div>
-                        <div className="sd-courier-verified">
-                          Destination Hub: {destinationBranch}
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.75rem', color: '#16a34a', fontWeight: 600 }}>
-                      <ShieldCheck size={14} /> Privacy Protected
-                    </div>
-                  </div>
-
-                  <div className="sd-courier-bottom-row">
-                    <span className="sd-eta-label">Estimated delivery</span>
-                    <span className="sd-eta-time">{trackingData.estimatedDelivery || 'Within 24 hours'}</span>
-                  </div>
-                </div>
+            <div className="tk-result">
+              <div className="tk-hero">
+                <h2 className="tk-hero__title">{hero.title}</h2>
+                <p className="tk-hero__sub">{hero.sub}</p>
               </div>
 
-              {/* RIGHT COLUMN: PUBLIC TRACKING EVENTS TIMELINE & SHIPMENT SUMMARY */}
-              <div className="sd-tracking-right-col">
-                <div className="sd-white-panel sd-progress-panel">
-                  <h3 className="sd-progress-heading">Public Tracking Event Timeline</h3>
-
-                  {trackingData.events && trackingData.events.length > 0 ? (
-                    <div className="sd-stepper-list">
-                      {trackingData.events.map((ev, idx) => {
-                        const isLast = idx === trackingData.events!.length - 1;
-                        return (
-                          <div key={`${ev.status}-${idx}`} className="sd-step-item">
-                            <div className="sd-step-indicator completed">
-                              <Check size={13} strokeWidth={3} />
-                              {!isLast && <div className="sd-step-line solid" />}
-                            </div>
-                            <div className="sd-step-content" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.15rem' }}>
-                              <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: '0.5rem' }}>
-                                <span className="sd-step-name">{ev.statusLabel || ev.status}</span>
-                                <span className="sd-step-time">{formatEventTime(ev.timestamp)}</span>
-                              </div>
-                              {ev.location && (
-                                <span style={{ fontSize: '0.75rem', color: '#2563eb', fontWeight: 600 }}>
-                                  {ev.location}
-                                </span>
-                              )}
-                              {ev.description && (
-                                <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                                  {ev.description}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                      Current Status: <strong>{statusLabel}</strong>
-                    </div>
-                  )}
-                </div>
-
-                {/* Shipment Details Summary Box */}
-                <div className="sd-white-panel sd-shipment-details-card">
-                  <div className="sd-shipment-header">
-                    <Package size={17} color="#2563eb" />
-                    <span>Public Shipment Summary</span>
-                  </div>
-
-                  <div className="sd-shipment-rows">
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Tracking Number:</span>
-                      <span className="val bold" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-                        {trackingData.trackingNumber}
-                        <button type="button" onClick={handleCopy} className="sd-copy-mini-btn" title="Copy tracking number">
-                          {copied ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
-                        </button>
+              {/* Assigned courier (same card as the delivery details page) */}
+              {myOrder?.courierName ? (
+                <div className="tk-courier">
+                  <span className="tk-courier__avatar">{initials(myOrder.courierName)}</span>
+                  <div className="tk-courier__info">
+                    <div className="tk-courier__name">
+                      {myOrder.courierName}
+                      <span className="tk-courier__verified">
+                        <CheckCircle2 size={11} /> Verified Courier
                       </span>
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Current Status:</span>
-                      <span className="val bold">{statusLabel}</span>
+                    <div className="tk-courier__meta">
+                      {[myOrder.courierPhone, myOrder.courierVehicle].filter(Boolean).join(' · ') || 'SwiftDrop courier'}
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Origin City / Hub:</span>
-                      <span className="val">{trackingData.origin || originBranch}</span>
+                  </div>
+                  {myOrder.courierPhone && (
+                    <a href={`tel:${myOrder.courierPhone}`} className="tk-courier__call">
+                      <Phone size={12} /> Call
+                    </a>
+                  )}
+                </div>
+              ) : (
+                !isCancelled &&
+                !isDelivered && (
+                  <div className="tk-courier">
+                    <span className="tk-courier__avatar tk-courier__avatar--empty">
+                      <UserCheck size={15} />
+                    </span>
+                    <div className="tk-courier__info">
+                      <div className="tk-courier__name">Courier not assigned yet</div>
+                      <div className="tk-courier__meta">We will show your courier here once one is assigned.</div>
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Destination City / Hub:</span>
-                      <span className="val">{trackingData.destination || destinationBranch}</span>
+                  </div>
+                )
+              )}
+
+              {/* Delivery progress */}
+              <div className="tk-card">
+                <h3 className="tk-card__title">Delivery progress</h3>
+                <div className="tk-facts">
+                  <div>
+                    <div className="tk-fact__label">Current Status</div>
+                    <div className="tk-fact__value">{statusLabel}</div>
+                  </div>
+                  <div>
+                    <div className="tk-fact__label">Last Updated</div>
+                    <div className="tk-fact__value">{formatStamp(lastUpdated)}</div>
+                  </div>
+                  <div>
+                    <div className="tk-fact__label">Assigned Branch</div>
+                    <div className="tk-fact__value">{assignedBranch}</div>
+                  </div>
+                  <div>
+                    <div className="tk-fact__label">Assigned Courier</div>
+                    <div className="tk-fact__value">{myOrder?.courierName || 'Not assigned yet'}</div>
+                  </div>
+                </div>
+
+                <ol className="tk-steps">
+                  {PROGRESS_STEPS.map((step, idx) => {
+                    const reached = !isCancelled && idx <= currentStep;
+                    const nextReached = !isCancelled && idx < currentStep;
+                    const Icon = step.icon;
+                    const stepTime = reachedStepTime(idx);
+                    return (
+                      <li
+                        key={step.label}
+                        className={`tk-step tk-step--${step.tone}${reached ? ' tk-step--done' : ''}${nextReached ? ' tk-step--line-done' : ''}`}
+                      >
+                        <span className="tk-step__icon">
+                          <Icon size={15} />
+                        </span>
+                        <span className="tk-step__marker">
+                          {reached ? <Check size={11} strokeWidth={3} /> : idx + 1}
+                        </span>
+                        <span className="tk-step__label">{step.label}</span>
+                        <span className="tk-step__time">
+                          {reached ? formatStamp(stepTime) : 'Pending'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+
+              {/* Shipment specifications */}
+              <div className="tk-card">
+                <h3 className="tk-card__title">Shipment Specifications</h3>
+                <div className="tk-specs">
+                  <div className="tk-col">
+                    <div className="tk-col__title">Sender</div>
+                    {myOrder?.pickupContactName && <div className="tk-col__name">{myOrder.pickupContactName}</div>}
+                    <div className="tk-col__line">
+                      {myOrder?.pickupAddress || trackingData.origin || trackingData.branch || '—'}
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Parcel Category:</span>
-                      <span className="val">{trackingData.parcelCategory || 'Standard Parcel'}</span>
+                    {myOrder?.pickupContactPhone && <div className="tk-col__line">{myOrder.pickupContactPhone}</div>}
+                    {myOrder?.pickupContactEmail && <div className="tk-col__line">{myOrder.pickupContactEmail}</div>}
+                  </div>
+
+                  <div className="tk-col">
+                    <div className="tk-col__title">Recipient</div>
+                    {myOrder?.dropoffContactName && <div className="tk-col__name">{myOrder.dropoffContactName}</div>}
+                    <div className="tk-col__line">
+                      {myOrder?.dropoffAddress || trackingData.destination || trackingData.destinationBranch || '—'}
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Origin Branch:</span>
-                      <span className="val">{originBranch}</span>
+                    {myOrder?.dropoffContactPhone && <div className="tk-col__line">{myOrder.dropoffContactPhone}</div>}
+                    {myOrder?.dropoffContactEmail && <div className="tk-col__line">{myOrder.dropoffContactEmail}</div>}
+                  </div>
+
+                  <div className="tk-col">
+                    <div className="tk-col__title">Order Info</div>
+                    <div className="tk-col__line">
+                      <strong>Description:</strong> {myOrder?.parcelDescription || 'Parcel'}
                     </div>
-                    <div className="sd-shipment-row">
-                      <span className="lbl">Destination Branch:</span>
-                      <span className="val">{destinationBranch}</span>
+                    <div className="tk-col__line">
+                      <strong>Parcel size:</strong> {parcelLine || trackingData.parcelCategory || '—'}
                     </div>
+                    <div className="tk-col__line">
+                      <strong>Tracking number:</strong> {trackingData.trackingNumber}
+                      <button type="button" onClick={handleCopy} className="tk-copy" title="Copy tracking number">
+                        {copied ? <Check size={11} color="#16a34a" /> : <Copy size={11} />}
+                      </button>
+                    </div>
+                    {trackingData.distanceKm !== undefined && trackingData.distanceKm !== null && (
+                      <div className="tk-col__line">
+                        <strong>Route distance:</strong> {Number(trackingData.distanceKm).toFixed(2)} km
+                      </div>
+                    )}
+                    {orderTotal && (
+                      <div className="tk-col__pay">
+                        <span>{myOrder?.paymentMethod === 'COD' ? 'Cash on Delivery' : 'Prepaid'}</span>
+                        <span className="tk-col__amount">{orderTotal}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -418,21 +513,6 @@ function DeliveryTrackingContent() {
           margin: 0 auto;
         }
 
-        .sd-back-btn {
-          background: transparent;
-          border: none;
-          color: #ffffff;
-          padding: 0;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          transition: opacity 0.15s;
-        }
-
-        .sd-back-btn:hover {
-          opacity: 0.8;
-        }
-
         .sd-header-title {
           font-size: 1.35rem;
           font-weight: 700;
@@ -449,46 +529,6 @@ function DeliveryTrackingContent() {
           font-weight: 500;
         }
 
-        .sd-header-search-wrap {
-          display: flex;
-          align-items: center;
-        }
-
-        .sd-hdr-search-form {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          padding: 0.35rem 0.65rem;
-          border-radius: 8px;
-        }
-
-        .sd-hdr-search-inp {
-          background: transparent;
-          border: none;
-          outline: none;
-          color: #ffffff;
-          font-size: 0.8rem;
-          width: 130px;
-          font-family: inherit;
-        }
-
-        .sd-hdr-search-inp::placeholder {
-          color: #8fa3bf;
-        }
-
-        .sd-hdr-search-btn {
-          background: #2563eb;
-          color: #ffffff;
-          border: none;
-          padding: 0.25rem 0.65rem;
-          border-radius: 6px;
-          font-size: 0.75rem;
-          font-weight: 600;
-          cursor: pointer;
-        }
-
         /* Main Body Canvas */
         .sd-fullpage-body {
           flex: 1;
@@ -503,481 +543,307 @@ function DeliveryTrackingContent() {
           width: 100%;
         }
 
-        /* Balanced 2-Column Responsive Desktop Grid */
-        .sd-tracking-grid {
-          display: grid;
-          grid-template-columns: 1.15fr 1fr;
-          gap: 2rem;
+        /* Tracking result (Head Office font and type scale) */
+        .tk-result {
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+          color: #1a263b;
+        }
+        .tk-result button {
+          font-family: inherit;
+        }
+
+        .tk-hero {
+          display: flex;
+          flex-direction: column;
           align-items: flex-start;
+          gap: 0.45rem;
         }
-
-        .sd-tracking-left-col,
-        .sd-tracking-right-col {
-          display: flex;
-          flex-direction: column;
-          gap: 1.5rem;
-        }
-
-        /* Hero Status Block */
-        .sd-status-hero {
-          display: flex;
-          flex-direction: column;
-          gap: 0.5rem;
-        }
-
-        .sd-badge-assigned {
-          display: inline-block;
-          background: #dcfce7;
-          color: #15803d;
-          font-size: 0.72rem;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          padding: 0.35rem 0.75rem;
-          border-radius: 9999px;
-          text-transform: uppercase;
-        }
-
-        .sd-badge-success {
-          display: inline-block;
-          background: #dcfce7;
-          color: #15803d;
-          font-size: 0.72rem;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          padding: 0.35rem 0.75rem;
-          border-radius: 9999px;
-          text-transform: uppercase;
-        }
-
-        .sd-badge-pending {
-          display: inline-block;
-          background: #fef3c7;
-          color: #b45309;
-          font-size: 0.72rem;
-          font-weight: 700;
-          letter-spacing: 0.04em;
-          padding: 0.35rem 0.75rem;
-          border-radius: 9999px;
-          text-transform: uppercase;
-        }
-
-        .sd-hero-title {
-          font-size: 1.65rem;
+        .tk-hero__title {
+          margin: 0;
+          font-size: 1.6rem;
           font-weight: 800;
-          color: #0f172a;
-          letter-spacing: -0.02em;
-          margin: 0;
-          line-height: 1.25;
-        }
-
-        .sd-hero-sub {
-          font-size: 0.9rem;
-          color: #64748b;
-          margin: 0;
-          line-height: 1.45;
-        }
-
-        /* Map Card */
-        .sd-map-card {
-          position: relative;
-          height: 220px;
-          background: #edf3f9;
-          border-radius: 18px;
-          overflow: hidden;
-          border: 1px solid #e2e8f0;
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
-        }
-
-        .sd-map-grid-bg {
-          position: absolute;
-          inset: 0;
-          background-image: 
-            linear-gradient(to right, rgba(255, 255, 255, 0.75) 1px, transparent 1px),
-            linear-gradient(to bottom, rgba(255, 255, 255, 0.75) 1px, transparent 1px);
-          background-size: 50px 50px;
-        }
-
-        .sd-map-svg {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-        }
-
-        .sd-map-marker {
-          position: absolute;
-          z-index: 2;
-          transform: translate(-50%, -50%);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .marker-p {
-          top: 36%;
-          left: 15%;
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: #2563eb;
-          color: #ffffff;
-          font-size: 0.75rem;
-          font-weight: 700;
-          box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
-        }
-
-        .marker-courier {
-          top: 48%;
-          left: 50%;
-        }
-
-        .sd-courier-core {
-          width: 16px;
-          height: 16px;
-          border-radius: 50%;
-          background: #16a34a;
-          border: 2.5px solid #ffffff;
-          box-shadow: 0 2px 6px rgba(22, 163, 74, 0.4);
-          position: relative;
-          z-index: 2;
-        }
-
-        .sd-courier-pulse {
-          position: absolute;
-          width: 34px;
-          height: 34px;
-          border-radius: 50%;
-          background: rgba(22, 163, 74, 0.25);
-          animation: mapPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-          transform: translate(-50%, -50%);
-          top: 50%;
-          left: 50%;
-        }
-
-        @keyframes mapPulse {
-          0% {
-            transform: translate(-50%, -50%) scale(0.6);
-            opacity: 1;
-          }
-          100% {
-            transform: translate(-50%, -50%) scale(1.6);
-            opacity: 0;
-          }
-        }
-
-        .marker-d {
-          top: 68%;
-          left: 80%;
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
-          background: #06b6d4;
-          color: #ffffff;
-          font-size: 0.75rem;
-          font-weight: 700;
-          box-shadow: 0 2px 6px rgba(6, 182, 212, 0.4);
-        }
-
-        .sd-map-distance-tag {
-          position: absolute;
-          bottom: 12px;
-          left: 14px;
-          font-size: 0.75rem;
-          color: #64748b;
-          font-weight: 600;
-          z-index: 3;
-        }
-
-        /* Courier Information Card */
-        .sd-courier-card {
-          background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 1.25rem 1.45rem;
-          display: flex;
-          flex-direction: column;
-          gap: 1.15rem;
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
-        }
-
-        .sd-courier-top-row {
-          display: flex;
-          align-items: flex-start;
-          justify-content: space-between;
-        }
-
-        .sd-courier-left {
-          display: flex;
-          align-items: center;
-          gap: 0.95rem;
-        }
-
-        .sd-courier-avatar {
-          width: 48px;
-          height: 48px;
-          border-radius: 50%;
-          background: #dbeafe;
-          color: #2563eb;
-          font-size: 1.05rem;
-          font-weight: 700;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
-        .sd-courier-name {
-          font-size: 1rem;
-          font-weight: 700;
-          color: #0f172a;
+          letter-spacing: -0.025em;
           line-height: 1.2;
+          color: #1a263b;
+        }
+        .tk-hero__sub {
+          margin: 0;
+          font-size: 0.875rem;
+          color: #64748b;
         }
 
-        .sd-courier-verified {
-          font-size: 0.75rem;
-          color: #94a3b8;
-          margin-top: 2px;
-        }
-
-        .sd-courier-rating {
+        .tk-courier {
           display: flex;
           align-items: center;
-          gap: 0.25rem;
-          font-size: 0.775rem;
+          gap: 0.75rem;
+          padding: 0.8rem 0.9rem;
+          border: 1px solid #e0e5ed;
+          border-radius: 10px;
+          background: #ffffff;
+        }
+        .tk-courier__avatar {
+          flex-shrink: 0;
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          background: #2963f0;
+          color: #ffffff;
+          font-size: 0.72rem;
           font-weight: 700;
-          color: #f59e0b;
-          margin-top: 3px;
-        }
-
-        .sd-courier-actions {
           display: flex;
           align-items: center;
-          gap: 1.15rem;
+          justify-content: center;
         }
-
-        .sd-action-link {
-          font-size: 0.85rem;
-          color: #2563eb;
+        .tk-courier__avatar--empty {
+          background: #e2e8f0;
+          color: #64748b;
+        }
+        .tk-courier__info {
+          flex: 1;
+          min-width: 0;
+        }
+        .tk-courier__name {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 0.45rem;
+          font-size: 0.8125rem;
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .tk-courier__verified {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.2rem;
+          font-size: 0.66rem;
+          font-weight: 600;
+          color: #16a34a;
+        }
+        .tk-courier__meta {
+          margin-top: 0.15rem;
+          font-size: 0.72rem;
+          color: #64748b;
+        }
+        .tk-courier__call {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          padding: 0.3rem 0.65rem;
+          border-radius: 7px;
+          border: 1px solid #c7d7fe;
+          background: #ffffff;
+          color: #2963f0;
+          font-size: 0.72rem;
           font-weight: 600;
           text-decoration: none;
-          transition: opacity 0.15s;
+        }
+        .tk-courier__call:hover {
+          background: #eff4ff;
         }
 
-        .sd-action-link:hover {
-          text-decoration: underline;
-        }
-
-        .sd-courier-bottom-row {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          padding-top: 0.75rem;
-          border-top: 1px solid #f1f5f9;
-        }
-
-        .sd-eta-label {
-          font-size: 0.85rem;
-          color: #64748b;
-          font-weight: 500;
-        }
-
-        .sd-eta-time {
-          font-size: 1.35rem;
-          font-weight: 800;
-          color: #0f172a;
-        }
-
-        /* Clean White Panels */
-        .sd-white-panel {
+        .tk-card {
           background: #ffffff;
-          border: 1px solid #e2e8f0;
-          border-radius: 16px;
-          padding: 1.5rem;
-          box-shadow: 0 4px 15px rgba(0, 0, 0, 0.02);
+          border: 1px solid #e0e5ed;
+          border-radius: 14px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+          padding: 1.35rem 1.25rem 1.4rem;
+        }
+        .tk-card__title {
+          margin: 0 0 1.1rem;
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #1a263b;
         }
 
-        /* Delivery Progress Stepper */
-        .sd-progress-heading {
-          font-size: 1.2rem;
-          font-weight: 800;
-          color: #0f172a;
-          margin: 0 0 1.25rem 0;
+        .tk-facts {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 1rem;
+          padding-bottom: 1.1rem;
+          border-bottom: 1px solid #e5e9f0;
+        }
+        .tk-fact__label {
+          font-size: 0.75rem;
+          color: #64748b;
+        }
+        .tk-fact__value {
+          margin-top: 0.3rem;
+          font-size: 0.875rem;
+          font-weight: 700;
+          color: #1a263b;
         }
 
-        .sd-stepper-list {
+        /* Horizontal progress stepper */
+        .tk-steps {
+          list-style: none;
+          margin: 0;
+          padding: 1.15rem 0 0;
+          display: grid;
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+        }
+        .tk-step {
+          position: relative;
           display: flex;
           flex-direction: column;
-          gap: 0;
+          align-items: center;
+          text-align: center;
+          gap: 0.55rem;
         }
-
-        .sd-step-item {
-          display: flex;
-          gap: 1.15rem;
-          position: relative;
-          min-height: 52px;
+        .tk-step:not(:last-child)::after {
+          content: '';
+          position: absolute;
+          top: 48px;
+          left: 50%;
+          width: 100%;
+          height: 2px;
+          background: #e2e8f0;
+          z-index: 0;
         }
-
-        .sd-step-indicator {
-          width: 26px;
-          height: 26px;
-          border-radius: 50%;
+        .tk-step--line-done:not(:last-child)::after {
+          background: #2963f0;
+        }
+        .tk-step__icon {
+          width: 30px;
+          height: 30px;
+          border-radius: 8px;
+          background: #f1f5f9;
+          color: #94a3b8;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 0.75rem;
-          font-weight: 700;
-          flex-shrink: 0;
+        }
+        .tk-step__marker {
           position: relative;
           z-index: 1;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          box-sizing: border-box;
+          background: #ffffff;
+          border: 1.5px solid #cbd5e1;
+          color: #64748b;
+          font-size: 0.65rem;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
         }
-
-        .sd-step-indicator.completed {
+        .tk-step--done .tk-step__marker {
+          background: #2963f0;
+          border-color: #2963f0;
+          color: #ffffff;
+        }
+        .tk-step__label {
+          padding: 0.15rem 0.5rem;
+          border-radius: 4px;
+          background: #f1f5f9;
+          color: #64748b;
+          font-size: 0.68rem;
+          font-weight: 600;
+        }
+        /* Step badge colours (icon tile matches its badge) */
+        .tk-step--done.tk-step--teal .tk-step__label,
+        .tk-step--done.tk-step--teal .tk-step__icon {
+          background: #d5f5ec;
+          color: #0f9f7a;
+        }
+        .tk-step--done.tk-step--blue .tk-step__label,
+        .tk-step--done.tk-step--blue .tk-step__icon {
+          background: #dbeafe;
+          color: #2563eb;
+        }
+        .tk-step--done.tk-step--orange .tk-step__label,
+        .tk-step--done.tk-step--orange .tk-step__icon {
+          background: #fde7d3;
+          color: #e5730f;
+        }
+        .tk-step--done.tk-step--violet .tk-step__label,
+        .tk-step--done.tk-step--violet .tk-step__icon {
+          background: #ede9fe;
+          color: #7c3aed;
+        }
+        .tk-step--done.tk-step--green .tk-step__label,
+        .tk-step--done.tk-step--green .tk-step__icon {
           background: #dcfce7;
           color: #16a34a;
         }
-
-        .sd-step-indicator.pending {
-          background: #f1f5f9;
-          color: #94a3b8;
-          border: 1px solid #e2e8f0;
-        }
-
-        .sd-step-line {
-          position: absolute;
-          top: 26px;
-          left: 12px;
-          width: 2px;
-          height: calc(100% - 26px + 14px);
-          z-index: 0;
-        }
-
-        .sd-step-line.solid {
-          background: #16a34a;
-        }
-
-        .sd-step-line.active {
-          background: #16a34a;
-        }
-
-        .sd-step-line.gray {
-          background: #e2e8f0;
-        }
-
-        .sd-step-content {
-          display: flex;
-          flex: 1;
-          align-items: flex-start;
-          justify-content: space-between;
-          padding-top: 3px;
-        }
-
-        .sd-step-name {
-          font-size: 0.9rem;
-          font-weight: 600;
-          color: #0f172a;
-        }
-
-        .sd-step-name.muted {
+        .tk-step__time {
+          font-size: 0.7rem;
           color: #64748b;
-          font-weight: 500;
         }
 
-        .sd-step-time {
-          font-size: 0.8rem;
-          color: #64748b;
-          white-space: nowrap;
-          margin-left: 0.5rem;
+        /* Shipment specifications: Sender | Recipient | Order Info */
+        .tk-specs {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          margin: 0 -1.25rem -1.4rem;
+          border-top: 1px solid #e5e9f0;
         }
-
-        .sd-step-time.next-step {
-          color: #94a3b8;
-          font-size: 0.775rem;
-        }
-
-        /* Shipment Details Card */
-        .sd-shipment-header {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 0.95rem;
-          font-weight: 700;
-          color: #0f172a;
-          margin-bottom: 1rem;
-        }
-
-        .sd-shipment-rows {
+        .tk-col {
           display: flex;
           flex-direction: column;
-          gap: 0.65rem;
+          gap: 0.3rem;
+          padding: 1.15rem 1.25rem 1.35rem;
+          min-width: 0;
         }
-
-        .sd-shipment-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 0.85rem;
+        .tk-col + .tk-col {
+          border-left: 1px solid #e5e9f0;
         }
-
-        .sd-shipment-row .lbl {
-          color: #64748b;
-        }
-
-        .sd-shipment-row .val {
-          color: #0f172a;
+        .tk-col__title {
+          margin-bottom: 0.6rem;
+          font-size: 0.75rem;
           font-weight: 600;
-          text-align: right;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: #1a263b;
         }
-
-        .sd-shipment-row .val.bold {
+        .tk-col__name {
+          font-size: 0.8125rem;
           font-weight: 700;
+          color: #1a263b;
         }
-
-        .sd-copy-mini-btn {
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
-          color: #64748b;
-          padding: 0.2rem 0.35rem;
-          border-radius: 4px;
-          cursor: pointer;
-        }
-
-        .sd-copy-mini-btn:hover {
-          background: #e2e8f0;
-        }
-
-        .sd-quick-badges-row {
+        .tk-col__line {
           display: flex;
           align-items: center;
-          gap: 0.5rem;
-          padding-top: 0.85rem;
-          margin-top: 0.85rem;
-          border-top: 1px solid #f1f5f9;
           flex-wrap: wrap;
-        }
-
-        .sd-quick-lbl {
-          font-size: 0.72rem;
-          color: #64748b;
-          font-weight: 600;
-        }
-
-        .sd-quick-pill {
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
+          gap: 0.3rem;
+          font-size: 0.8125rem;
           color: #334155;
-          font-size: 0.72rem;
-          font-weight: 600;
-          padding: 0.25rem 0.6rem;
-          border-radius: 6px;
-          cursor: pointer;
-          transition: all 0.15s ease;
+          overflow-wrap: anywhere;
         }
-
-        .sd-quick-pill:hover,
-        .sd-quick-pill.active {
-          background: #e0ecfe;
-          border-color: #93c5fd;
-          color: #1d4ed8;
+        .tk-col__line strong {
+          font-weight: 700;
+          color: #1a263b;
+        }
+        .tk-col__pay {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 1rem;
+          margin-top: 0.3rem;
+          font-size: 0.8125rem;
+          color: #334155;
+        }
+        .tk-col__amount {
+          font-size: 0.95rem;
+          font-weight: 700;
+          color: #2963f0;
+        }
+        .tk-copy {
+          display: inline-flex;
+          align-items: center;
+          padding: 0.2rem 0.3rem;
+          border-radius: 4px;
+          border: 1px solid #e2e8f0;
+          background: #f1f5f9;
+          color: #64748b;
+          cursor: pointer;
+        }
+        .tk-copy:hover {
+          background: #e2e8f0;
         }
 
         /* Loading & Error */
@@ -1017,11 +883,108 @@ function DeliveryTrackingContent() {
           cursor: pointer;
         }
 
+        /* Page heading + "Track your delivery" entry card (same fonts as My Bookings) */
+        .cust-track-heading,
+        .cust-track-entry {
+          font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .cust-track-heading {
+          display: flex;
+          flex-direction: column;
+          gap: 0.3rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .cust-track-heading__title {
+          font-size: 1.75rem;
+          font-weight: 800;
+          letter-spacing: -0.025em;
+          line-height: 1.2;
+          color: #1a263b;
+          margin: 0;
+        }
+
+        .cust-track-heading__sub {
+          font-size: 0.875rem;
+          font-weight: 400;
+          color: #64748b;
+          margin: 0;
+        }
+
+        /* White card wrapping the Head Office style dashed state box (.cust-state-box in customer-shell.css) */
+        .cust-track-entry {
+          background: #ffffff;
+          border: 1px solid #e0e5ed;
+          border-radius: 12px;
+          box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+          padding: 1.5rem;
+        }
+
+        .cust-state-box__btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        .cust-track-entry__submit {
+          flex-shrink: 0;
+        }
+
+        .cust-track-entry__form {
+          width: 100%;
+          max-width: 440px;
+          margin-top: 0.5rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+        }
+
+        .cust-track-entry__row {
+          display: flex;
+          gap: 0.5rem;
+        }
+
+        .cust-track-entry__input {
+          flex: 1;
+          min-width: 0;
+          font-family: inherit;
+          padding: 0.55rem 0.85rem;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          font-size: 0.8125rem;
+          color: #1a263b;
+          background: #ffffff;
+          outline: none;
+        }
+
+        .cust-track-entry__input:focus {
+          border-color: #2963f0;
+          box-shadow: 0 0 0 3px rgba(41, 99, 240, 0.12);
+        }
+
+        .cust-track-entry__input.invalid {
+          border-color: #dc2626;
+        }
+
+        .cust-track-entry__hint {
+          font-size: 0.75rem;
+          color: #dc2626;
+          text-align: left;
+        }
+
         /* Responsive Breakpoints */
         @media (max-width: 992px) {
-          .sd-tracking-grid {
+          .tk-specs {
             grid-template-columns: 1fr;
-            gap: 1.5rem;
+          }
+
+          .tk-col + .tk-col {
+            border-left: none;
+            border-top: 1px solid #e5e9f0;
+          }
+
+          .tk-facts {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
 
           .sd-fullpage-header {
@@ -1034,57 +997,31 @@ function DeliveryTrackingContent() {
         }
 
         @media (max-width: 640px) {
-          .sd-header-inner {
-            gap: 0.85rem;
+
+          .tk-facts {
+            grid-template-columns: 1fr;
           }
 
-          .sd-header-search-wrap {
-            width: 100%;
+          .tk-steps {
+            grid-template-columns: 1fr;
+            gap: 0.9rem;
           }
 
-          .sd-hdr-search-form {
-            width: 100%;
+          .tk-step {
+            flex-direction: row;
+            text-align: left;
           }
 
-          .sd-hdr-search-inp {
-            flex: 1;
-            min-width: 0;
-            width: auto;
+          .tk-step:not(:last-child)::after {
+            display: none;
           }
 
           .sd-fullpage-header {
-            padding: 1rem 1.15rem;
+            padding: 1rem 1.25rem;
           }
 
           .sd-fullpage-body {
-            padding: 1.15rem 1rem 2.5rem 1rem;
-          }
-
-          .sd-map-card {
-            height: 185px;
-          }
-
-          .sd-courier-top-row {
-            flex-wrap: wrap;
-            gap: 0.75rem;
-          }
-
-          .sd-step-content {
-            flex-wrap: wrap;
-            gap: 0.25rem;
-          }
-
-          .sd-step-time {
-            margin-left: 0;
-            white-space: normal;
-          }
-
-          .sd-shipment-row {
-            gap: 0.75rem;
-          }
-
-          .sd-shipment-row .val {
-            word-break: break-word;
+            padding: 1.25rem 1rem 3rem 1rem;
           }
         }
       `}</style>

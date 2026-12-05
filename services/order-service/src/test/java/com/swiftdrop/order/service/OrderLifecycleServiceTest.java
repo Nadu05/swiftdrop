@@ -3,6 +3,7 @@ package com.swiftdrop.order.service;
 import com.swiftdrop.order.dto.OrderStatusUpdateRequest;
 import com.swiftdrop.order.entity.DeliveryAddress;
 import com.swiftdrop.order.entity.DeliveryOrder;
+import com.swiftdrop.order.entity.PaymentReference;
 import com.swiftdrop.order.entity.enums.OrderLifecycleStatus;
 import com.swiftdrop.order.entity.enums.PaymentMethod;
 import com.swiftdrop.order.entity.enums.PaymentStatus;
@@ -80,8 +81,59 @@ class OrderLifecycleServiceTest {
         assertThat(order.getSignatureReference()).isEqualTo("SIG-2026-88421");
         assertThat(order.getPhotoEvidenceUrl()).isEqualTo("https://cdn.swiftdrop.lk/pod/SD-88421.jpg");
         assertThat(order.getDeliveredAt()).isNotNull();
-        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.COD_COLLECTED);
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
         assertThat(order.getTrackingEvents()).hasSize(7);
+    }
+
+    @Test
+    void codOrder_StaysUnpaidUntilDelivered() {
+        DeliveryOrder order = buildOrder(PickupMethod.COURIER_PICKUP, OrderLifecycleStatus.CONFIRMED);
+        PaymentReference ref = addPaymentReference(order, PaymentStatus.COD_PENDING_COLLECTION);
+
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.PICKUP_ASSIGNED, null, "disp-1", "DISPATCHER");
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.PICKED_UP, null, "cour-1", "COURIER");
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.AT_ORIGIN_BRANCH, null, "cour-1", "COURIER");
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.OUT_FOR_DELIVERY, null, "cour-1", "COURIER");
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.COD_PENDING_COLLECTION);
+
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.DELIVERED, null, "cour-1", "COURIER");
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(ref.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(ref.getVerifiedAt()).isNotNull();
+    }
+
+    @Test
+    void prepaidCourierPickupOrder_BecomesPaidWhenCourierPicksUpParcel() {
+        DeliveryOrder order = buildOrder(PickupMethod.COURIER_PICKUP, OrderLifecycleStatus.CREATED);
+        order.setPaymentMethod(PaymentMethod.PREPAID);
+        order.setPaymentStatus(PaymentStatus.PENDING_PAYMENT);
+        PaymentReference ref = addPaymentReference(order, PaymentStatus.PENDING_PAYMENT);
+
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.PICKUP_ASSIGNED, null, "disp-1", "DISPATCHER");
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PENDING_PAYMENT);
+
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.PICKED_UP, null, "cour-1", "COURIER");
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(ref.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(ref.isVerified()).isTrue();
+    }
+
+    @Test
+    void prepaidBranchDropoffOrder_BecomesPaidWhenReceivedAtOriginBranch() {
+        DeliveryOrder order = buildOrder(PickupMethod.BRANCH_DROPOFF, OrderLifecycleStatus.CREATED);
+        order.setPaymentMethod(PaymentMethod.PREPAID);
+        order.setPaymentStatus(PaymentStatus.PENDING_PAYMENT);
+
+        lifecycleService.validateAndTransition(order, OrderLifecycleStatus.AT_ORIGIN_BRANCH, null, "staff-1", "BRANCH_STAFF");
+        assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+    }
+
+    private PaymentReference addPaymentReference(DeliveryOrder order, PaymentStatus status) {
+        PaymentReference ref = new PaymentReference();
+        ref.setPaymentMethod(order.getPaymentMethod());
+        ref.setPaymentStatus(status);
+        order.addPaymentReference(ref);
+        return ref;
     }
 
     @Test

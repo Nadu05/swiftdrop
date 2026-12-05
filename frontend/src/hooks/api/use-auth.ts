@@ -166,6 +166,14 @@ export function useLogout() {
           // Ignore storage errors
         }
       }
+      if (typeof window !== 'undefined') {
+        // Go straight to the login page with a full navigation. The in-memory auth
+        // state is discarded by the page load, so we deliberately do NOT clear it here:
+        // clearing it first re-renders the current portal's RoleGuard, which flashes an
+        // "Authentication Required" screen and races its own /login?callbackUrl redirect.
+        window.location.replace('/login');
+        return;
+      }
       clearAuth();
       queryClient.removeQueries({ queryKey: AUTH_QUERY_KEY });
       queryClient.clear();
