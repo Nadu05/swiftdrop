@@ -664,17 +664,6 @@ export default function BranchStaffManagement() {
 
   return (
     <div className="org-page">
-      {!isGlobalAdmin && (
-        <BranchScopeBanner
-          branch={branch}
-          effectiveBranchId={effectiveBranchId}
-          permissions={permissions}
-          allBranches={allBranches}
-          onSelectBranch={selectBranchForInspection}
-          isLoading={isLoadingBranch}
-        />
-      )}
-
       {/* Page Header */}
       <header className="org-page-header">
         <div className="org-page-header__titles">

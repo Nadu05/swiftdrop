@@ -235,10 +235,6 @@ export default function CustomerDashboardPage() {
                   </div>
                   <div>
                     <h2 className="sd-hero-name">Welcome back, {displayName}</h2>
-                    <div className="sd-badge-row">
-                      <span className="sd-badge-verified">VERIFIED CUSTOMER</span>
-                      <span className="sd-badge-role">ACTIVE ACCOUNT</span>
-                    </div>
                     <div className="sd-hero-meta">
                       <Mail size={13} color="#94a3b8" />
                       <span>{email}</span>
