@@ -111,7 +111,7 @@
 
 .dispatcher-shell .dispatcher-sidebar__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   height: auto;
@@ -122,8 +122,9 @@
 
 .dispatcher-shell .dispatcher-sidebar__brand {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
   min-width: 0;
   text-decoration: none;
   color: #ffffff;
@@ -315,11 +316,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
+  min-width: 22px;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 0.4rem;
   border-radius: 9999px;
-  background: #2563eb;
+  background: #2963f0;
   color: #ffffff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -334,7 +335,7 @@
 
 .dispatcher-shell .dispatcher-sidebar__footer {
   margin-top: auto;
-  padding: 0.85rem 0.85rem 1.25rem;
+  padding: 1rem 0.85rem 1.25rem;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   display: flex;
   flex-direction: column;
@@ -342,12 +343,19 @@
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout {
-  color: #cbd5e1;
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dispatcher-shell .dispatcher-sidebar__link--logout .dispatcher-sidebar__icon {
+  color: #f87171;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout:hover {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
 }
 
 .dispatcher-shell .dispatcher-sidebar__link--logout:hover .dispatcher-sidebar__icon {
