@@ -73,7 +73,7 @@ export default function CourierShell({ children }: { children: React.ReactNode }
 
         <div className="courier-shell__body dispatcher-shell__body">
           <DashboardTopBar
-            portalLabel="Courier Field Portal"
+            portalLabel="Courier"
             theme="light"
             onMobileMenuToggle={toggleSidebar}
           />

@@ -2,7 +2,7 @@
 
 import { Bike, Building2, Mail, Phone, Star } from 'lucide-react';
 import AvailabilityToggle from '@/components/courier/AvailabilityToggle';
-import { ErrorState, Field, LoadingState, PageHeader } from '@/components/courier/CourierUI';
+import { ErrorState, Field, LoadingState, PageHeader, formatRating } from '@/components/courier/CourierUI';
 import { useCourierData } from '@/hooks/api/use-courier';
 
 /**
@@ -81,7 +81,7 @@ export default function CourierProfilePage() {
             >
               <span style={{ fontWeight: 600, color: '#2563eb' }}>{profile.courierCode}</span> ·{' '}
               <Star size={14} color="#d97706" fill="#f59e0b" />{' '}
-              <span style={{ fontWeight: 600, color: '#0f172a' }}>{profile.rating.toFixed(1)}</span> ·{' '}
+              <span style={{ fontWeight: 600, color: '#0f172a' }}>{formatRating(profile.rating)}</span> ·{' '}
               <span>Branch: {profile.branchName}</span>
             </div>
           </div>
@@ -109,7 +109,7 @@ export default function CourierProfilePage() {
         <InfoCard icon={<Bike size={18} color="#059669" />} title="Assigned Fleet Vehicle">
           <Field label="Vehicle Type">{profile.vehicleType}</Field>
           <Field label="License Plate">{profile.vehiclePlate || 'Assigned'}</Field>
-          <Field label="Max Parcel Capacity">{profile.maxCapacity} simultaneous packages</Field>
+          <Field label="Max Parcel Capacity">{profile.maxCapacity != null ? `${profile.maxCapacity} parcels at a time` : '—'}</Field>
         </InfoCard>
 
         <InfoCard icon={<Building2 size={18} color="#7c3aed" />} title="Branch & Coverage Area">

@@ -67,8 +67,8 @@ export function useCourierData() {
                 vehicleType: next.vehicleType,
                 branchName: next.branchName,
                 zone: next.zone,
-                rating: next.rating,
-                maxCapacity: next.maxCapacity,
+                rating: next.rating ?? prev.rating,
+                maxCapacity: next.maxCapacity ?? prev.maxCapacity,
               }
             : prev
       );

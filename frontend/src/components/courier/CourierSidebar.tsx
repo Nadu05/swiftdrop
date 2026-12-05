@@ -5,10 +5,8 @@ import { usePathname } from 'next/navigation';
 import { memo, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Bike,
   History,
   LayoutDashboard,
-  Layers,
   LogOut,
   Navigation,
   Package,
@@ -16,7 +14,6 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useAuthStore } from '@/store/auth.store';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useLogout } from '@/hooks/api/use-auth';
 
@@ -34,21 +31,21 @@ interface NavSection {
 
 export const COURIER_NAV_SECTIONS: readonly NavSection[] = [
   {
-    id: 'operations',
-    title: 'Operations Menu',
+    id: 'work',
+    title: 'Work',
     items: [
-      { label: 'Overview Dashboard', href: '/courier/dashboard', icon: LayoutDashboard },
-      { label: 'Active Delivery', href: '/courier/active', icon: Navigation },
-      { label: 'My Deliveries', href: '/courier/deliveries', icon: Package },
-      { label: 'Job History', href: '/courier/history', icon: History },
+      { label: 'Dashboard', href: '/courier/dashboard', icon: LayoutDashboard },
+      { label: 'Active delivery', href: '/courier/active', icon: Navigation },
+      { label: 'My deliveries', href: '/courier/deliveries', icon: Package },
+      { label: 'History', href: '/courier/history', icon: History },
     ],
   },
   {
     id: 'account',
-    title: 'Finances & Profile',
+    title: 'Account',
     items: [
-      { label: 'Payout Earnings', href: '/courier/earnings', icon: Wallet },
-      { label: 'Courier Profile', href: '/courier/profile', icon: User },
+      { label: 'Earnings', href: '/courier/earnings', icon: Wallet },
+      { label: 'Profile', href: '/courier/profile', icon: User },
     ],
   },
 ];
@@ -71,7 +68,6 @@ function CourierSidebar({
   onLogout,
 }: CourierSidebarProps) {
   const pathname = usePathname();
-  const user = useAuthStore((s) => s.user);
   const { mutate: fallbackLogout } = useLogout();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -87,17 +83,6 @@ function CourierSidebar({
     }
     return null;
   }, [pathname]);
-
-  const initials = useMemo(() => {
-    if (!user?.fullName) return 'CR';
-    return user.fullName
-      .split(' ')
-      .map((p) => p[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-  }, [user?.fullName]);
 
   const handleLogout = onLogout ?? (() => fallbackLogout());
 
@@ -135,19 +120,14 @@ function CourierSidebar({
           <Link
             href="/courier/dashboard"
             className="dispatcher-sidebar__brand"
-            aria-label="SwiftDrop Courier Field Portal – go to overview"
+            aria-label="SwiftDrop Courier – go to dashboard"
             onClick={onNavigate}
           >
             <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
-              <span className="dispatcher-sidebar__brand-name">
-                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
-              </span>
-              <span
-                className="dispatcher-sidebar__brand-subtitle"
-                style={{ color: '#38bdf8', fontWeight: 700 }}
-              >
-                COURIER PORTAL
+              <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
+              <span className="dispatcher-sidebar__brand-subtitle courier-sidebar__subtitle">
+                Courier
               </span>
             </span>
           </Link>
@@ -183,16 +163,6 @@ function CourierSidebar({
 
         <div className="dispatcher-sidebar__footer">
           <ul className="dispatcher-sidebar__list">
-            <li>
-              <Link
-                href="/"
-                className="dispatcher-sidebar__link"
-                onClick={onNavigate}
-              >
-                <Layers className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
-                <span className="dispatcher-sidebar__label">Platform Overview</span>
-              </Link>
-            </li>
             <li>
               <button
                 type="button"
