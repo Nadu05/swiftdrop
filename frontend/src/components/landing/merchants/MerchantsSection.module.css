@@ -164,3 +164,20 @@
     max-width: 560px;
   }
 }
+
+@media (max-width: 480px) {
+  .inner {
+    padding: 3rem 1rem;
+    gap: 1.75rem;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .primaryCta,
+  .secondaryCta {
+    width: 100%;
+    justify-content: center;
+  }
+}

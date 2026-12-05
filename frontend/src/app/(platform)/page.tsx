@@ -51,9 +51,9 @@ export default function SwiftDropLandingPage() {
   }, [isInitialized, isLoading, activeUser, activeRole, router]);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#07101e', color: '#f8fafc', fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif" }}>
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: '#07101e', color: '#f8fafc', fontFamily: "'Plus Jakarta Sans', -apple-system, sans-serif", overflowX: 'clip' }}>
       {/* ─── Top Navigation Bar ────────────────────────────────────────────── */}
-      <header style={headerStyle}>
+      <header className="landing-header" style={headerStyle}>
         <div style={headerContainerStyle}>
           {/* Logo & Brand */}
           <Link href="/" style={logoLinkStyle}>
@@ -62,7 +62,7 @@ export default function SwiftDropLandingPage() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav style={desktopNavStyle}>
+          <nav className="landing-desktop-nav" style={desktopNavStyle}>
             <a href="#services" style={navLinkStyle}>Services</a>
             <a href="#how-it-works" style={navLinkStyle}>How It Works</a>
             <a href="#branches" style={navLinkStyle}>Branches</a>
@@ -70,7 +70,7 @@ export default function SwiftDropLandingPage() {
           </nav>
 
           {/* Action Buttons */}
-          <div style={authButtonsContainerStyle}>
+          <div className="landing-auth-actions" style={authButtonsContainerStyle}>
             <Link href="/register" style={registerBtnStyle}>
               Register
             </Link>
@@ -82,9 +82,10 @@ export default function SwiftDropLandingPage() {
           {/* Mobile Menu Toggle Button */}
           <button
             type="button"
+            className="landing-mobile-toggle"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            style={mobileMenuToggleStyle}
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
@@ -92,16 +93,16 @@ export default function SwiftDropLandingPage() {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div style={mobileDropdownStyle}>
+          <div className="landing-mobile-dropdown" style={mobileDropdownStyle}>
             <a href="#services" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Services</a>
             <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>How It Works</a>
             <a href="#branches" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Branches</a>
             <a href="#merchants" onClick={() => setMobileMenuOpen(false)} style={mobileNavLinkStyle}>Merchants</a>
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem' }}>
-              <Link href="/register" style={{ ...registerBtnStyle, flex: 1, textAlign: 'center' }}>
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <Link href="/register" onClick={() => setMobileMenuOpen(false)} style={{ ...registerBtnStyle, flex: 1, textAlign: 'center' }}>
                 Register
               </Link>
-              <Link href="/login" style={{ ...loginBtnStyle, flex: 1, textAlign: 'center' }}>
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)} style={{ ...loginBtnStyle, flex: 1, textAlign: 'center' }}>
                 Log In
               </Link>
             </div>
@@ -126,6 +127,46 @@ export default function SwiftDropLandingPage() {
 
       {/* ─── Footer ───────────────────────────────────────────────────────── */}
       <LandingFooter />
+
+      <style jsx>{`
+        .landing-mobile-toggle {
+          display: none;
+          align-items: center;
+          justify-content: center;
+          width: 40px;
+          height: 40px;
+          border-radius: 8px;
+          background: transparent;
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #ffffff;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        .landing-mobile-dropdown {
+          display: none;
+        }
+
+        @media (max-width: 860px) {
+          .landing-header {
+            padding: 0.75rem 1rem !important;
+          }
+
+          .landing-desktop-nav,
+          .landing-auth-actions {
+            display: none !important;
+          }
+
+          .landing-mobile-toggle {
+            display: inline-flex;
+          }
+
+          .landing-mobile-dropdown {
+            display: flex !important;
+            margin-top: 0.75rem;
+          }
+        }
+      `}</style>
     </div>
   );
 }

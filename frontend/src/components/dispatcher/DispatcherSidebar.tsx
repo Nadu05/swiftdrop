@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { useAuthStore } from '@/store/auth.store';
 import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useDispatcherNotifications } from '@/hooks/api/use-dispatcher-notifications';
 import {
@@ -19,7 +18,6 @@ import {
   Package,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Truck,
   UserCog,
   X,
@@ -80,16 +78,9 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
   },
 ];
 
-const SETTINGS_ITEM: NavItem = {
-  label: 'Settings',
-  href: '/dispatcher/settings',
-  icon: Settings,
-};
-
-const ALL_HREFS: readonly string[] = [
-  ...DISPATCHER_NAV_SECTIONS.flatMap((section) => section.items.map((item) => item.href)),
-  SETTINGS_ITEM.href,
-];
+const ALL_HREFS: readonly string[] = DISPATCHER_NAV_SECTIONS.flatMap((section) =>
+  section.items.map((item) => item.href)
+);
 
 /**
  * Returns the single nav href that best matches the current path.
@@ -138,10 +129,7 @@ function DispatcherSidebar({
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const user = useAuthStore((s) => s.user);
   const { unreadCount } = useDispatcherNotifications();
-  const displayName = user?.fullName || 'Dispatch Operations';
-  const displayRole = user?.roles?.join(', ') || 'DISPATCHER';
 
   // Move focus into the drawer when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -251,7 +239,6 @@ function DispatcherSidebar({
 
         <div className="dispatcher-sidebar__footer">
           <ul className="dispatcher-sidebar__list">
-            <li>{renderLink(SETTINGS_ITEM)}</li>
             <li>
               <button
                 type="button"
@@ -265,14 +252,6 @@ function DispatcherSidebar({
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__signed-in" title={`${displayName} · ${displayRole}`}>
-            <span className="dispatcher-sidebar__status-dot" aria-hidden="true" />
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">Role: {displayRole}</span>
-            </div>
-          </div>
         </div>
       </aside>
     </>
