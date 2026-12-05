@@ -1,8 +1,6 @@
 /* ==========================================================================
-   Customer shell styles (UTF-8)
-   Imported by src/components/CustomerShell.tsx after customer.css.
-   customer.css is saved as UTF-16, which the Next.js CSS pipeline does not
-   apply, so customer-portal rules that must take effect live here.
+   Customer shell styles
+   Imported by src/components/CustomerShell.tsx.
    ========================================================================== */
 
 /* Customer TopBar: uses the shared .sd-topbar styles exactly like the Head Office
@@ -11,60 +9,13 @@
   font-family: '42dot Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-/* Page action row: replaces the dark page-title bar that used to sit under the
-   top bar. Holds only the page's own controls (search, refresh, print, ...). */
-.customer-app-shell .sd-page-actions {
-  width: 100%;
-  padding: 1.5rem 2.5rem 0;
-  background: transparent;
-}
-
-.customer-app-shell .sd-page-actions .sd-header-inner {
-  display: flex;
+/* Notification bell: in the customer portal it is a link (<a>) to the notifications
+   page, and links are inline, so give it the box and centring a <button> gets. */
+.customer-app-shell .sd-topbar__icon-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  max-width: 1280px;
-  margin: 0 auto;
-}
-
-.customer-app-shell .sd-page-actions:has(.sd-header-inner:empty) {
-  display: none;
-}
-
-.customer-app-shell .sd-page-actions .sd-header-refresh-btn,
-.customer-app-shell .sd-page-actions .sd-header-action-btn.secondary {
-  background: #ffffff;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-}
-
-.customer-app-shell .sd-page-actions .sd-header-refresh-btn:hover,
-.customer-app-shell .sd-page-actions .sd-header-action-btn.secondary:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-}
-
-.customer-app-shell .sd-page-actions .sd-hdr-search-form {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-}
-
-.customer-app-shell .sd-page-actions .sd-hdr-search-inp {
-  color: #0f172a;
-}
-
-@media (max-width: 992px) {
-  .customer-app-shell .sd-page-actions {
-    padding: 1.25rem 1.5rem 0;
-  }
-}
-
-@media (max-width: 640px) {
-  .customer-app-shell .sd-page-actions {
-    padding: 1rem 1rem 0;
-  }
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 /* My Bookings list card + empty/loading/error box: same sizes as the Head Office

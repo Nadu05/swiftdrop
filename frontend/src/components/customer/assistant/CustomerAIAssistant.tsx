@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   ASSISTANT_MAX_MESSAGE_LENGTH,
   aiAssistantApiService,

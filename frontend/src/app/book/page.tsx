@@ -1396,15 +1396,6 @@ export default function RequestDeliveryPage() {
           max-width: 1200px;
           margin: 0 auto;
         }
-        .sd-back-btn {
-          background: transparent;
-          border: none;
-          color: #ffffff;
-          padding: 0;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-        }
         .sd-header-title {
           font-size: 1.35rem;
           font-weight: 700;

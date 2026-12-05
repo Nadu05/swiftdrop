@@ -613,11 +613,6 @@ export default function CustomerDashboardPage() {
           color: #cbd5e1;
         }
 
-        /* Recent Deliveries Card */
-        .sd-recent-deliveries-card {
-          padding: 1.25rem 1.5rem;
-        }
-
         .sd-recent-header {
           display: flex;
           justify-content: space-between;
@@ -637,12 +632,6 @@ export default function CustomerDashboardPage() {
           gap: 0.45rem;
         }
 
-        .sd-recent-subtitle {
-          font-size: 0.78rem;
-          color: #64748b;
-          margin: 2px 0 0 0;
-        }
-
         .sd-view-all-btn {
           font-size: 0.8rem;
           font-weight: 600;
@@ -656,165 +645,6 @@ export default function CustomerDashboardPage() {
 
         .sd-view-all-btn:hover {
           background: #dbeafe;
-        }
-
-        /* Orders List */
-        .sd-orders-list {
-          display: flex;
-          flex-direction: column;
-          gap: 0.75rem;
-        }
-
-        .sd-order-item {
-          padding: 0.95rem 1.15rem;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 10px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 0.75rem;
-          transition: border-color 0.15s, background 0.15s;
-        }
-
-        .sd-order-item:hover {
-          border-color: #cbd5e1;
-          background: #ffffff;
-        }
-
-        .sd-order-item-left {
-          display: flex;
-          align-items: center;
-          gap: 0.85rem;
-        }
-
-        .sd-order-item-icon {
-          width: 36px;
-          height: 36px;
-          border-radius: 8px;
-          background: #eff6ff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-        }
-
-        .sd-order-title-row {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-        }
-
-        .sd-order-code {
-          font-size: 0.88rem;
-          font-weight: 700;
-          color: #0f172a;
-        }
-
-        .sd-order-route {
-          font-size: 0.75rem;
-          color: #64748b;
-          margin-top: 2px;
-        }
-
-        .sd-order-item-right {
-          display: flex;
-          align-items: center;
-          gap: 1.25rem;
-        }
-
-        .sd-order-fee {
-          text-align: right;
-        }
-
-        .sd-fee-val {
-          font-size: 0.85rem;
-          font-weight: 700;
-          color: #1e40af;
-        }
-
-        .sd-fee-desc {
-          font-size: 0.68rem;
-          color: #94a3b8;
-        }
-
-        .sd-order-actions-row {
-          display: flex;
-          align-items: center;
-          gap: 0.4rem;
-        }
-
-        .sd-action-chip {
-          font-size: 0.72rem;
-          font-weight: 600;
-          padding: 0.35rem 0.65rem;
-          border-radius: 6px;
-          background: #ffffff;
-          border: 1px solid #cbd5e1;
-          color: #334155;
-          text-decoration: none;
-          transition: all 0.15s;
-        }
-
-        .sd-action-chip:hover {
-          background: #eff6ff;
-          color: #2563eb;
-          border-color: #93c5fd;
-        }
-
-        /* Empty State Matching Reference Screenshot */
-        .sd-empty-state {
-          padding: 2.5rem 1rem;
-          text-align: center;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-
-        .sd-empty-icon-box {
-          width: 52px;
-          height: 52px;
-          border-radius: 12px;
-          background: #eff6ff;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          margin-bottom: 0.75rem;
-        }
-
-        .sd-empty-title {
-          font-size: 1rem;
-          font-weight: 700;
-          color: #0f172a;
-          margin: 0 0 0.25rem 0;
-        }
-
-        .sd-empty-subtitle {
-          font-size: 0.8rem;
-          color: #64748b;
-          max-width: 420px;
-          margin: 0 0 1.15rem 0;
-          line-height: 1.4;
-        }
-
-        .sd-empty-cta {
-          background: #2563eb;
-          color: #ffffff;
-          text-decoration: none;
-          padding: 0.6rem 1.25rem;
-          border-radius: 8px;
-          font-size: 0.825rem;
-          font-weight: 600;
-          display: inline-flex;
-          align-items: center;
-          gap: 0.4rem;
-          box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
-          transition: background 0.15s;
-        }
-
-        .sd-empty-cta:hover {
-          background: #1d4ed8;
         }
       `}</style>
     </div>

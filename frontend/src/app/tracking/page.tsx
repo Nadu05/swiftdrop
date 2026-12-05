@@ -152,7 +152,7 @@ function DeliveryTrackingContent() {
 
   const {
     data: trackingData,
-    isFetching: isLoading,
+    isFetching,
     error: errorRaw,
     refetch,
   } = useQuery({
@@ -164,9 +164,19 @@ function DeliveryTrackingContent() {
     },
     enabled: Boolean(currentTrackingNumber),
     retry: false,
+    // Refresh the shown parcel every 10 seconds until it is delivered;
+    // numbers that were never found are not polled.
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (!status || status.toUpperCase() === 'DELIVERED') return false;
+      return 10_000;
+    },
   });
 
-  const errorObj = errorRaw as OrderApiError | null;
+  // Background refreshes keep the current result on screen: the loader and error
+  // panel only show while there is no result yet for this tracking number.
+  const isLoading = isFetching && !trackingData;
+  const errorObj = trackingData ? null : (errorRaw as OrderApiError | null);
   const error = errorObj?.message || null;
 
   const onSearchSubmit = (values: TrackingSearchForm) => {
@@ -503,21 +513,6 @@ function DeliveryTrackingContent() {
           margin: 0 auto;
         }
 
-        .sd-back-btn {
-          background: transparent;
-          border: none;
-          color: #ffffff;
-          padding: 0;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          transition: opacity 0.15s;
-        }
-
-        .sd-back-btn:hover {
-          opacity: 0.8;
-        }
-
         .sd-header-title {
           font-size: 1.35rem;
           font-weight: 700;
@@ -532,46 +527,6 @@ function DeliveryTrackingContent() {
           color: #8fa3bf;
           margin-top: 3px;
           font-weight: 500;
-        }
-
-        .sd-header-search-wrap {
-          display: flex;
-          align-items: center;
-        }
-
-        .sd-hdr-search-form {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          padding: 0.35rem 0.65rem;
-          border-radius: 8px;
-        }
-
-        .sd-hdr-search-inp {
-          background: transparent;
-          border: none;
-          outline: none;
-          color: #ffffff;
-          font-size: 0.8rem;
-          width: 130px;
-          font-family: inherit;
-        }
-
-        .sd-hdr-search-inp::placeholder {
-          color: #8fa3bf;
-        }
-
-        .sd-hdr-search-btn {
-          background: #2563eb;
-          color: #ffffff;
-          border: none;
-          padding: 0.25rem 0.65rem;
-          border-radius: 6px;
-          font-size: 0.75rem;
-          font-weight: 600;
-          cursor: pointer;
         }
 
         /* Main Body Canvas */
@@ -1042,9 +997,6 @@ function DeliveryTrackingContent() {
         }
 
         @media (max-width: 640px) {
-          .sd-header-search-wrap {
-            display: none;
-          }
 
           .tk-facts {
             grid-template-columns: 1fr;
