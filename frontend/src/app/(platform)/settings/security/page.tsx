@@ -66,13 +66,13 @@ export default function SecuritySettingsPage() {
   const isPending = isSubmitting || changeMutation.isPending;
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
           Password & Security Settings
         </h1>
-        <p style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+        <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>
           Update your login password and manage credential authentication security
         </p>
       </div>
@@ -84,9 +84,9 @@ export default function SecuritySettingsPage() {
           style={{
             padding: '0.85rem 1.25rem',
             borderRadius: '10px',
-            background: feedback.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-            border: `1px solid ${feedback.type === 'success' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
-            color: feedback.type === 'success' ? '#34d399' : '#f87171',
+            background: feedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
+            border: `1px solid ${feedback.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+            color: feedback.type === 'success' ? '#047857' : '#b91c1c',
             fontSize: '0.875rem',
             display: 'flex',
             alignItems: 'center',
@@ -101,16 +101,16 @@ export default function SecuritySettingsPage() {
       {/* Change Password Card */}
       <div
         style={{
-          background: 'rgba(17, 24, 39, 0.85)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(59, 130, 246, 0.2)',
-          borderRadius: '16px',
+          background: '#ffffff',
+          border: '1px solid #e5eaf0',
+          borderRadius: '14px',
           padding: '2rem',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-          <KeyRound size={22} color="#60a5fa" />
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f8fafc' }}>
+          <KeyRound size={22} color="#2563eb" />
+          <h2 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827' }}>
             Change Password
           </h2>
         </div>
@@ -131,7 +131,7 @@ export default function SecuritySettingsPage() {
                 onClick={() => setShowCurrent(!showCurrent)}
                 style={toggleBtnStyle}
               >
-                {showCurrent ? <EyeOff size={16} color="#94a3b8" /> : <Eye size={16} color="#94a3b8" />}
+                {showCurrent ? <EyeOff size={16} color="#64748b" /> : <Eye size={16} color="#64748b" />}
               </button>
             </div>
             {errors.currentPassword && <p style={errorStyle}>{errors.currentPassword.message}</p>}
@@ -152,7 +152,7 @@ export default function SecuritySettingsPage() {
                 onClick={() => setShowNew(!showNew)}
                 style={toggleBtnStyle}
               >
-                {showNew ? <EyeOff size={16} color="#94a3b8" /> : <Eye size={16} color="#94a3b8" />}
+                {showNew ? <EyeOff size={16} color="#64748b" /> : <Eye size={16} color="#64748b" />}
               </button>
             </div>
             {errors.newPassword && <p style={errorStyle}>{errors.newPassword.message}</p>}
@@ -162,11 +162,11 @@ export default function SecuritySettingsPage() {
               {rules.map((rule, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem' }}>
                   {rule.valid ? (
-                    <Check size={13} color="#10b981" />
+                    <Check size={13} color="#059669" />
                   ) : (
-                    <X size={13} color="#64748b" />
+                    <X size={13} color="#94a3b8" />
                   )}
-                  <span style={{ color: rule.valid ? '#10b981' : '#64748b' }}>{rule.label}</span>
+                  <span style={{ color: rule.valid ? '#059669' : '#64748b' }}>{rule.label}</span>
                 </div>
               ))}
             </div>
@@ -187,7 +187,7 @@ export default function SecuritySettingsPage() {
                 onClick={() => setShowConfirm(!showConfirm)}
                 style={toggleBtnStyle}
               >
-                {showConfirm ? <EyeOff size={16} color="#94a3b8" /> : <Eye size={16} color="#94a3b8" />}
+                {showConfirm ? <EyeOff size={16} color="#64748b" /> : <Eye size={16} color="#64748b" />}
               </button>
             </div>
             {errors.confirmPassword && <p style={errorStyle}>{errors.confirmPassword.message}</p>}
@@ -197,18 +197,18 @@ export default function SecuritySettingsPage() {
           <div
             style={{
               padding: '0.85rem 1rem',
-              background: 'rgba(59, 130, 246, 0.08)',
-              border: '1px solid rgba(59, 130, 246, 0.2)',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
               borderRadius: '8px',
               fontSize: '0.78rem',
-              color: '#94a3b8',
+              color: '#1e40af',
               lineHeight: 1.4,
               display: 'flex',
               gap: '0.6rem',
               alignItems: 'flex-start',
             }}
           >
-            <ShieldCheck size={16} color="#60a5fa" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+            <ShieldCheck size={16} color="#2563eb" style={{ flexShrink: 0, marginTop: '0.1rem' }} />
             <span>
               Changing your password will revoke other active refresh tokens across any other browsers or sessions.
             </span>
@@ -224,7 +224,7 @@ export default function SecuritySettingsPage() {
                 alignItems: 'center',
                 gap: '0.5rem',
                 padding: '0.65rem 1.5rem',
-                background: isPending ? 'rgba(59, 130, 246, 0.3)' : 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
+                background: isPending ? '#93c5fd' : '#2563eb',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '8px',
@@ -259,17 +259,17 @@ const labelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: '0.8rem',
   fontWeight: 600,
-  color: '#cbd5e1',
+  color: '#334155',
   marginBottom: '0.4rem',
 };
 
 const inputStyle = (hasError: boolean): React.CSSProperties => ({
   width: '100%',
   padding: '0.65rem 2.5rem 0.65rem 0.85rem',
-  background: 'rgba(15, 23, 42, 0.7)',
-  border: `1px solid ${hasError ? 'rgba(239,68,68,0.6)' : 'rgba(59,130,246,0.2)'}`,
+  background: '#f8fafc',
+  border: `1px solid ${hasError ? '#ef4444' : '#cbd5e1'}`,
   borderRadius: '8px',
-  color: '#f8fafc',
+  color: '#111827',
   fontSize: '0.875rem',
   outline: 'none',
   boxSizing: 'border-box',
@@ -291,6 +291,6 @@ const toggleBtnStyle: React.CSSProperties = {
 const errorStyle: React.CSSProperties = {
   marginTop: '0.3rem',
   fontSize: '0.75rem',
-  color: '#f87171',
+  color: '#dc2626',
 };
 

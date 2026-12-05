@@ -69,12 +69,12 @@ export default function ProfilePage() {
 
   if (fetchError || !profile) {
     return (
-      <div style={{ maxWidth: '600px', margin: '2rem auto', padding: '1.5rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#f87171' }}>
+      <div style={{ maxWidth: '600px', margin: '2rem auto', padding: '1.5rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#dc2626' }}>
           <AlertCircle size={20} />
           <h3 style={{ fontWeight: 600 }}>Failed to load profile</h3>
         </div>
-        <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#94a3b8' }}>
+        <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#64748b' }}>
           {getApiErrorMessage(fetchError)}
         </p>
       </div>
@@ -84,13 +84,13 @@ export default function ProfilePage() {
   const isPending = isSubmitting || updateMutation.isPending;
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header */}
       <div>
-        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+        <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
           User Profile
         </h1>
-        <p style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+        <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>
           Manage your personal information, roles, and account identity
         </p>
       </div>
@@ -98,11 +98,11 @@ export default function ProfilePage() {
       {/* Profile Overview Card */}
       <div
         style={{
-          background: 'rgba(17, 24, 39, 0.85)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(59, 130, 246, 0.2)',
-          borderRadius: '16px',
+          background: '#ffffff',
+          border: '1px solid #e5eaf0',
+          borderRadius: '14px',
           padding: '1.75rem',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -116,21 +116,20 @@ export default function ProfilePage() {
               width: '64px',
               height: '64px',
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
+              background: '#2563eb',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '1.5rem',
               fontWeight: 700,
               color: '#ffffff',
-              boxShadow: '0 0 20px rgba(59, 130, 246, 0.35)',
             }}
           >
             {profile.fullName.charAt(0).toUpperCase()}
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc' }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#111827' }}>
                 {profile.fullName}
               </h2>
               <span
@@ -139,15 +138,15 @@ export default function ProfilePage() {
                   padding: '0.2rem 0.55rem',
                   borderRadius: '9999px',
                   fontWeight: 600,
-                  background: profile.accountStatus === 'ACTIVE' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                  color: profile.accountStatus === 'ACTIVE' ? '#10b981' : '#f87171',
-                  border: `1px solid ${profile.accountStatus === 'ACTIVE' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                  background: profile.accountStatus === 'ACTIVE' ? '#ecfdf5' : '#fef2f2',
+                  color: profile.accountStatus === 'ACTIVE' ? '#059669' : '#dc2626',
+                  border: `1px solid ${profile.accountStatus === 'ACTIVE' ? '#a7f3d0' : '#fecaca'}`,
                 }}
               >
                 {profile.accountStatus}
               </span>
             </div>
-            <p style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+            <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.2rem' }}>
               {profile.email}
             </p>
           </div>
@@ -164,9 +163,9 @@ export default function ProfilePage() {
                   padding: '0.25rem 0.6rem',
                   borderRadius: '6px',
                   fontWeight: 600,
-                  background: 'rgba(59, 130, 246, 0.15)',
-                  color: '#60a5fa',
-                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                  background: '#eff6ff',
+                  color: '#2563eb',
+                  border: '1px solid #bfdbfe',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.3rem',
@@ -183,7 +182,7 @@ export default function ProfilePage() {
               display: 'flex',
               alignItems: 'center',
               gap: '0.35rem',
-              color: profile.emailVerified ? '#10b981' : '#f59e0b',
+              color: profile.emailVerified ? '#059669' : '#d97706',
             }}
           >
             {profile.emailVerified ? (
@@ -208,9 +207,9 @@ export default function ProfilePage() {
           style={{
             padding: '0.85rem 1.25rem',
             borderRadius: '10px',
-            background: statusMessage.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-            border: `1px solid ${statusMessage.type === 'success' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
-            color: statusMessage.type === 'success' ? '#34d399' : '#f87171',
+            background: statusMessage.type === 'success' ? '#ecfdf5' : '#fef2f2',
+            border: `1px solid ${statusMessage.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+            color: statusMessage.type === 'success' ? '#047857' : '#b91c1c',
             fontSize: '0.875rem',
             display: 'flex',
             alignItems: 'center',
@@ -225,14 +224,14 @@ export default function ProfilePage() {
       {/* Edit Profile Form */}
       <div
         style={{
-          background: 'rgba(17, 24, 39, 0.85)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(59, 130, 246, 0.2)',
-          borderRadius: '16px',
+          background: '#ffffff',
+          border: '1px solid #e5eaf0',
+          borderRadius: '14px',
           padding: '2rem',
+          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
         }}
       >
-        <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f8fafc', marginBottom: '1.5rem' }}>
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#111827', marginBottom: '1.5rem' }}>
           Personal Details
         </h3>
 
@@ -267,9 +266,9 @@ export default function ProfilePage() {
                 disabled
                 style={{
                   ...inputStyle(false),
-                  opacity: 0.65,
+                  opacity: 0.75,
                   cursor: 'not-allowed',
-                  background: 'rgba(15, 23, 42, 0.4)',
+                  background: '#f1f5f9',
                 }}
               />
               <div style={fieldIconStyle}>
@@ -305,21 +304,21 @@ export default function ProfilePage() {
               gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
               gap: '1rem',
               padding: '1rem',
-              background: 'rgba(15, 23, 42, 0.5)',
+              background: '#f8fafc',
               borderRadius: '10px',
-              border: '1px solid rgba(59, 130, 246, 0.1)',
+              border: '1px solid #e5eaf0',
             }}
           >
             <div>
-              <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block' }}>MEMBER SINCE</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1', fontSize: '0.85rem', marginTop: '0.2rem' }}>
-                <Calendar size={14} color="#60a5fa" />
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b', display: 'block' }}>MEMBER SINCE</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#1e293b', fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                <Calendar size={14} color="#2563eb" />
                 <span>{new Date(profile.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
               </div>
             </div>
             <div>
-              <span style={{ fontSize: '0.72rem', color: '#64748b', display: 'block' }}>USER ID</span>
-              <span style={{ color: '#cbd5e1', fontSize: '0.8rem', fontFamily: 'monospace', marginTop: '0.2rem', display: 'block' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b', display: 'block' }}>USER ID</span>
+              <span style={{ color: '#1e293b', fontSize: '0.8rem', fontFamily: 'monospace', marginTop: '0.2rem', display: 'block' }}>
                 {profile.userId}
               </span>
             </div>
@@ -335,7 +334,7 @@ export default function ProfilePage() {
                 alignItems: 'center',
                 gap: '0.5rem',
                 padding: '0.65rem 1.5rem',
-                background: isPending || !isDirty ? 'rgba(59, 130, 246, 0.3)' : 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
+                background: isPending || !isDirty ? '#93c5fd' : '#2563eb',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '8px',
@@ -370,17 +369,17 @@ const labelStyle: React.CSSProperties = {
   display: 'block',
   fontSize: '0.8rem',
   fontWeight: 600,
-  color: '#cbd5e1',
+  color: '#334155',
   marginBottom: '0.4rem',
 };
 
 const inputStyle = (hasError: boolean): React.CSSProperties => ({
   width: '100%',
   padding: '0.65rem 0.85rem 0.65rem 2.4rem',
-  background: 'rgba(15, 23, 42, 0.7)',
-  border: `1px solid ${hasError ? 'rgba(239,68,68,0.6)' : 'rgba(59,130,246,0.2)'}`,
+  background: '#f8fafc',
+  border: `1px solid ${hasError ? '#ef4444' : '#cbd5e1'}`,
   borderRadius: '8px',
-  color: '#f8fafc',
+  color: '#111827',
   fontSize: '0.875rem',
   outline: 'none',
   boxSizing: 'border-box',
@@ -399,6 +398,6 @@ const fieldIconStyle: React.CSSProperties = {
 const errorStyle: React.CSSProperties = {
   marginTop: '0.3rem',
   fontSize: '0.75rem',
-  color: '#f87171',
+  color: '#dc2626',
 };
 
