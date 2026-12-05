@@ -17,42 +17,48 @@ export default function DispatchActionBar({
     return null;
   }
 
+  const queueCount = unassignedCount + pendingPickupsCount;
+
   return (
-    <div className="dispatcher-action-bar">
+    <div className="dispatcher-action-bar" role="region" aria-label="Operational attention queue">
       <div className="dispatcher-action-bar__left">
-        <div className="dispatcher-action-bar__icon-badge">
-          <AlertCircle size={20} className="dispatcher-action-bar__alert-icon" aria-hidden="true" />
+        <div className="dispatcher-action-bar__icon-badge" aria-hidden="true">
+          <AlertCircle size={17} />
         </div>
         <div>
           <h2 className="dispatcher-action-bar__title">
-            <span className="dispatcher-action-bar__count">{unassignedCount + pendingPickupsCount}</span>{' '}
-            Dispatch Queue Tasks Require Attention
+            {queueCount > 0 && (
+              <>
+                <span className="dispatcher-action-bar__count">{queueCount}</span>
+                <span>
+                  {unassignedCount} unassigned {unassignedCount === 1 ? 'delivery' : 'deliveries'}
+                  {pendingPickupsCount > 0 &&
+                    ` · ${pendingPickupsCount} pending ${pendingPickupsCount === 1 ? 'pickup' : 'pickups'}`}
+                </span>
+              </>
+            )}
+            {queueCount > 0 && pendingExceptionsCount > 0 && ' · '}
             {pendingExceptionsCount > 0 && (
-              <> · {pendingExceptionsCount} Escalated Exception{pendingExceptionsCount > 1 ? 's' : ''}</>
+              <span>
+                {pendingExceptionsCount} escalated{' '}
+                {pendingExceptionsCount === 1 ? 'exception' : 'exceptions'}
+              </span>
             )}
           </h2>
-          <p className="dispatcher-action-bar__subtitle">
-            {unassignedCount} unassigned {unassignedCount === 1 ? 'delivery' : 'deliveries'} and{' '}
-            {pendingPickupsCount} pending pickup {pendingPickupsCount === 1 ? 'task' : 'tasks'} waiting for courier assignment or branch drop-off.
-          </p>
         </div>
       </div>
 
       <div className="dispatcher-action-bar__actions">
         {pendingExceptionsCount > 0 && (
-          <Link
-            href="/dispatcher/delivery-history"
-            className="dispatcher-overview__refresh-btn"
-            style={{ textDecoration: 'none' }}
-          >
-            <ShieldAlert size={15} aria-hidden="true" />
-            <span>Review Exceptions ({pendingExceptionsCount})</span>
+          <Link href="/dispatcher/delivery-history" className="dispatcher-action-btn-secondary">
+            <ShieldAlert size={14} aria-hidden="true" />
+            <span>Exceptions ({pendingExceptionsCount})</span>
           </Link>
         )}
         <Link href="/dispatcher/deliveries" className="dispatcher-btn-primary">
-          <Zap size={16} aria-hidden="true" />
-          <span>Open Dispatch Queue</span>
-          <ArrowRight size={16} aria-hidden="true" />
+          <Zap size={14} aria-hidden="true" />
+          <span>Assign Queue</span>
+          <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>
     </div>

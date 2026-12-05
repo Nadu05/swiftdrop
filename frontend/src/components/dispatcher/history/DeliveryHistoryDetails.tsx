@@ -170,15 +170,19 @@ export default function DeliveryHistoryDetails({
               </div>
             </div>
 
-            <a
-              href={`tel:${record.courier.phone}`}
-              className="dispatcher-courier-phone-btn"
-              title={`Call ${record.courier.name}`}
-              style={{ padding: '0.45rem 0.75rem', gap: '0.4rem', borderRadius: 'var(--radius-sm)' }}
-            >
-              <Phone size={13} aria-hidden="true" />
-              <span className="font-mono text-xs font-semibold">{record.courier.phone}</span>
-            </a>
+            {record.courier.phone && /\d/.test(record.courier.phone) ? (
+              <a
+                href={`tel:${record.courier.phone}`}
+                className="dispatcher-courier-phone-btn"
+                title={`Call ${record.courier.name}`}
+                style={{ padding: '0.45rem 0.75rem', gap: '0.4rem', borderRadius: 'var(--radius-sm)' }}
+              >
+                <Phone size={13} aria-hidden="true" />
+                <span className="font-mono text-xs font-semibold">{record.courier.phone}</span>
+              </a>
+            ) : (
+              <span className="font-mono text-xs text-slate-400">{record.courier.phone || '—'}</span>
+            )}
           </div>
 
           {/* Section: Recipient & Delivery Destination */}

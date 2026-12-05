@@ -483,38 +483,6 @@ export default function BranchAnalyticsView() {
             Branch Reports &amp; Operational Analytics
           </h1>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {lastUpdatedLabel && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-500 bg-slate-50 dark:bg-slate-800/60 rounded-md border border-slate-200 dark:border-slate-700">
-              <Clock size={13} aria-hidden="true" />
-              <span>Synced {lastUpdatedLabel}</span>
-            </span>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isLoading || isRefetching}
-            className="gap-1.5 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300"
-          >
-            <RefreshCw
-              size={14}
-              className={isRefetching ? 'animate-spin' : undefined}
-              aria-hidden="true"
-            />
-            <span>{isRefetching ? 'Refreshing...' : 'Refresh'}</span>
-          </Button>
-
-          <Button asChild size="sm" className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5">
-            <Link href="/organization/branches">
-              <Building2 size={14} aria-hidden="true" />
-              <span>Branch Directory</span>
-            </Link>
-          </Button>
-        </div>
       </div>
 
       {/* 2. Interactive Time Period Selector Bar */}
@@ -747,9 +715,9 @@ export default function BranchAnalyticsView() {
             </div>
           </div>
 
-          <div className="h-72 w-full pt-2">
+          <div className="w-full pt-2" style={{ height: 280 }}>
             {isMounted && volumeChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={272}>
                 <BarChart
                   data={volumeChartData}
                   margin={{ top: 10, right: 10, left: -10, bottom: 25 }}
@@ -800,9 +768,9 @@ export default function BranchAnalyticsView() {
             </div>
           </div>
 
-          <div className="h-64 w-full flex items-center justify-center">
+          <div className="w-full flex items-center justify-center" style={{ height: 256 }}>
             {isMounted && districtDistributionData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={256}>
                 <PieChart>
                   <Pie
                     data={districtDistributionData}
@@ -863,15 +831,12 @@ export default function BranchAnalyticsView() {
                 <LineChartIcon size={18} className="text-blue-600" aria-hidden="true" />
                 <span>Delivery Progression Over Period</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Timeline intake and completion curve across {activePeriodConfig.shortLabel}.
-              </p>
             </div>
           </div>
 
-          <div className="h-64 w-full pt-3">
+          <div className="w-full pt-3" style={{ height: 260 }}>
             {isMounted && timelineTrendData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={248}>
                 <AreaChart
                   data={timelineTrendData}
                   margin={{ top: 10, right: 10, left: -15, bottom: 20 }}
@@ -937,15 +902,12 @@ export default function BranchAnalyticsView() {
                 <Clock size={18} className="text-indigo-600" aria-hidden="true" />
                 <span>Average Delivery Turnaround Time (Minutes)</span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Turnaround speed benchmarked against the 30-minute target SLA.
-              </p>
             </div>
           </div>
 
-          <div className="h-64 w-full pt-3">
+          <div className="w-full pt-3" style={{ height: 260 }}>
             {isMounted && durationChartData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={248}>
                 <BarChart
                   data={durationChartData}
                   margin={{ top: 10, right: 10, left: -15, bottom: 20 }}
@@ -1097,7 +1059,6 @@ export default function BranchAnalyticsView() {
                             href={`/organization/branches/${b.id}`}
                             className="org-action-btn"
                           >
-                            <Eye size={13} aria-hidden="true" />
                             <span>Inspect</span>
                           </Link>
                         </div>

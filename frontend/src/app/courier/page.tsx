@@ -13,6 +13,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import AssignedJobCard from '@/components/courier/AssignedJobCard';
+import BatchPickupCard from '@/components/courier/BatchPickupCard';
 import AvailabilityToggle from '@/components/courier/AvailabilityToggle';
 import {
   EmptyState,
@@ -26,6 +27,7 @@ import {
   formatTime,
 } from '@/components/courier/CourierUI';
 import { isActiveJob, isToday, useCourierData } from '@/hooks/api/use-courier';
+import type { CourierJob } from '@/types/courier.types';
 
 function loadLevel(pct: number) {
   if (pct > 80) return 'high';
@@ -49,6 +51,31 @@ export default function CourierDashboardPage() {
   const activeJobs = useMemo(() => jobs.filter(isActiveJob), [jobs]);
   const newJobs = useMemo(() => jobs.filter((j) => j.status === 'ASSIGNED'), [jobs]);
   const openJobsCount = newJobs.length + activeJobs.length;
+
+  const { activeBatchGroups, singleActiveJobs, newBatchGroups, singleNewJobs } = useMemo(() => {
+    const groupByBatch = (list: CourierJob[]) => {
+      const map = new Map<string, CourierJob[]>();
+      const singles: CourierJob[] = [];
+      for (const job of list) {
+        if (job.taskType === 'PICKUP' && job.batchCode) {
+          const arr = map.get(job.batchCode) ?? [];
+          arr.push(job);
+          map.set(job.batchCode, arr);
+        } else {
+          singles.push(job);
+        }
+      }
+      return { groups: Array.from(map.entries()), singles };
+    };
+    const activeGrouped = groupByBatch(activeJobs);
+    const newGrouped = groupByBatch(newJobs);
+    return {
+      activeBatchGroups: activeGrouped.groups,
+      singleActiveJobs: activeGrouped.singles,
+      newBatchGroups: newGrouped.groups,
+      singleNewJobs: newGrouped.singles,
+    };
+  }, [activeJobs, newJobs]);
 
   // Pickup tasks the courier still has to collect (IN_TRANSIT means it is already collected).
   const pendingPickupsCount = useMemo(
@@ -231,7 +258,16 @@ export default function CourierDashboardPage() {
           </div>
 
           <div className="cr-job-list">
-            {activeJobs.map((job) => (
+            {activeBatchGroups.map(([batchCode, groupJobs]) => (
+              <BatchPickupCard
+                key={batchCode}
+                batchCode={batchCode}
+                jobs={groupJobs}
+                canAccept={online}
+                onUpdated={reload}
+              />
+            ))}
+            {singleActiveJobs.map((job) => (
               <AssignedJobCard
                 key={job.assignmentId}
                 job={job}
@@ -266,7 +302,16 @@ export default function CourierDashboardPage() {
           />
         ) : (
           <div className="cr-job-list">
-            {newJobs.map((job) => (
+            {newBatchGroups.map(([batchCode, groupJobs]) => (
+              <BatchPickupCard
+                key={batchCode}
+                batchCode={batchCode}
+                jobs={groupJobs}
+                canAccept={online}
+                onUpdated={reload}
+              />
+            ))}
+            {singleNewJobs.map((job) => (
               <AssignedJobCard
                 key={job.assignmentId}
                 job={job}

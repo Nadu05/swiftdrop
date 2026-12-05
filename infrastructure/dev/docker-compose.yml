@@ -282,6 +282,8 @@ volumes:
   rabbitmq-data:
   dispatch-pod-data:
 
+
 networks:
   swiftdrop-network:
+    external: true
     name: swiftdrop-dev-network

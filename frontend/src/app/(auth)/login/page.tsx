@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { resolvePostAuthRedirect } from '@/lib/auth/role-resolver';
 import { Box, ShieldCheck, ArrowLeft, Eye, EyeOff, LogIn, AlertCircle, CheckCircle2 } from 'lucide-react';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 
 function LoginCard() {
   const router = useRouter();
@@ -101,9 +102,7 @@ function LoginCard() {
 
       {/* Brand & Logo */}
       <div style={brandRowStyle}>
-        <div style={logoIconBoxStyle}>
-          <Box size={22} color="#ffffff" strokeWidth={2.4} />
-        </div>
+        <SwiftDropLogo size={40} borderRadius={10} />
         <div>
           <div style={brandNameStyle}>
             Swift<span style={{ color: '#2563eb' }}>Drop</span>

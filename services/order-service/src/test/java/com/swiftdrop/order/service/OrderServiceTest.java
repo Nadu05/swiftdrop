@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -162,6 +164,8 @@ class OrderServiceTest {
     void createOrder_MerchantCodWithBranchDropoff_SeparatesCodAmountFromDeliveryFeeAndAssociatesMerchantOrg() {
         when(organizationServiceClient.resolveRoute(anyString(), anyString()))
                 .thenReturn(mockRouteResolution());
+        when(organizationServiceClient.checkMerchantApproval("org-apex-77"))
+                .thenReturn(new MerchantApprovalStatusDto("org-apex-77", "APPROVED", true));
         when(trackingNumberGenerator.generateUniqueTrackingNumber()).thenReturn("SD-91002");
         when(orderRepository.save(any(DeliveryOrder.class))).thenAnswer(inv -> {
             DeliveryOrder o = inv.getArgument(0);
@@ -199,6 +203,40 @@ class OrderServiceTest {
         assertThat(response.getStatus()).isEqualTo("CONFIRMED");
         assertThat(response.getCodAmount()).isEqualByComparingTo("18500.00");
         assertThat(response.getDeliveryFee()).isNotEqualByComparingTo(response.getCodAmount());
+    }
+
+    @Test
+    void createOrder_UnapprovedOrSuspendedMerchant_ThrowsAccessDeniedException() {
+        when(organizationServiceClient.resolveRoute(anyString(), anyString()))
+                .thenReturn(mockRouteResolution());
+        when(organizationServiceClient.checkMerchantApproval("org-suspended-99"))
+                .thenReturn(new MerchantApprovalStatusDto("org-suspended-99", "SUSPENDED", false));
+
+        CreateOrderRequest request = new CreateOrderRequest();
+        request.setPickupContactName("Suspended Store");
+        request.setPickupContactPhone("+94 11 234 5678");
+        request.setPickupAddress("50 Duplication Road, Colombo 04");
+        request.setPickupPostalCode("00400");
+        request.setDropoffContactName("Amali Fernando");
+        request.setDropoffContactPhone("+94 71 987 6543");
+        request.setDropoffAddress("18 Dalada Veediya, Kandy");
+        request.setDropoffPostalCode("20000");
+        request.setParcelDescription("Retail order #9009");
+        request.setParcelSize("MEDIUM");
+        request.setWeightKg(new BigDecimal("2.0"));
+        request.setPaymentMethod("COD");
+        request.setCodAmount(new BigDecimal("5000.00"));
+        request.setPickupMethod("COURIER_PICKUP");
+
+        OrderUserPrincipal suspendedMerchant = new OrderUserPrincipal(
+                "merch-user-99", "ops@suspended.lk", "org-suspended-99", List.of("MERCHANT")
+        );
+
+        assertThatThrownBy(() -> orderService.createOrder(request, suspendedMerchant))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("SUSPENDED");
+
+        verify(orderRepository, never()).save(any(DeliveryOrder.class));
     }
 
     @Test
@@ -342,5 +380,161 @@ class OrderServiceTest {
             assertThat(ev.getLocation()).doesNotContain("45 Peradeniya Road").doesNotContain("120 Galle Road");
             assertThat(ev.getDescription()).doesNotContain("Nimal Perera").doesNotContain("45 Peradeniya Road");
         }
+    }
+
+    @Test
+    void createBulkOrders_ApprovedMerchant_CreatesAllOrdersWithSharedBatchCode() {
+        when(organizationServiceClient.checkMerchantApproval("APP-2026-0812"))
+                .thenReturn(new MerchantApprovalStatusDto("APP-2026-0812", "APPROVED", true));
+        when(organizationServiceClient.resolveRoute("00200", "00300"))
+                .thenReturn(mockRouteResolution());
+        when(organizationServiceClient.resolveRoute("00200", "20000"))
+                .thenReturn(mockRouteResolution());
+        when(trackingNumberGenerator.generateUniqueTrackingNumber())
+                .thenReturn("SD-88001", "SD-88002", "SD-88003");
+        when(orderRepository.save(any(DeliveryOrder.class))).thenAnswer(inv -> {
+            DeliveryOrder o = inv.getArgument(0);
+            if (o.getId() == null) {
+                o.setId(500L + Math.abs(o.getTrackingNumber().hashCode() % 100));
+            }
+            return o;
+        });
+
+        CreateBulkOrderRequest bulkRequest = new CreateBulkOrderRequest();
+        bulkRequest.setBatchLabel("Morning Tea Dispatch");
+        bulkRequest.setPickupMethod("COURIER_PICKUP");
+        bulkRequest.setPickupAddress("142 Vauxhall Street, Colombo 02");
+        bulkRequest.setPickupCity("Colombo 02");
+        bulkRequest.setPickupPostalCode("00200");
+        bulkRequest.setPickupContactName("Ceylon Organic Tea");
+        bulkRequest.setPickupContactPhone("+94 77 234 5678");
+
+        BulkOrderItemRequest item1 = new BulkOrderItemRequest();
+        item1.setDropoffContactName("Customer One");
+        item1.setDropoffContactPhone("+94 77 111 1111");
+        item1.setDropoffAddress("10 Galle Road, Colombo 03");
+        item1.setDropoffCity("Colombo 03");
+        item1.setDropoffPostalCode("00300");
+        item1.setParcelDescription("Green Tea Box");
+        item1.setParcelSize("SMALL");
+        item1.setWeightKg(new BigDecimal("1.50"));
+        item1.setPaymentMethod("COD");
+        item1.setCodAmount(new BigDecimal("2500.00"));
+
+        BulkOrderItemRequest item2 = new BulkOrderItemRequest();
+        item2.setDropoffContactName("Customer Two");
+        item2.setDropoffContactPhone("+94 77 222 2222");
+        item2.setDropoffAddress("45 Peradeniya Road, Kandy");
+        item2.setDropoffCity("Kandy");
+        item2.setDropoffPostalCode("20000");
+        item2.setParcelDescription("Black Tea Pack");
+        item2.setParcelSize("MEDIUM");
+        item2.setWeightKg(new BigDecimal("2.50"));
+        item2.setPaymentMethod("COD");
+        item2.setCodAmount(new BigDecimal("3500.00"));
+
+        bulkRequest.setItems(List.of(item1, item2));
+
+        OrderUserPrincipal merchant = new OrderUserPrincipal(
+                "merch-1", "merchant@swiftdrop.lk", "APP-2026-0812", List.of("MERCHANT")
+        );
+
+        BulkOrderResponse response = orderService.createBulkOrders(bulkRequest, merchant);
+
+        assertThat(response.getBatchCode()).startsWith("BCH-");
+        assertThat(response.getTotalOrders()).isEqualTo(2);
+        assertThat(response.getConfirmedOrders()).isEqualTo(2);
+        assertThat(response.getTotalWeightKg()).isEqualByComparingTo("4.00");
+        assertThat(response.getTotalCodAmount()).isEqualByComparingTo("6000.00");
+        assertThat(response.getOrders()).hasSize(2);
+        assertThat(response.getOrders().get(0).getBatchCode()).isEqualTo(response.getBatchCode());
+        assertThat(response.getOrders().get(1).getBatchCode()).isEqualTo(response.getBatchCode());
+        assertThat(response.getOrders().get(0).getTrackingNumber()).isEqualTo("SD-88001");
+        assertThat(response.getOrders().get(1).getTrackingNumber()).isEqualTo("SD-88002");
+
+        verify(organizationServiceClient, times(1)).checkMerchantApproval("APP-2026-0812");
+        verify(eventPublisher, times(2)).publishOrderCreated(any(DeliveryOrder.class));
+        verify(eventPublisher, times(2)).publishOrderConfirmed(any(DeliveryOrder.class));
+    }
+
+    @Test
+    void createBulkOrders_UnapprovedMerchantOrCustomer_IsRejected() {
+        CreateBulkOrderRequest bulkRequest = new CreateBulkOrderRequest();
+        bulkRequest.setPickupAddress("142 Vauxhall Street, Colombo 02");
+        bulkRequest.setPickupPostalCode("00200");
+        bulkRequest.setPickupContactName("Test Merchant");
+        bulkRequest.setPickupContactPhone("+94 77 234 5678");
+        BulkOrderItemRequest item = new BulkOrderItemRequest();
+        item.setDropoffContactName("Customer");
+        item.setDropoffContactPhone("+94 77 111 1111");
+        item.setDropoffAddress("10 Galle Road");
+        item.setDropoffPostalCode("00300");
+        item.setParcelDescription("Box");
+        item.setParcelSize("SMALL");
+        item.setWeightKg(new BigDecimal("1.00"));
+        bulkRequest.setItems(List.of(item));
+
+        OrderUserPrincipal customer = new OrderUserPrincipal(
+                "cust-1", "customer@swiftdrop.lk", null, List.of("CUSTOMER")
+        );
+        assertThatThrownBy(() -> orderService.createBulkOrders(bulkRequest, customer))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("Only authenticated MERCHANT or ADMIN");
+
+        when(organizationServiceClient.checkMerchantApproval("APP-PENDING"))
+                .thenReturn(new MerchantApprovalStatusDto("APP-PENDING", "PENDING", false));
+        OrderUserPrincipal pendingMerchant = new OrderUserPrincipal(
+                "merch-2", "pending@swiftdrop.lk", "APP-PENDING", List.of("MERCHANT")
+        );
+        assertThatThrownBy(() -> orderService.createBulkOrders(bulkRequest, pendingMerchant))
+                .isInstanceOf(AccessDeniedException.class)
+                .hasMessageContaining("is not approved");
+    }
+
+    @Test
+    void generateBulkQuote_ReturnsTotalsAndRecommendedVehicle() {
+        when(organizationServiceClient.resolveRoute("00200", "00300"))
+                .thenReturn(mockRouteResolution());
+
+        CreateBulkOrderRequest bulkRequest = new CreateBulkOrderRequest();
+        bulkRequest.setPickupAddress("142 Vauxhall Street, Colombo 02");
+        bulkRequest.setPickupPostalCode("00200");
+        bulkRequest.setPickupContactName("Merchant");
+        bulkRequest.setPickupContactPhone("+94 77 234 5678");
+
+        BulkOrderItemRequest i1 = new BulkOrderItemRequest();
+        i1.setDropoffContactName("A");
+        i1.setDropoffContactPhone("+94 77 111 1111");
+        i1.setDropoffAddress("10 Galle Road");
+        i1.setDropoffPostalCode("00300");
+        i1.setParcelDescription("P1");
+        i1.setParcelSize("MEDIUM");
+        i1.setWeightKg(new BigDecimal("8.00"));
+        i1.setPaymentMethod("COD");
+        i1.setCodAmount(new BigDecimal("1000.00"));
+
+        BulkOrderItemRequest i2 = new BulkOrderItemRequest();
+        i2.setDropoffContactName("B");
+        i2.setDropoffContactPhone("+94 77 222 2222");
+        i2.setDropoffAddress("20 Duplication Road");
+        i2.setDropoffPostalCode("00300");
+        i2.setParcelDescription("P2");
+        i2.setParcelSize("LARGE");
+        i2.setWeightKg(new BigDecimal("15.00"));
+        i2.setPaymentMethod("COD");
+        i2.setCodAmount(new BigDecimal("2000.00"));
+
+        bulkRequest.setItems(List.of(i1, i2));
+
+        BulkOrderQuoteResponse quote = orderService.generateBulkQuote(bulkRequest);
+
+        assertThat(quote.getTotalItems()).isEqualTo(2);
+        assertThat(quote.getValidItems()).isEqualTo(2);
+        assertThat(quote.getInvalidItems()).isZero();
+        assertThat(quote.getTotalWeightKg()).isEqualByComparingTo("23.00");
+        assertThat(quote.getTotalCodAmount()).isEqualByComparingTo("3000.00");
+        assertThat(quote.getRecommendedVehicle()).isEqualTo("VAN");
+        // Route lookup cached for identical postal pair
+        verify(organizationServiceClient, times(1)).resolveRoute("00200", "00300");
     }
 }

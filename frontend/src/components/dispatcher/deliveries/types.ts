@@ -38,15 +38,6 @@ export interface DeliverySummaryMetrics {
   pendingPickups?: number;
 }
 
-export interface DeliveryFilters {
-  searchTerm: string;
-  priority: string;
-  dateRange: string;
-  sortBy: 'newest' | 'oldest';
-  page: number;
-  pageSize: number;
-}
-
 export type CourierAvailabilityStatus = 'AVAILABLE' | 'BUSY' | 'ON_BREAK' | 'OFFLINE';
 
 export interface CourierAvailability {

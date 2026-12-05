@@ -166,7 +166,7 @@ export default function CourierDetailsModal({
 
             <div className="dispatcher-courier-rating-badge">
               <Star size={14} fill="#d97706" color="#d97706" aria-hidden="true" />
-              <span>{courier.rating.toFixed(1)} / 5.0</span>
+              <span>{courier.rating !== null ? `${courier.rating.toFixed(1)} / 5.0` : 'No rating'}</span>
             </div>
           </div>
 
@@ -181,29 +181,33 @@ export default function CourierDetailsModal({
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Mobile Phone</span>
                 <div className="dispatcher-cell-row" style={{ marginTop: '0.15rem' }}>
-                  <span className="dispatcher-details-value font-mono">{courier.phone}</span>
-                  <a
-                    href={`tel:${courier.phone}`}
-                    className="dispatcher-courier-phone-btn"
-                    title={`Call ${courier.name}`}
-                  >
-                    <Phone size={11} aria-hidden="true" />
-                  </a>
+                  <span className="dispatcher-details-value font-mono">{courier.phone || '—'}</span>
+                  {courier.phone && /\d/.test(courier.phone) && (
+                    <a
+                      href={`tel:${courier.phone}`}
+                      className="dispatcher-courier-phone-btn"
+                      title={`Call ${courier.name}`}
+                    >
+                      <Phone size={11} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
               </div>
 
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Email Address</span>
                 <div className="dispatcher-cell-row" style={{ marginTop: '0.15rem' }}>
-                  <span className="dispatcher-details-value">{courier.email}</span>
-                  <a
-                    href={`mailto:${courier.email}`}
-                    className="dispatcher-courier-phone-btn"
-                    style={{ background: '#f1f5f9', color: '#475569' }}
-                    title={`Email ${courier.name}`}
-                  >
-                    <Mail size={11} aria-hidden="true" />
-                  </a>
+                  <span className="dispatcher-details-value">{courier.email || '—'}</span>
+                  {courier.email && courier.email.includes('@') && (
+                    <a
+                      href={`mailto:${courier.email}`}
+                      className="dispatcher-courier-phone-btn"
+                      style={{ background: '#f1f5f9', color: '#475569' }}
+                      title={`Email ${courier.name}`}
+                    >
+                      <Mail size={11} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -276,7 +280,7 @@ export default function CourierDetailsModal({
                       <span
                         className="dispatcher-status-badge"
                         style={{
-                          fontSize: '0.7rem',
+                          fontSize: '0.74rem',
                           padding: '0.2rem 0.5rem',
                           backgroundColor:
                             order.status === 'In Transit'
@@ -294,7 +298,7 @@ export default function CourierDetailsModal({
                       >
                         {order.status}
                       </span>
-                      <span style={{ fontSize: '0.65rem', color: '#94a3b8' }}>{order.assignedTime}</span>
+                      <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{order.assignedTime}</span>
                     </div>
                   </div>
                 ))}
@@ -312,12 +316,12 @@ export default function CourierDetailsModal({
             <div className="dispatcher-details-grid">
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Shift Start Time</span>
-                <span className="dispatcher-details-value">{courier.shiftStart}</span>
+                <span className="dispatcher-details-value">{courier.shiftStart || '—'}</span>
               </div>
 
               <div className="dispatcher-details-field">
                 <span className="dispatcher-details-label">Last Active Telemetry</span>
-                <span className="dispatcher-details-value text-slate-700">{courier.lastActive}</span>
+                <span className="dispatcher-details-value text-slate-700">{courier.lastActive || '—'}</span>
               </div>
             </div>
           </div>

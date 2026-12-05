@@ -9,6 +9,8 @@ public class OrderSummaryDto {
     private Long id;
     private String orderId;
     private String trackingNumber;
+    private String batchId;
+    private String batchCode;
     private String status;
     private String pickupMethod;
     private String paymentMethod;
@@ -306,6 +308,22 @@ public class OrderSummaryDto {
 
     public void setFailedAttemptCount(Integer failedAttemptCount) {
         this.failedAttemptCount = failedAttemptCount;
+    }
+
+    public String getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(String batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

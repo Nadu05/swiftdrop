@@ -32,6 +32,12 @@ public class DeliveryOrder {
     @Column(name = "merchant_organization_id", length = 100)
     private String merchantOrganizationId;
 
+    @Column(name = "batch_id")
+    private Long batchId;
+
+    @Column(name = "batch_code", length = 40)
+    private String batchCode;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "pickup_method", nullable = false, length = 30)
     private PickupMethod pickupMethod = PickupMethod.COURIER_PICKUP;
@@ -556,6 +562,22 @@ public class DeliveryOrder {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

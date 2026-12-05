@@ -218,5 +218,59 @@ class MerchantApplicationServiceTest {
         assertThatThrownBy(() -> applicationService.findByIdOrCode("APP-9999"))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
+
+    @Test
+    @DisplayName("findMyApplications should resolve by organizationId when applicantUserId yields empty")
+    void findMyApplicationsShouldResolveByOrganizationId() {
+        when(applicationRepository.findByApplicationCodeIgnoreCase("APP-2026-0812"))
+                .thenReturn(Optional.of(sampleApp));
+        when(applicationRepository.findByApplicantUserIdOrderBySubmittedAtDesc("random-uuid-123"))
+                .thenReturn(List.of());
+        when(historyRepository.findByApplicationIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
+
+        List<MerchantApplicationResponse> result = applicationService.findMyApplications(
+                "random-uuid-123", "APP-2026-0812", "merchant@swiftdrop.lk"
+        );
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo("APP-2026-0812");
+        verify(applicationRepository, never()).findByApplicantEmailIgnoreCaseOrderBySubmittedAtDesc(anyString());
+    }
+
+    @Test
+    @DisplayName("findMyApplications should deduplicate when organizationId and applicantUserId match the same application")
+    void findMyApplicationsShouldDeduplicateMatches() {
+        when(applicationRepository.findByApplicationCodeIgnoreCase("APP-2026-0812"))
+                .thenReturn(Optional.of(sampleApp));
+        when(applicationRepository.findByApplicantUserIdOrderBySubmittedAtDesc("usr-merchant-001"))
+                .thenReturn(List.of(sampleApp));
+        when(historyRepository.findByApplicationIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
+
+        List<MerchantApplicationResponse> result = applicationService.findMyApplications(
+                "usr-merchant-001", "APP-2026-0812", "aruni@ceylonorganic.lk"
+        );
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo("APP-2026-0812");
+    }
+
+    @Test
+    @DisplayName("findMyApplications should fall back to applicantEmail when organizationId and applicantUserId return empty")
+    void findMyApplicationsShouldFallBackToEmail() {
+        when(applicationRepository.findByApplicationCodeIgnoreCase("APP-MISSING"))
+                .thenReturn(Optional.empty());
+        when(applicationRepository.findByApplicantUserIdOrderBySubmittedAtDesc("usr-missing"))
+                .thenReturn(List.of());
+        when(applicationRepository.findByApplicantEmailIgnoreCaseOrderBySubmittedAtDesc("aruni@ceylonorganic.lk"))
+                .thenReturn(List.of(sampleApp));
+        when(historyRepository.findByApplicationIdOrderByCreatedAtAsc(1L)).thenReturn(List.of());
+
+        List<MerchantApplicationResponse> result = applicationService.findMyApplications(
+                "usr-missing", "APP-MISSING", "aruni@ceylonorganic.lk"
+        );
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getId()).isEqualTo("APP-2026-0812");
+    }
 }
 

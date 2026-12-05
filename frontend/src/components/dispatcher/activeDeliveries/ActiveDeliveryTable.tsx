@@ -213,7 +213,7 @@ export default function ActiveDeliveryTable({
           <button
             type="button"
             className="dispatcher-pagination__btn"
-            disabled={currentPage === 1}
+            disabled={currentPage <= 1}
             onClick={() => onPageChange(currentPage - 1)}
             aria-label="Go to previous page"
           >
@@ -228,7 +228,7 @@ export default function ActiveDeliveryTable({
           <button
             type="button"
             className="dispatcher-pagination__btn"
-            disabled={currentPage === totalPages}
+            disabled={currentPage >= totalPages}
             onClick={() => onPageChange(currentPage + 1)}
             aria-label="Go to next page"
           >

@@ -1,0 +1,267 @@
+.hero {
+  position: relative;
+  width: 100%;
+  background-color: #07101e;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.inner {
+  width: 100%;
+  min-height: clamp(620px, calc(100vh - 64px), 860px);
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  align-items: stretch;
+}
+
+/* ─── Left Column: Content & Actions ─────────────────────────────────────── */
+
+.content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5rem 2.75rem 5rem max(1.5rem, calc((100vw - 1280px) / 2 + 1.5rem));
+}
+
+.headline {
+  font-size: clamp(2.5rem, 4.6vw, 3.85rem);
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin: 0 0 1.15rem;
+}
+
+.subtext {
+  font-size: 1.12rem;
+  color: #cbd5e1;
+  line-height: 1.6;
+  max-width: 520px;
+  margin: 0 0 2.25rem;
+}
+
+/* ─── Login Buttons ──────────────────────────────────────────────────────── */
+
+.authActions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+  margin-bottom: 1.85rem;
+}
+
+.customerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.82rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #1d68ed;
+  border: 1.5px solid #1d68ed;
+  border-radius: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(29, 104, 237, 0.35);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.customerBtn:hover {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.merchantBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.82rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #f8fafc;
+  background-color: #0c1a30;
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  border-radius: 10px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.merchantBtn:hover {
+  background-color: #122544;
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.customerBtn:focus-visible,
+.merchantBtn:focus-visible,
+.trackBtn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+/* ─── Track Your Parcel Compact Form ─────────────────────────────────────── */
+
+.trackingBlock {
+  max-width: 490px;
+  width: 100%;
+}
+
+.trackingLabel {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 0.55rem;
+}
+
+.trackingForm {
+  display: flex;
+  align-items: center;
+  background-color: #0c1a30;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 12px;
+  padding: 5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.trackingForm:focus-within {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
+.inputWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 0.85rem;
+  color: #64748b;
+  pointer-events: none;
+}
+
+.trackingInput {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.92rem;
+  padding: 0.65rem 0.75rem 0.65rem 2.35rem;
+}
+
+.trackingInput::placeholder {
+  color: #64748b;
+}
+
+.trackBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.72rem 1.3rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #1d68ed;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.trackBtn:hover {
+  background-color: #2563eb;
+}
+
+/* ─── Right Column: Delivery Visual ──────────────────────────────────────── */
+
+.media {
+  position: relative;
+  min-height: 540px;
+  overflow: hidden;
+  background-color: #07101e;
+}
+
+.heroImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 78% center;
+}
+
+/* Subtle left-edge blend into #07101e so the image's dark-blue space joins cleanly */
+.mediaBlend {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #07101e 0%,
+    rgba(7, 16, 30, 0.55) 12%,
+    rgba(7, 16, 30, 0) 30%
+  );
+}
+
+/* ─── Tablet & Mobile Responsiveness ─────────────────────────────────────── */
+
+@media (max-width: 1060px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .content {
+    padding: 3.5rem 1.5rem;
+  }
+
+  .heroImage {
+    object-position: 72% center;
+  }
+}
+
+@media (max-width: 860px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: auto;
+  }
+
+  .content {
+    padding: 3rem 1.25rem 2.25rem;
+  }
+
+  .authActions {
+    margin-bottom: 1.5rem;
+  }
+
+  .mediaBlend {
+    background: linear-gradient(
+      180deg,
+      #07101e 0%,
+      rgba(7, 16, 30, 0.35) 14%,
+      rgba(7, 16, 30, 0) 32%
+    );
+  }
+}
+
+@media (max-width: 480px) {
+  .authActions {
+    flex-wrap: wrap;
+  }
+
+  .customerBtn,
+  .merchantBtn {
+    flex: 1 1 100%;
+  }
+}

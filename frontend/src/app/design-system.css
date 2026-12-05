@@ -5,15 +5,31 @@
 
 /* ---------- 1. Design Tokens (Section 4.1 & 4.2) ---------- */
 :root {
+  /* SwiftDrop Brand Palette (Single Source of Truth: Landing Page) */
+  --sd-brand-primary: #1d68ed;
+  --sd-brand-primary-hover: #2563eb;
+  --sd-brand-primary-active: #1550c0;
+  --sd-brand-navy: #07101e;
+  --sd-brand-navy-deep: #050c18;
+  --sd-brand-navy-surface: #0c1a30;
+  --sd-brand-navy-alt: #091426;
+  --sd-brand-navy-elevated: #0b1d3a;
+  --sd-brand-accent: #38bdf8;
+  --sd-brand-accent-soft: #7cc4fa;
+  --sd-brand-tint-light: rgba(29, 104, 237, 0.08);
+  --sd-brand-tint-dark: rgba(56, 189, 248, 0.1);
+  --sd-brand-border-blue: rgba(56, 189, 248, 0.28);
+  --sd-brand-glow: rgba(29, 104, 237, 0.35);
+
   /* Brand Navy & Blue Palette */
-  --sd-navy-950: #070e1b;
-  --sd-navy-900: #0b1528;
-  --sd-navy-800: #132238;
+  --sd-navy-950: var(--sd-brand-navy-deep);
+  --sd-navy-900: var(--sd-brand-navy);
+  --sd-navy-800: var(--sd-brand-navy-surface);
   --sd-navy-700: #1e3a8a;
-  --sd-blue-600: #2563eb;
-  --sd-blue-500: #3b82f6;
+  --sd-blue-600: var(--sd-brand-primary);
+  --sd-blue-500: var(--sd-brand-primary-hover);
   --sd-sky-500: #0284c7;
-  --sd-sky-400: #38bdf8;
+  --sd-sky-400: var(--sd-brand-accent);
   --sd-cyan-500: #06b6d4;
   --sd-cyan-400: #22d3ee;
 

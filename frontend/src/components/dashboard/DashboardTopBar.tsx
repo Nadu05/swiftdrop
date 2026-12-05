@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   ChevronRight,
@@ -13,13 +12,17 @@ import {
   Settings,
   KeyRound,
   ShieldCheck,
+  CheckCheck,
   CheckCircle2,
   Menu,
-  ExternalLink,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import { useLogout } from '@/hooks/api/use-auth';
-import { notificationsApi, type NotificationItemDto } from '@/api/services/notifications.api';
+import {
+  useDispatcherNotifications,
+  useMarkAllDispatcherNotificationsRead,
+  useMarkDispatcherNotificationRead,
+} from '@/hooks/api/use-dispatcher-notifications';
 import {
   getDashboardRouteForRole,
   resolvePrimaryRole,
@@ -30,6 +33,14 @@ interface DashboardTopBarProps {
   portalLabel?: string;
   theme?: 'dark' | 'light';
   onMobileMenuToggle?: () => void;
+  hideGuestSignIn?: boolean;
+  mobileMenuButtonRef?: React.Ref<HTMLButtonElement>;
+  /** When provided, clicking the bell navigates directly to this route instead of opening the dropdown. */
+  notificationsHref?: string;
+  profileHref?: string;
+  accountSettingsHref?: string;
+  securitySettingsHref?: string;
+  trackingHref?: string;
 }
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -58,6 +69,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   pickups: 'Pickups',
   deliveries: 'Deliveries',
   history: 'History',
+  'delivery-history': 'Delivery History',
+  'active-deliveries': 'Active Deliveries',
+  assignments: 'Assignments',
+  reports: 'Reports & Analytics',
+  notifications: 'Notifications',
   health: 'Service Health',
   'api-tester': 'API Diagnostics',
   customers: 'Customers',
@@ -67,9 +83,15 @@ export function DashboardTopBar({
   portalLabel,
   theme = 'dark',
   onMobileMenuToggle,
+  hideGuestSignIn = false,
+  mobileMenuButtonRef,
+  notificationsHref,
+  profileHref = '/profile',
+  accountSettingsHref = '/settings/account',
+  securitySettingsHref = '/settings/security',
+  trackingHref = '/tracking',
 }: DashboardTopBarProps) {
   const pathname = usePathname() || '/';
-  const queryClient = useQueryClient();
 
   const user = useAuthStore((s) => s.user);
   const activeRole = useAuthStore((s) => s.activeRole);
@@ -96,24 +118,18 @@ export function DashboardTopBar({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch user notifications
+  // Shared notifications cache hook (Dispatcher polls every 30s; other portals keep polling off)
   const {
-    data: notifications = [],
+    notifications,
     isError: notificationsUnavailable,
-  } = useQuery<NotificationItemDto[]>({
-    queryKey: ['notifications', 'me', user?.userId],
-    queryFn: () => notificationsApi.getMyNotifications(),
-    enabled: !!user?.userId,
-    staleTime: 45_000,
+  } = useDispatcherNotifications({
+    refetchInterval: notificationsHref ? 30_000 : false,
+    staleTime: 20_000,
     retry: false,
   });
 
-  const markReadMutation = useMutation({
-    mutationFn: (id: number | string) => notificationsApi.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications', 'me'] });
-    },
-  });
+  const markReadMutation = useMarkDispatcherNotificationRead();
+  const markAllReadMutation = useMarkAllDispatcherNotificationsRead();
 
   const unreadNotifications = notifications.filter((n) => !n.readAt);
 
@@ -135,6 +151,7 @@ export function DashboardTopBar({
       <div className="sd-topbar__left">
         {onMobileMenuToggle && (
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             onClick={onMobileMenuToggle}
             aria-label="Toggle navigation menu"
@@ -175,7 +192,26 @@ export function DashboardTopBar({
 
       {/* Right: Notifications, User Menu */}
       <div className="sd-topbar__right">
-        {/* Notification Dropdown */}
+        {/* Notification Bell: direct link when notificationsHref is provided, otherwise legacy dropdown */}
+        {notificationsHref ? (
+          <Link
+            href={notificationsHref}
+            aria-label={
+              unreadNotifications.length > 0
+                ? `Notifications (${unreadNotifications.length} unread)`
+                : 'Notifications'
+            }
+            title="View Notifications"
+            className="sd-topbar__icon-btn"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotifications.length > 0 && (
+              <span className="sd-topbar__badge-counter">
+                {unreadNotifications.length > 99 ? '99+' : unreadNotifications.length}
+              </span>
+            )}
+          </Link>
+        ) : (
         <div className="relative" ref={notifRef}>
           <button
             type="button"
@@ -202,17 +238,28 @@ export function DashboardTopBar({
                       : `${unreadNotifications.length} unread alert(s)`}
                   </p>
                 </div>
-                <Link
-                  href="/tracking"
-                  onClick={() => setNotifOpen(false)}
-                  className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 inline-flex items-center gap-1"
-                >
-                  Track Parcel
-                  <ExternalLink className="h-3 w-3" />
-                </Link>
+                {unreadNotifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markAllReadMutation.mutate(unreadNotifications)}
+                    disabled={markAllReadMutation.isPending}
+                    title="Mark all notifications as read"
+                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-sky-400 dark:hover:text-sky-300 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCheck className="h-3.5 w-3.5" />
+                    <span>{markAllReadMutation.isPending ? 'Marking…' : 'Mark all read'}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+              <div
+                className="divide-y divide-slate-100 dark:divide-white/5"
+                style={{
+                  maxHeight: '360px',
+                  overflowY: 'auto',
+                  overscrollBehavior: 'contain',
+                }}
+              >
                 {notificationsUnavailable ? (
                   <div className="p-4 text-center text-xs text-amber-500">
                     Notification Service is currently unavailable. Live alerts will resume automatically when online.
@@ -222,7 +269,7 @@ export function DashboardTopBar({
                     No notifications yet. Delivery status updates will appear here.
                   </div>
                 ) : (
-                  notifications.slice(0, 8).map((item) => {
+                  notifications.map((item) => {
                     const isUnread = !item.readAt;
                     return (
                       <div
@@ -267,6 +314,7 @@ export function DashboardTopBar({
             </div>
           )}
         </div>
+        )}
 
         {/* User Profile Dropdown */}
         {user ? (
@@ -316,7 +364,7 @@ export function DashboardTopBar({
                     <span>My Role Dashboard</span>
                   </Link>
                   <Link
-                    href="/profile"
+                    href={profileHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
@@ -324,7 +372,7 @@ export function DashboardTopBar({
                     <span>My Profile</span>
                   </Link>
                   <Link
-                    href="/settings/account"
+                    href={accountSettingsHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
@@ -332,7 +380,7 @@ export function DashboardTopBar({
                     <span>Account Settings</span>
                   </Link>
                   <Link
-                    href="/settings/security"
+                    href={securitySettingsHref}
                     onClick={() => setProfileOpen(false)}
                     className="sd-topbar__dropdown-item"
                   >
@@ -358,14 +406,14 @@ export function DashboardTopBar({
               </div>
             )}
           </div>
-        ) : (
+        ) : !hideGuestSignIn ? (
           <Link
             href="/login"
             className="px-3.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-500"
           >
             Sign In
           </Link>
-        )}
+        ) : null}
       </div>
     </header>
   );

@@ -25,6 +25,12 @@ public class PickupTask {
     @Column(name = "tracking_number", nullable = false, unique = true, length = 32)
     private String trackingNumber;
 
+    @Column(name = "batch_id", length = 64)
+    private String batchId;
+
+    @Column(name = "batch_code", length = 40)
+    private String batchCode;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "pickup_method", nullable = false, length = 30)
     private PickupMethod pickupMethod = PickupMethod.COURIER_PICKUP;
@@ -499,6 +505,22 @@ public class PickupTask {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(String batchId) {
+        this.batchId = batchId;
+    }
+
+    public String getBatchCode() {
+        return batchCode;
+    }
+
+    public void setBatchCode(String batchCode) {
+        this.batchCode = batchCode;
     }
 }
 

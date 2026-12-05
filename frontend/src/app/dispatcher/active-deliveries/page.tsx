@@ -12,6 +12,7 @@ import type {
   ActiveDeliveryRecord,
   ActiveDeliverySummaryMetrics,
 } from '@/components/dispatcher/activeDeliveries/types';
+import { formatLastUpdatedTime } from '@/components/dispatcher/formatUtils';
 
 export default function ActiveDeliveriesPage() {
   const activeQuery = useQuery({
@@ -29,13 +30,7 @@ export default function ActiveDeliveriesPage() {
   };
   const isLoading = activeQuery.isLoading;
   const isRefreshing = activeQuery.isFetching;
-  const lastUpdated = activeQuery.dataUpdatedAt
-    ? new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      }).format(new Date(activeQuery.dataUpdatedAt))
-    : '';
+  const lastUpdated = formatLastUpdatedTime(activeQuery.dataUpdatedAt);
 
   // Filters State
   const [searchTerm, setSearchTerm] = useState('');
@@ -108,6 +103,13 @@ export default function ActiveDeliveriesPage() {
   }, [deliveries, searchTerm, statusFilter, priorityFilter, dateFilter, sortOrder]);
 
   const totalPages = Math.max(1, Math.ceil(filteredDeliveries.length / pageSize));
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const paginatedDeliveries = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
     return filteredDeliveries.slice(startIndex, startIndex + pageSize);
@@ -119,16 +121,13 @@ export default function ActiveDeliveriesPage() {
       <header className="dispatcher-overview__header">
         <div className="dispatcher-overview__title-group">
           <h1 className="dispatcher-overview__title">Active Deliveries</h1>
-          <p className="dispatcher-overview__subtitle">
-            Monitor ongoing deliveries, courier progress and delivery operations.
-          </p>
         </div>
 
         <div className="dispatcher-overview__actions">
           {lastUpdated && (
             <div className="dispatcher-overview__date-badge" title="Data last refreshed">
               <Clock size={14} className="dispatcher-overview__date-icon" aria-hidden="true" />
-              <span>Last updated: {lastUpdated}</span>
+              <span>Updated {lastUpdated}</span>
             </div>
           )}
 
@@ -140,13 +139,13 @@ export default function ActiveDeliveriesPage() {
             aria-label="Refresh active deliveries"
           >
             <RefreshCw
-              size={15}
+              size={14}
               className={`dispatcher-overview__refresh-icon ${
                 isRefreshing ? 'dispatcher-overview__refresh-icon--spinning' : ''
               }`}
               aria-hidden="true"
             />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </header>
@@ -195,7 +194,10 @@ export default function ActiveDeliveriesPage() {
           setCurrentPage(1);
         }}
         sortOrder={sortOrder}
-        onSortOrderToggle={() => setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'))}
+        onSortOrderToggle={() => {
+          setSortOrder((prev) => (prev === 'newest' ? 'oldest' : 'newest'));
+          setCurrentPage(1);
+        }}
       />
 
       {/* 4. Active Deliveries Table */}

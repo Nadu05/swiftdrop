@@ -38,7 +38,7 @@ export default function FailedDeliveryDetails({
       <div className="dispatcher-failure-box">
         {/* Documented Reason */}
         <div>
-          <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#991b1b', textTransform: 'uppercase', display: 'block', marginBottom: '0.35rem' }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.35rem' }}>
             Documented Reason for Failure
           </span>
           <div className="dispatcher-failure-reason-callout">
@@ -71,7 +71,7 @@ export default function FailedDeliveryDetails({
 
         {/* Courier field notes */}
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.7rem', fontWeight: 700, color: '#991b1b', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
             <FileWarning size={14} style={{ color: '#dc2626' }} aria-hidden="true" />
             <span>Courier Field Operational Notes</span>
           </div>
@@ -83,10 +83,10 @@ export default function FailedDeliveryDetails({
         {/* Dispatcher Directives */}
         {deliveryNotes && (
           <div>
-            <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', display: 'block', marginBottom: '0.3rem' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block', marginBottom: '0.3rem' }}>
               System / Dispatcher Directives
             </span>
-            <div style={{ padding: '0.65rem 0.85rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-sm)', fontSize: '0.75rem', color: '#475569' }}>
+            <div style={{ padding: '0.65rem 0.85rem', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-sm)', fontSize: '0.8125rem', color: '#475569' }}>
               {deliveryNotes}
             </div>
           </div>

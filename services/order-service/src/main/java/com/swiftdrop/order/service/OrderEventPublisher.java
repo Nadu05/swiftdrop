@@ -104,6 +104,12 @@ public class OrderEventPublisher {
         payload.put("customerUserId", order.getCustomerUserId());
         payload.put("customerEmail", order.getCustomerEmail());
         payload.put("merchantOrganizationId", order.getMerchantOrganizationId());
+        if (order.getBatchId() != null) {
+            payload.put("batchId", order.getBatchId());
+        }
+        if (order.getBatchCode() != null) {
+            payload.put("batchCode", order.getBatchCode());
+        }
         payload.put("pickupMethod", order.getPickupMethod() != null ? order.getPickupMethod().name() : null);
         payload.put("paymentMethod", order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null);
         payload.put("paymentStatus", order.getPaymentStatus() != null ? order.getPaymentStatus().name() : null);

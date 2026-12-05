@@ -1,20 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  Clock,
+  Copy,
   KeyRound,
   RefreshCw,
   ShieldCheck,
-  Copy,
-  Check,
-  AlertTriangle,
-  XCircle,
   Terminal,
-  Clock,
-  ArrowLeft,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import {
@@ -28,33 +28,53 @@ import {
   type OAuthCredentialHistoryDto,
 } from '@/api/services/oauth.api';
 
+type GuideLang = 'curl' | 'node' | 'python';
+
 function formatDateTime(val?: string | null): string {
   if (!val) return 'Never';
-  try {
-    return new Date(val).toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return val;
-  }
+  const parsed = new Date(val);
+  if (Number.isNaN(parsed.getTime())) return val;
+  return parsed.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getClientStatusModifier(status: string): string {
+  const s = (status || '').toUpperCase();
+  if (s === 'ACTIVE') return 'merchant-api-status--active';
+  if (s === 'REVOKED') return 'merchant-api-status--revoked';
+  return 'merchant-api-status--suspended';
+}
+
+function getHistoryActionModifier(action: string): string {
+  const a = (action || '').toUpperCase();
+  if (a.includes('PROVISION')) return 'merchant-api-history__action-badge--provisioned';
+  if (a.includes('ROTAT')) return 'merchant-api-history__action-badge--rotated';
+  if (a.includes('REVOK')) return 'merchant-api-history__action-badge--revoked';
+  return '';
 }
 
 export default function MerchantApiCredentialsPage() {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
 
-  const [revealedCredential, setRevealedCredential] = useState<OAuthClientProvisionedDto | null>(null);
+  const [revealedCredential, setRevealedCredential] = useState<OAuthClientProvisionedDto | null>(
+    null
+  );
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [guideLang, setGuideLang] = useState<GuideLang>('curl');
+  const [rotateTarget, setRotateTarget] = useState<OAuthClientDto | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<OAuthClientDto | null>(null);
   const [revokeReason, setRevokeReason] = useState('');
 
   const {
     data: clients = [],
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
@@ -75,6 +95,7 @@ export default function MerchantApiCredentialsPage() {
   const rotateMutation = useMutation({
     mutationFn: (id: number) => rotateMyOAuthClient(id),
     onSuccess: (provisioned) => {
+      setRotateTarget(null);
       setRevealedCredential(provisioned);
       void queryClient.invalidateQueries({ queryKey: ['merchant', 'oauth-clients'] });
       void queryClient.invalidateQueries({ queryKey: ['merchant', 'oauth-history'] });
@@ -92,185 +113,353 @@ export default function MerchantApiCredentialsPage() {
     },
   });
 
-  const handleCopy = (label: string, value: string) => {
-    navigator.clipboard?.writeText(value);
-    setCopiedField(label);
-    setTimeout(() => setCopiedField(null), 2000);
+  useEffect(() => {
+    if (!rotateTarget && !revokeTarget) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (rotateTarget && !rotateMutation.isPending) {
+        setRotateTarget(null);
+      }
+      if (revokeTarget && !revokeMutation.isPending) {
+        setRevokeTarget(null);
+        setRevokeReason('');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rotateTarget, revokeTarget, rotateMutation.isPending, revokeMutation.isPending]);
+
+  const handleCopy = async (label: string, value: string) => {
+    if (!navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(label);
+      setTimeout(() => setCopiedField((prev) => (prev === label ? null : prev)), 2000);
+    } catch {
+      // Ignore clipboard permission errors without falsely showing copied state
+    }
   };
 
+  const activeClientsCount = clients.filter((c) => c.status === 'ACTIVE').length;
   const activeClient = clients.find((c) => c.status === 'ACTIVE') || clients[0] || null;
   const sampleClientId = activeClient?.clientId || '<YOUR_CLIENT_ID>';
-  const tokenEndpoint = activeClient?.tokenEndpoint || 'http://localhost:8080/oauth2/token';
+  const defaultGatewayBase = (
+    process.env.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:8080'
+  ).replace(/\/$/, '');
+  const tokenEndpoint = activeClient?.tokenEndpoint || `${defaultGatewayBase}/oauth2/token`;
+  const scopeCount = activeClient?.scopes?.length ?? ALL_MERCHANT_OAUTH_SCOPES.length;
 
   const curlTokenSnippet = `curl -X POST "${tokenEndpoint}" \\
   -u "${sampleClientId}:<YOUR_CLIENT_SECRET>" \\
   -H "Content-Type: application/x-www-form-urlencoded" \\
   -d "grant_type=client_credentials&scope=merchant:orders:read merchant:orders:write"`;
 
+  const nodeTokenSnippet = `const credentials = Buffer.from("${sampleClientId}:<YOUR_CLIENT_SECRET>").toString("base64");
+
+const response = await fetch("${tokenEndpoint}", {
+  method: "POST",
+  headers: {
+    Authorization: \`Basic \${credentials}\`,
+    "Content-Type": "application/x-www-form-urlencoded",
+  },
+  body: new URLSearchParams({
+    grant_type: "client_credentials",
+    scope: "merchant:orders:read merchant:orders:write",
+  }),
+});
+
+const { access_token, expires_in } = await response.json();`;
+
+  const pythonTokenSnippet = `import requests
+
+response = requests.post(
+    "${tokenEndpoint}",
+    auth=("${sampleClientId}", "<YOUR_CLIENT_SECRET>"),
+    data={
+        "grant_type": "client_credentials",
+        "scope": "merchant:orders:read merchant:orders:write",
+    },
+    timeout=10,
+)
+response.raise_for_status()
+access_token = response.json()["access_token"]`;
+
+  const activeSnippet =
+    guideLang === 'curl'
+      ? curlTokenSnippet
+      : guideLang === 'node'
+        ? nodeTokenSnippet
+        : pythonTokenSnippet;
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="merchant-api-page">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <header className="merchant-create-header">
+        <div className="merchant-create-header__left">
           <Link
             href="/merchant/dashboard"
-            className="p-2 rounded-xl border border-white/10 text-slate-400 hover:text-white hover:bg-white/5"
+            aria-label="Back to merchant dashboard"
+            className="merchant-create-back-btn"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h1 className="text-2xl font-extrabold text-white">OAuth 2.0 API Credentials</h1>
-            <p className="text-sm text-slate-400">
-              Machine-to-machine OAuth 2.0 Client Credentials for your approved merchant integrations
+            <h1 className="merchant-create-title">OAuth 2.0 API Credentials</h1>
+            <p className="merchant-create-subtitle">
+              Machine-to-machine OAuth 2.0 Client Credentials for your approved merchant
+              integrations.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-white/15 bg-slate-900/70 hover:bg-slate-800 text-slate-200 text-xs font-semibold cursor-pointer"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
-      </div>
+
+        <div className="merchant-page-header__actions">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="merchant-secondary-btn"
+          >
+            <RefreshCw
+              size={15}
+              className={isFetching ? 'animate-spin' : ''}
+              aria-hidden="true"
+            />
+            <span>{isFetching ? 'Refreshing…' : 'Refresh'}</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 3-Column Overview Strip */}
+      {!isLoading && !isError && (
+        <section className="merchant-loc-kpi-grid" aria-label="OAuth API overview">
+          <div className="merchant-loc-kpi">
+            <div className="merchant-loc-kpi__content">
+              <span className="merchant-loc-kpi__label">Active OAuth Clients</span>
+              <span className="merchant-loc-kpi__value merchant-loc-kpi__value--blue">
+                {activeClientsCount}
+              </span>
+              <span className="merchant-loc-kpi__sub">
+                {clients.length} total provisioned {clients.length === 1 ? 'client' : 'clients'}
+              </span>
+            </div>
+            <div className="merchant-loc-kpi__icon merchant-loc-kpi__icon--blue">
+              <KeyRound className="h-5 w-5" />
+            </div>
+          </div>
+
+          <div className="merchant-loc-kpi">
+            <div className="merchant-loc-kpi__content">
+              <span className="merchant-loc-kpi__label">Authorized Scopes</span>
+              <span className="merchant-loc-kpi__value merchant-loc-kpi__value--emerald">
+                {scopeCount}
+              </span>
+              <span className="merchant-loc-kpi__sub">3600s short-lived JWT TTL</span>
+            </div>
+            <div className="merchant-loc-kpi__icon merchant-loc-kpi__icon--emerald">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+          </div>
+
+          <div className="merchant-loc-kpi">
+            <div className="merchant-loc-kpi__content">
+              <span className="merchant-loc-kpi__label">OAuth 2.0 Token Endpoint</span>
+              <div className="merchant-api-endpoint-row">
+                <span className="merchant-api-endpoint-text" title={tokenEndpoint}>
+                  {tokenEndpoint}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('endpoint-kpi', tokenEndpoint)}
+                  className="merchant-api-endpoint-copy"
+                  title="Copy Token Endpoint"
+                  aria-label="Copy OAuth token endpoint"
+                >
+                  {copiedField === 'endpoint-kpi' ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+              <span className="merchant-loc-kpi__sub">client_credentials grant</span>
+            </div>
+            <div className="merchant-loc-kpi__icon merchant-loc-kpi__icon--amber">
+              <Terminal className="h-5 w-5" />
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* One-Time Revealed Secret Banner */}
       {revealedCredential && (
-        <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/35 p-6 space-y-4 shadow-xl">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-emerald-300">
-              <ShieldCheck className="h-5 w-5" />
-              <h2 className="text-sm font-extrabold uppercase tracking-wider">
+        <section
+          className="merchant-api-secret-banner"
+          role="region"
+          aria-label="Newly generated client secret"
+        >
+          <div className="merchant-api-secret-banner__top">
+            <div className="merchant-api-secret-banner__title-group">
+              <ShieldCheck className="h-5 w-5 shrink-0" />
+              <h2 className="merchant-api-secret-banner__title">
                 New Client Secret Generated — Copy Now (Shown Once Only)
               </h2>
             </div>
             <button
               type="button"
               onClick={() => setRevealedCredential(null)}
-              className="text-slate-400 hover:text-white cursor-pointer"
+              aria-label="Dismiss revealed secret"
+              className="merchant-api-secret-banner__dismiss"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <p className="text-xs text-slate-300">
-            Store this secret securely in your backend vault or environment variables. SwiftDrop hashes all secrets with BCrypt and will never display this value again.
+          <p className="merchant-api-secret-banner__desc">
+            Store this secret securely in your backend vault or environment variables. SwiftDrop
+            hashes all secrets with BCrypt and will never display this value again.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-slate-950/80 border border-white/10">
-              <span className="text-[10px] uppercase text-slate-500 font-bold block">Client ID</span>
-              <div className="flex items-center justify-between gap-2 mt-1">
-                <code className="text-xs text-indigo-300 font-mono break-all">
+          <div className="merchant-api-secret-banner__grid">
+            <div className="merchant-api-secret-banner__field">
+              <span className="merchant-api-secret-banner__label">Client ID</span>
+              <div className="merchant-api-secret-banner__value-row">
+                <code className="merchant-api-secret-banner__code">
                   {revealedCredential.clientId}
                 </code>
                 <button
                   type="button"
                   onClick={() => handleCopy('cid', revealedCredential.clientId)}
-                  className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 cursor-pointer shrink-0"
+                  className="merchant-api-endpoint-copy"
+                  title="Copy Client ID"
                 >
-                  {copiedField === 'cid' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedField === 'cid' ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-slate-950/80 border border-emerald-500/30">
-              <span className="text-[10px] uppercase text-emerald-400 font-bold block">Client Secret (One-Time)</span>
-              <div className="flex items-center justify-between gap-2 mt-1">
-                <code className="text-xs text-emerald-300 font-mono break-all">
+
+            <div className="merchant-api-secret-banner__field merchant-api-secret-banner__field--highlight">
+              <span className="merchant-api-secret-banner__label">Client Secret (One-Time)</span>
+              <div className="merchant-api-secret-banner__value-row">
+                <code className="merchant-api-secret-banner__code merchant-api-secret-banner__code--secret">
                   {revealedCredential.clientSecret}
                 </code>
                 <button
                   type="button"
                   onClick={() => handleCopy('csec', revealedCredential.clientSecret)}
-                  className="p-1.5 rounded-lg hover:bg-white/10 text-emerald-300 cursor-pointer shrink-0"
+                  className="merchant-api-endpoint-copy"
+                  title="Copy Client Secret"
                 >
-                  {copiedField === 'csec' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedField === 'csec' ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* OAuth Clients List */}
       {isLoading ? (
-        <div className="rounded-2xl bg-[#0c1829] border border-white/10 p-12 text-center">
-          <RefreshCw className="h-6 w-6 text-slate-500 mx-auto animate-spin" />
-          <p className="text-xs text-slate-400 mt-3">Loading OAuth 2.0 credentials…</p>
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon">
+            <RefreshCw className="h-6 w-6 animate-spin" />
+          </div>
+          <h2 className="merchant-state-panel__title">Loading OAuth 2.0 Credentials…</h2>
+          <p className="merchant-state-panel__desc">
+            Fetching your merchant OAuth 2.0 client registrations and credential audit history.
+          </p>
         </div>
       ) : isError ? (
-        <div className="rounded-2xl bg-[#0c1829] border border-rose-500/25 p-8 text-center space-y-2">
-          <AlertTriangle className="h-8 w-8 text-amber-400 mx-auto" />
-          <p className="text-sm font-bold text-white">Unable to load OAuth credentials</p>
-          <p className="text-xs text-slate-400">
-            {(error as Error)?.message || 'Identity Service OAuth endpoint is temporarily unavailable.'}
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon merchant-state-panel__icon--warning">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <h2 className="merchant-state-panel__title">Unable to Load OAuth Credentials</h2>
+          <p className="merchant-state-panel__desc">
+            {(error as Error)?.message ||
+              'Identity Service OAuth endpoint is temporarily unavailable.'}
           </p>
+          <button type="button" onClick={() => refetch()} className="merchant-primary-btn">
+            <RefreshCw className="h-4 w-4" />
+            <span>Try Again</span>
+          </button>
         </div>
       ) : clients.length === 0 ? (
-        <div className="rounded-2xl bg-[#0c1829] border border-white/10 p-10 text-center space-y-3">
-          <KeyRound className="h-9 w-9 text-slate-600 mx-auto" />
-          <h2 className="text-sm font-bold text-white">No OAuth 2.0 Client Provisioned Yet</h2>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            OAuth 2.0 credentials are automatically provisioned when a System Administrator approves your merchant application. Contact Head Office Administration if your account was approved prior to OAuth activation.
+        <div className="merchant-surface-card merchant-state-panel">
+          <div className="merchant-state-panel__icon">
+            <KeyRound className="h-6 w-6" />
+          </div>
+          <h2 className="merchant-state-panel__title">No OAuth 2.0 Client Provisioned Yet</h2>
+          <p className="merchant-state-panel__desc">
+            OAuth 2.0 credentials are automatically provisioned when Head Office approves your
+            merchant application. Check your application status if approval is still pending.
           </p>
+          <Link href="/merchant/application-status" className="merchant-secondary-btn">
+            <span>View Application Status</span>
+          </Link>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="merchant-api-client-list">
           {clients.map((client) => (
-            <div
+            <article
               key={client.id}
-              className={`rounded-2xl bg-[#0c1829] border p-5 space-y-4 ${
-                client.status === 'ACTIVE' ? 'border-indigo-500/35' : 'border-white/10 opacity-75'
+              className={`merchant-api-client-card ${
+                client.status === 'ACTIVE'
+                  ? 'merchant-api-client-card--active'
+                  : 'merchant-api-client-card--inactive'
               }`}
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">Client ID:</span>
-                    <code className="text-sm font-bold text-indigo-300 font-mono">
-                      {client.clientId}
-                    </code>
+              <div className="merchant-api-client__top">
+                <div className="min-w-0 flex-1">
+                  <div className="merchant-api-client__id-row">
+                    <span className="merchant-api-client__id-label">Client ID:</span>
+                    <code className="merchant-api-client__id-code">{client.clientId}</code>
                     <button
                       type="button"
                       onClick={() => handleCopy(`id-${client.id}`, client.clientId)}
-                      className="p-1 rounded hover:bg-white/10 text-slate-400 cursor-pointer"
+                      className="merchant-api-endpoint-copy"
                       title="Copy Client ID"
+                      aria-label={`Copy client ID ${client.clientId}`}
                     >
                       {copiedField === `id-${client.id}` ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Merchant ID: <span className="font-mono text-slate-200">{client.merchantId}</span> · Token Endpoint:{' '}
-                    <span className="font-mono text-sky-300">{client.tokenEndpoint}</span>
-                  </p>
+
+                  <div className="merchant-api-client__meta">
+                    <span>
+                      Merchant ID:{' '}
+                      <span className="merchant-api-client__meta-mono">{client.merchantId}</span>
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Token Endpoint:{' '}
+                      <span className="merchant-api-client__endpoint">
+                        {client.tokenEndpoint || tokenEndpoint}
+                      </span>
+                    </span>
+                  </div>
                 </div>
-                <span
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold self-start sm:self-center ${
-                    client.status === 'ACTIVE'
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                      : client.status === 'REVOKED'
-                      ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                  }`}
-                >
+
+                <span className={`merchant-api-status ${getClientStatusModifier(client.status)}`}>
                   {client.status}
                 </span>
               </div>
 
               {/* Scopes */}
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-2">
-                  Authorized OAuth 2.0 Scopes
-                </span>
-                <div className="flex flex-wrap gap-1.5">
+                <span className="merchant-api-scopes-label">Authorized OAuth 2.0 Scopes</span>
+                <div className="merchant-api-scopes-wrap">
                   {client.scopes.map((scope) => (
-                    <span
-                      key={scope}
-                      className="px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-500/25 text-indigo-300 text-[11px] font-mono"
-                    >
+                    <span key={scope} className="merchant-api-scope-chip">
                       {scope}
                     </span>
                   ))}
@@ -278,134 +467,361 @@ export default function MerchantApiCredentialsPage() {
               </div>
 
               {/* Metadata + Actions */}
-              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-400">
-                <div className="flex flex-wrap gap-4">
+              <div className="merchant-api-client__footer">
+                <div className="merchant-api-client__timestamps">
                   <span>Created: {formatDateTime(client.createdAt)}</span>
                   <span>Last Used: {formatDateTime(client.lastUsedAt)}</span>
                   {client.revocationReason && (
-                    <span className="text-rose-400">Reason: {client.revocationReason}</span>
+                    <span className="merchant-api-client__revocation-reason">
+                      Reason: {client.revocationReason}
+                    </span>
                   )}
                 </div>
 
                 {client.status === 'ACTIVE' && (
-                  <div className="flex items-center gap-2">
+                  <div className="merchant-api-client__actions">
                     <button
                       type="button"
-                      onClick={() => rotateMutation.mutate(client.id)}
+                      onClick={() => {
+                        rotateMutation.reset();
+                        setRotateTarget(client);
+                      }}
                       disabled={rotateMutation.isPending}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                      className="merchant-api-rotate-btn"
                     >
-                      <RefreshCw className={`h-3.5 w-3.5 ${rotateMutation.isPending ? 'animate-spin' : ''}`} />
-                      Rotate Secret
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${rotateMutation.isPending ? 'animate-spin' : ''}`}
+                      />
+                      <span>Rotate Secret</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => setRevokeTarget(client)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-semibold cursor-pointer"
+                      onClick={() => {
+                        revokeMutation.reset();
+                        setRevokeTarget(client);
+                      }}
+                      className="merchant-api-revoke-btn"
                     >
                       <XCircle className="h-3.5 w-3.5" />
-                      Revoke
+                      <span>Revoke</span>
                     </button>
                   </div>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
-      {/* Developer Quick-Start Documentation */}
-      <div className="rounded-2xl bg-[#0c1829] border border-white/10 p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <Terminal className="h-4 w-4 text-sky-400" />
-            OAuth 2.0 Client Credentials Integration Guide
+      {/* Tabbed Developer Quick-Start Guide */}
+      <section className="merchant-api-guide-card" aria-label="OAuth integration quick-start">
+        <div className="merchant-api-guide-card__header">
+          <h2 className="merchant-api-guide-card__title">
+            <Terminal className="h-4 w-4 text-blue-600" />
+            <span>OAuth 2.0 Client Credentials Integration Guide</span>
           </h2>
-          <button
-            type="button"
-            onClick={() => handleCopy('curl', curlTokenSnippet)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 text-xs text-slate-300 hover:bg-white/5 cursor-pointer"
-          >
-            {copiedField === 'curl' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
-            Copy cURL
-          </button>
+
+          <div className="merchant-api-guide-card__controls">
+            <div className="merchant-api-lang-tabs" role="tablist" aria-label="Code example language">
+              {(
+                [
+                  { id: 'curl', label: 'cURL' },
+                  { id: 'node', label: 'Node.js' },
+                  { id: 'python', label: 'Python' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={guideLang === tab.id}
+                  onClick={() => setGuideLang(tab.id)}
+                  className={`merchant-api-lang-tab ${
+                    guideLang === tab.id ? 'merchant-api-lang-tab--active' : ''
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleCopy(`snippet-${guideLang}`, activeSnippet)}
+              className="merchant-prefill-btn"
+            >
+              {copiedField === `snippet-${guideLang}` ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>Copy Snippet</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
-        <p className="text-xs text-slate-400">
-          Request a short-lived Bearer access token (3600s TTL, no refresh tokens) from the SwiftDrop OAuth 2.0 token endpoint, then pass it in the <code className="text-indigo-300">Authorization: Bearer &lt;access_token&gt;</code> header to Order Service endpoints.
+
+        <p className="merchant-api-guide-card__desc">
+          Request a short-lived Bearer access token (3600s TTL, no refresh tokens) from the
+          SwiftDrop OAuth 2.0 token endpoint, then pass it in the{' '}
+          <code className="merchant-api-inline-code">Authorization: Bearer &lt;access_token&gt;</code>{' '}
+          header to Order Service endpoints.
         </p>
-        <pre className="p-4 rounded-xl bg-slate-950 border border-white/10 text-xs text-sky-300 font-mono overflow-x-auto">
-          {curlTokenSnippet}
-        </pre>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+
+        <pre className="merchant-api-code-block">{activeSnippet}</pre>
+
+        <div className="merchant-api-scope-grid">
           {ALL_MERCHANT_OAUTH_SCOPES.map((item) => (
-            <div key={item.scope} className="p-2.5 rounded-lg bg-slate-950/60 border border-white/5 text-xs">
-              <code className="text-indigo-300 font-mono font-semibold">{item.scope}</code>
-              <p className="text-[11px] text-slate-400 mt-0.5">{item.description}</p>
+            <div key={item.scope} className="merchant-api-scope-card">
+              <code className="merchant-api-scope-card__code">{item.scope}</code>
+              <p className="merchant-api-scope-card__desc">{item.description}</p>
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* Credential Audit History */}
       {history.length > 0 && (
-        <div className="rounded-2xl bg-[#0c1829] border border-white/10 p-6 space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <Clock className="h-3.5 w-3.5" />
-            Credential Audit History
-          </h2>
-          <div className="divide-y divide-white/5 text-xs">
+        <section className="merchant-api-history-card" aria-label="Credential audit history">
+          <div className="merchant-api-history-card__header">
+            <h2 className="merchant-api-history-card__title">
+              <Clock className="h-4 w-4 text-blue-600" />
+              <span>Credential Audit History</span>
+            </h2>
+            <span className="merchant-track-timeline__count">
+              {history.length} {history.length === 1 ? 'event' : 'events'}
+            </span>
+          </div>
+
+          <div className="merchant-api-history__list">
             {history.slice(0, 10).map((item) => (
-              <div key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="font-bold text-white">{item.action}</span>{' '}
-                  <span className="font-mono text-indigo-300 text-[11px]">({item.clientId})</span>
-                  {item.details && <p className="text-[11px] text-slate-400 mt-0.5">{item.details}</p>}
+              <div key={item.id} className="merchant-api-history-row">
+                <div className="min-w-0">
+                  <div className="merchant-api-history__action-row">
+                    <span
+                      className={`merchant-api-history__action-badge ${getHistoryActionModifier(
+                        item.action
+                      )}`}
+                    >
+                      {item.action.replace(/_/g, ' ')}
+                    </span>
+                    <span className="merchant-api-history__client-pill">{item.clientId}</span>
+                  </div>
+                  {item.details && (
+                    <p className="merchant-api-history__details">{item.details}</p>
+                  )}
                 </div>
-                <div className="text-[11px] text-slate-500 text-right">
-                  <div>{item.performedBy}</div>
-                  <div>{formatDateTime(item.createdAt)}</div>
+
+                <div className="merchant-api-history__meta">
+                  <span className="merchant-api-history__actor">{item.performedBy}</span>
+                  <span className="merchant-api-history__time">
+                    {formatDateTime(item.createdAt)}
+                  </span>
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+      )}
+
+      {/* Rotate Secret Confirmation Modal */}
+      {rotateTarget && (
+        <div
+          className="merchant-biz-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rotate-secret-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !rotateMutation.isPending) {
+              setRotateTarget(null);
+            }
+          }}
+        >
+          <div className="merchant-biz-modal merchant-loc-modal--sm">
+            <div className="merchant-biz-modal__header">
+              <div className="merchant-biz-modal__header-left">
+                <div className="merchant-api-warn-icon">
+                  <AlertTriangle className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 id="rotate-secret-modal-title" className="merchant-biz-modal__title">
+                    Rotate Client Secret
+                  </h2>
+                  <p className="merchant-biz-modal__subtitle">
+                    Immediately invalidates previous secret
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRotateTarget(null)}
+                disabled={rotateMutation.isPending}
+                aria-label="Close modal"
+                className="merchant-biz-modal__close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="merchant-biz-modal__body">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Rotating the secret for{' '}
+                <code className="merchant-api-inline-code">{rotateTarget.clientId}</code>{' '}
+                <strong className="text-slate-900">immediately invalidates</strong> the previous
+                secret. Active integrations using the old secret will fail until updated with the
+                new one-time secret.
+              </p>
+
+              {rotateMutation.isError && (
+                <div className="merchant-biz-banner merchant-biz-banner--error" role="alert">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {(rotateMutation.error as Error)?.message ||
+                      'Failed to rotate client secret. Please try again.'}
+                  </span>
+                </div>
+              )}
+
+              <div className="merchant-biz-modal__footer">
+                <button
+                  type="button"
+                  onClick={() => setRotateTarget(null)}
+                  disabled={rotateMutation.isPending}
+                  className="merchant-secondary-btn"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => rotateMutation.mutate(rotateTarget.id)}
+                  disabled={rotateMutation.isPending}
+                  className="merchant-biz-modal__submit"
+                >
+                  {rotateMutation.isPending ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <span>Rotating…</span>
+                    </>
+                  ) : (
+                    <span>Confirm Rotate</span>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* Revoke Confirmation Modal */}
       {revokeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-          <div className="bg-[#0c1829] border border-white/10 rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center gap-2.5 text-rose-400">
-              <XCircle className="h-5 w-5" />
-              <h2 className="text-base font-bold text-white">Revoke OAuth Client</h2>
-            </div>
-            <p className="text-xs text-slate-300">
-              Revoking <code className="font-mono text-indigo-300">{revokeTarget.clientId}</code> immediately blocks all future OAuth token requests using this credential.
-            </p>
-            <input
-              value={revokeReason}
-              onChange={(e) => setRevokeReason(e.target.value)}
-              placeholder="Reason for revocation (optional)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-xs text-white focus:outline-none focus:border-rose-400"
-            />
-            <div className="flex gap-3">
+        <div
+          className="merchant-biz-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="revoke-client-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !revokeMutation.isPending) {
+              setRevokeTarget(null);
+              setRevokeReason('');
+            }
+          }}
+        >
+          <div className="merchant-biz-modal merchant-loc-modal--sm">
+            <div className="merchant-biz-modal__header">
+              <div className="merchant-biz-modal__header-left">
+                <div className="merchant-loc-danger-icon">
+                  <XCircle className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 id="revoke-client-modal-title" className="merchant-biz-modal__title">
+                    Revoke OAuth Client
+                  </h2>
+                  <p className="merchant-biz-modal__subtitle">
+                    Blocks all token minting immediately
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setRevokeTarget(null)}
-                className="flex-1 py-2.5 rounded-xl border border-white/15 text-slate-300 text-xs font-semibold hover:bg-white/5 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  revokeMutation.mutate({ id: revokeTarget.id, reason: revokeReason || undefined })
-                }
+                onClick={() => {
+                  setRevokeTarget(null);
+                  setRevokeReason('');
+                }}
                 disabled={revokeMutation.isPending}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                aria-label="Close modal"
+                className="merchant-biz-modal__close"
               >
-                {revokeMutation.isPending ? 'Revoking…' : 'Confirm Revoke'}
+                <X className="h-4 w-4" />
               </button>
+            </div>
+
+            <div className="merchant-biz-modal__body">
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Revoking <code className="merchant-api-inline-code">{revokeTarget.clientId}</code>{' '}
+                permanently blocks all future OAuth 2.0 token requests using this credential.
+              </p>
+
+              <div className="merchant-form-field">
+                <label htmlFor="revokeReasonInput" className="merchant-form-label">
+                  <span>Revocation Reason</span>
+                  <span className="merchant-form-label__opt">(optional)</span>
+                </label>
+                <input
+                  id="revokeReasonInput"
+                  value={revokeReason}
+                  onChange={(e) => setRevokeReason(e.target.value)}
+                  placeholder="e.g. Compromised secret or retired integration"
+                  className="merchant-form-input"
+                />
+              </div>
+
+              {revokeMutation.isError && (
+                <div className="merchant-biz-banner merchant-biz-banner--error" role="alert">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <span>
+                    {(revokeMutation.error as Error)?.message ||
+                      'Failed to revoke OAuth client. Please try again.'}
+                  </span>
+                </div>
+              )}
+
+              <div className="merchant-biz-modal__footer">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRevokeTarget(null);
+                    setRevokeReason('');
+                  }}
+                  disabled={revokeMutation.isPending}
+                  className="merchant-secondary-btn"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    revokeMutation.mutate({ id: revokeTarget.id, reason: revokeReason || undefined })
+                  }
+                  disabled={revokeMutation.isPending}
+                  className="merchant-loc-danger-btn"
+                >
+                  {revokeMutation.isPending ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      <span>Revoking…</span>
+                    </>
+                  ) : (
+                    <>
+                      <XCircle className="h-4 w-4" />
+                      <span>Confirm Revoke</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>

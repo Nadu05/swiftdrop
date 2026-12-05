@@ -1,0 +1,205 @@
+.footer {
+  background-color: #050c18;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 3.25rem 1.5rem 1.75rem;
+}
+
+.inner {
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 1.15fr);
+  gap: 2.5rem;
+  align-items: start;
+  padding-bottom: 2.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ─── Brand Column ───────────────────────────────────────────────────────── */
+
+.brandBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 360px;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.brandName {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  margin: 0.15rem 0 0;
+}
+
+.brandDesc {
+  font-size: 0.855rem;
+  color: #94a3b8;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ─── Shared Column Heading ──────────────────────────────────────────────── */
+
+.colHeading {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+  margin: 0 0 0.9rem;
+}
+
+/* ─── Quick Links Column ─────────────────────────────────────────────────── */
+
+.linkList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+}
+
+.navLink {
+  display: inline-block;
+  font-size: 0.88rem;
+  color: #94a3b8;
+  text-decoration: none;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.navLink:hover {
+  color: #38bdf8;
+  transform: translateX(3px);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ─── Get in Touch Column ────────────────────────────────────────────────── */
+
+.supportMessage {
+  font-size: 0.855rem;
+  color: #94a3b8;
+  line-height: 1.55;
+  margin: 0 0 0.9rem;
+  max-width: 330px;
+}
+
+.supportLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #38bdf8;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.supportLink:hover {
+  color: #7dd3fc;
+  text-decoration: underline;
+}
+
+.supportLink:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ─── Bottom Bar ─────────────────────────────────────────────────────────── */
+
+.bottomBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1.35rem;
+}
+
+.copyright,
+.brandStatement {
+  font-size: 0.8rem;
+  color: #64748b;
+  margin: 0;
+}
+
+/* ─── Floating Back to Top ───────────────────────────────────────────────── */
+
+.backToTop {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 40;
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background-color: rgba(12, 26, 48, 0.92);
+  color: #e0f2fe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+  backdrop-filter: blur(8px);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.backToTop:hover {
+  background-color: #1d68ed;
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.backToTop:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+@media (max-width: 860px) {
+  .footer {
+    padding: 2.5rem 1.25rem 1.5rem;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.85rem;
+    padding-bottom: 1.75rem;
+  }
+
+  .bottomBar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
+
+  .backToTop {
+    right: 1rem;
+    bottom: 1rem;
+    width: 40px;
+    height: 40px;
+  }
+}

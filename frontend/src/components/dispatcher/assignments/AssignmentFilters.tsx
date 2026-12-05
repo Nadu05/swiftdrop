@@ -88,8 +88,8 @@ export default function AssignmentFilters({
             aria-label="Filter assignments by date range"
           >
             <option value="ALL">All Assigned Dates</option>
-            <option value="TODAY">Today (Nov 10)</option>
-            <option value="YESTERDAY">Yesterday (Nov 09)</option>
+            <option value="TODAY">Today</option>
+            <option value="YESTERDAY">Yesterday</option>
             <option value="OLDER">Older</option>
           </select>
         </div>

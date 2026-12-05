@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   Building2,
   Compass,
+  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -43,6 +45,7 @@ export const MERCHANT_NAV_SECTIONS: readonly MerchantNavSection[] = [
     items: [
       { label: 'Dashboard', href: '/merchant/dashboard', icon: LayoutDashboard },
       { label: 'Create Delivery', href: '/merchant/orders/create', icon: PlusCircle },
+      { label: 'Bulk Orders', href: '/merchant/orders/bulk', icon: Layers },
       { label: 'My Orders', href: '/merchant/orders', icon: Package },
       { label: 'Track Parcel', href: '/merchant/tracking', icon: Compass },
     ],
@@ -100,6 +103,7 @@ export interface MerchantSidebarProps {
   onClose?: () => void;
   onNavigate?: () => void;
   onLogout?: () => void;
+  isLoggingOut?: boolean;
 }
 
 function MerchantSidebar({
@@ -108,6 +112,7 @@ function MerchantSidebar({
   onClose,
   onNavigate,
   onLogout,
+  isLoggingOut,
 }: MerchantSidebarProps) {
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
@@ -134,6 +139,7 @@ function MerchantSidebar({
   }, [isOpen]);
 
   const handleLogout = onLogout ?? (() => logoutMutation.mutate());
+  const isSigningOut = isLoggingOut ?? logoutMutation.isPending;
 
   const renderItem = (item: MerchantNavItem) => {
     const Icon = item.icon;
@@ -188,9 +194,7 @@ function MerchantSidebar({
             aria-label="SwiftDrop Merchant Portal – go to dashboard"
             onClick={onNavigate}
           >
-            <span className="merchant-sidebar__logo" aria-hidden="true">
-              <Store size={19} color="#ffffff" strokeWidth={2.2} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">
                 Swift<span style={{ color: '#38bdf8' }}>Drop</span>
@@ -231,26 +235,16 @@ function MerchantSidebar({
         </nav>
 
         <div className="dispatcher-sidebar__footer">
-          <div className="dispatcher-sidebar__profile">
-            <div className="dispatcher-sidebar__profile-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">Merchant Partner</span>
-            </div>
-          </div>
-
           <button
             type="button"
             className="merchant-sidebar__signout-btn"
             onClick={handleLogout}
-            disabled={logoutMutation.isPending}
+            disabled={isSigningOut}
             title="Sign Out"
           >
             <LogOut size={15} aria-hidden="true" />
             <span className="merchant-sidebar__signout-label">
-              {logoutMutation.isPending ? 'Signing out…' : 'Sign Out'}
+              {isSigningOut ? 'Signing out…' : 'Sign Out'}
             </span>
           </button>
         </div>

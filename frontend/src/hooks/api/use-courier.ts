@@ -9,11 +9,13 @@ import {
 import { type CourierProfileDto, type DeliveryJobDto } from '@/api/services/dispatch.api';
 import {
   dispatchQueryKeys,
+  useAcceptCourierBatchMutation,
   useAcceptCourierTaskMutation,
   useDeliverCourierTaskMutation,
   useFailCourierTaskMutation,
   useMyCourierAssignmentsQuery,
   useMyCourierProfileQuery,
+  usePickupCourierBatchMutation,
   usePickupCourierTaskMutation,
   useUpdateCourierAvailabilityMutation,
 } from '@/hooks/api/use-dispatch';
@@ -125,6 +127,8 @@ export {
   usePickupCourierTaskMutation,
   useDeliverCourierTaskMutation,
   useFailCourierTaskMutation,
+  useAcceptCourierBatchMutation,
+  usePickupCourierBatchMutation,
 };
 
 export const isActiveJob = (job: CourierJob) =>

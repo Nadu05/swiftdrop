@@ -74,57 +74,31 @@ export default function CourierWorkload({ couriers = [] }: CourierWorkloadProps)
 
   return (
     <article className="dispatcher-card dispatcher-workload-card">
-      {/* Header with Title and "View All Couriers" Link */}
+      {/* Header with inline fleet status pills & "All Couriers" link */}
       <div className="dispatcher-card__header">
-        <div>
-          <h2 className="dispatcher-card__title">Courier Workload Monitoring</h2>
-          <p className="dispatcher-card__subtitle">
-            Real-time active delivery capacity and courier availability status
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <h2 className="dispatcher-card__title">Courier Availability &amp; Workload</h2>
+          <div className="dp-fleet-pills" aria-label="Courier availability summary">
+            <span className="dp-fleet-pill">{totalCouriers} Total</span>
+            <span className="dp-fleet-pill dp-fleet-pill--available">
+              <UserCheck size={12} aria-hidden="true" />
+              {availableCouriers} Available
+            </span>
+            <span className="dp-fleet-pill dp-fleet-pill--busy">
+              <AlertCircle size={12} aria-hidden="true" />
+              {busyCouriers} Busy
+            </span>
+            <span className="dp-fleet-pill dp-fleet-pill--offline">
+              <UserMinus size={12} aria-hidden="true" />
+              {offlineCouriers} Offline
+            </span>
+          </div>
         </div>
 
         <Link href="/dispatcher/couriers" className="dispatcher-card__link">
-          <span>View All Couriers</span>
+          <span>All Couriers</span>
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
-      </div>
-
-      {/* Courier Summary Metrics Bar */}
-      <div className="dispatcher-workload-summary" aria-label="Courier availability summary">
-        <div className="dispatcher-workload-summary__item">
-          <span className="dispatcher-workload-summary__label">Total Fleet</span>
-          <span className="dispatcher-workload-summary__count">{totalCouriers}</span>
-        </div>
-
-        <div className="dispatcher-workload-summary__item dispatcher-workload-summary__item--available">
-          <div className="dispatcher-workload-summary__header-row">
-            <UserCheck size={14} aria-hidden="true" />
-            <span className="dispatcher-workload-summary__label">Available</span>
-          </div>
-          <span className="dispatcher-workload-summary__count text-emerald-600">
-            {availableCouriers}
-          </span>
-        </div>
-
-        <div className="dispatcher-workload-summary__item dispatcher-workload-summary__item--busy">
-          <div className="dispatcher-workload-summary__header-row">
-            <AlertCircle size={14} aria-hidden="true" />
-            <span className="dispatcher-workload-summary__label">Busy</span>
-          </div>
-          <span className="dispatcher-workload-summary__count text-amber-600">
-            {busyCouriers}
-          </span>
-        </div>
-
-        <div className="dispatcher-workload-summary__item dispatcher-workload-summary__item--offline">
-          <div className="dispatcher-workload-summary__header-row">
-            <UserMinus size={14} aria-hidden="true" />
-            <span className="dispatcher-workload-summary__label">Offline</span>
-          </div>
-          <span className="dispatcher-workload-summary__count text-slate-500">
-            {offlineCouriers}
-          </span>
-        </div>
       </div>
 
       {/* Courier Workload Table / List */}

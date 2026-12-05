@@ -3,15 +3,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeftRight,
   Package,
   Truck,
   ShieldCheck,
   Search,
-  Filter,
   CheckCircle2,
   AlertTriangle,
-  Clock,
   Plus,
   RefreshCw,
   Eye,
@@ -70,6 +67,33 @@ export default function TransfersPage() {
   const [handoverNotes, setHandoverNotes] = useState('');
   const [departing, setDeparting] = useState(false);
 
+  // Modal inline error state
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  const closeCreateModal = () => {
+    if (creatingManifest) return;
+    setShowCreateModal(false);
+    setCreateDestinationId('');
+    setCreateNotes('');
+    setModalError(null);
+  };
+
+  const closeAssignModal = () => {
+    if (assigningCourier) return;
+    setSelectedManifestForCourier(null);
+    setSelectedCourierId('');
+    setCourierNotes('');
+    setModalError(null);
+  };
+
+  const closeDepartModal = () => {
+    if (departing) return;
+    setSelectedManifestForDepart(null);
+    setSealNumber('');
+    setHandoverNotes('');
+    setModalError(null);
+  };
+
   // Success message toast
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
@@ -103,6 +127,27 @@ export default function TransfersPage() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    const hasOpenModal =
+      showCreateModal || selectedManifestForCourier !== null || selectedManifestForDepart !== null;
+    if (!hasOpenModal) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (showCreateModal && !creatingManifest) closeCreateModal();
+      if (selectedManifestForCourier && !assigningCourier) closeAssignModal();
+      if (selectedManifestForDepart && !departing) closeDepartModal();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [
+    showCreateModal,
+    creatingManifest,
+    selectedManifestForCourier,
+    assigningCourier,
+    selectedManifestForDepart,
+    departing,
+  ]);
+
   // Filter ready parcels
   const filteredReadyParcels = useMemo(() => {
     return readyParcels.filter((p) => {
@@ -119,6 +164,14 @@ export default function TransfersPage() {
     });
   }, [readyParcels, searchQuery, selectedDestinationBranchId]);
 
+  const matchesStatusFilter = (status: string) => {
+    if (selectedStatus === 'all') return true;
+    if (selectedStatus === 'COMPLETED') {
+      return status === 'COMPLETED' || status === 'RECEIVED';
+    }
+    return status === selectedStatus;
+  };
+
   // Outgoing vs Incoming manifests
   const outgoingManifests = useMemo(() => {
     return manifests.filter((m) => {
@@ -129,7 +182,7 @@ export default function TransfersPage() {
         m.manifestCode.toLowerCase().includes(q) ||
         m.destinationBranchName?.toLowerCase().includes(q) ||
         m.assignedCourierName?.toLowerCase().includes(q);
-      const matchesStatus = selectedStatus === 'all' || m.status === selectedStatus;
+      const matchesStatus = matchesStatusFilter(m.status);
       return isOutgoing && matchesSearch && matchesStatus;
     });
   }, [manifests, user?.branchId, searchQuery, selectedStatus]);
@@ -143,7 +196,7 @@ export default function TransfersPage() {
         m.manifestCode.toLowerCase().includes(q) ||
         m.originBranchName?.toLowerCase().includes(q) ||
         m.assignedCourierName?.toLowerCase().includes(q);
-      const matchesStatus = selectedStatus === 'all' || m.status === selectedStatus;
+      const matchesStatus = matchesStatusFilter(m.status);
       return isIncoming && matchesSearch && matchesStatus;
     });
   }, [manifests, user?.branchId, searchQuery, selectedStatus]);
@@ -159,21 +212,31 @@ export default function TransfersPage() {
     setSelectedParcelKeys(updated);
   };
 
+  const allFilteredSelected = useMemo(() => {
+    return (
+      filteredReadyParcels.length > 0 &&
+      filteredReadyParcels.every((p) => selectedParcelKeys.has(p.trackingNumber))
+    );
+  }, [filteredReadyParcels, selectedParcelKeys]);
+
   const selectAllParcels = () => {
-    if (selectedParcelKeys.size === filteredReadyParcels.length) {
-      setSelectedParcelKeys(new Set());
+    const updated = new Set(selectedParcelKeys);
+    if (allFilteredSelected) {
+      filteredReadyParcels.forEach((p) => updated.delete(p.trackingNumber));
     } else {
-      setSelectedParcelKeys(new Set(filteredReadyParcels.map((p) => p.trackingNumber)));
+      filteredReadyParcels.forEach((p) => updated.add(p.trackingNumber));
     }
+    setSelectedParcelKeys(updated);
   };
 
   // Create Manifest
   const handleCreateManifest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!createDestinationId) return;
+    if (!createDestinationId || creatingManifest) return;
 
     try {
       setCreatingManifest(true);
+      setModalError(null);
       const targetParcels = readyParcels.filter((p) =>
         selectedParcelKeys.has(p.trackingNumber)
       );
@@ -182,7 +245,7 @@ export default function TransfersPage() {
         destinationBranchId: Number(createDestinationId),
         trackingNumbers: Array.from(selectedParcelKeys),
         orderIds: targetParcels.map((p) => String(p.orderId)),
-        notes: createNotes,
+        notes: createNotes.trim(),
       };
 
       const newManifest = await dispatchApi.createTransferManifest(payload);
@@ -191,10 +254,11 @@ export default function TransfersPage() {
       setSelectedParcelKeys(new Set());
       setCreateNotes('');
       setCreateDestinationId('');
+      setModalError(null);
       setActiveTab('outgoing');
       await loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to create transfer manifest');
+      setModalError(err?.message || 'Failed to create transfer manifest');
     } finally {
       setCreatingManifest(false);
     }
@@ -203,21 +267,23 @@ export default function TransfersPage() {
   // Assign Courier
   const handleAssignCourier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedManifestForCourier || !selectedCourierId) return;
+    if (!selectedManifestForCourier || !selectedCourierId || assigningCourier) return;
 
     try {
       setAssigningCourier(true);
+      setModalError(null);
       await dispatchApi.assignTransferCourier(selectedManifestForCourier.id, {
         courierId: selectedCourierId,
-        notes: courierNotes,
+        notes: courierNotes.trim(),
       });
       showToast(`Courier assigned to manifest ${selectedManifestForCourier.manifestCode}!`);
       setSelectedManifestForCourier(null);
       setSelectedCourierId('');
       setCourierNotes('');
+      setModalError(null);
       await loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to assign courier');
+      setModalError(err?.message || 'Failed to assign courier');
     } finally {
       setAssigningCourier(false);
     }
@@ -226,22 +292,25 @@ export default function TransfersPage() {
   // Depart Manifest
   const handleDepartManifest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedManifestForDepart) return;
+    const trimmedSeal = sealNumber.trim();
+    if (!selectedManifestForDepart || !trimmedSeal || departing) return;
 
     try {
       setDeparting(true);
+      setModalError(null);
       await dispatchApi.departTransferManifest(selectedManifestForDepart.id, {
-        sealNumber,
-        handoverNotes,
+        sealNumber: trimmedSeal,
+        handoverNotes: handoverNotes.trim(),
         employeeName: user?.fullName || 'Branch Dispatcher',
       });
       showToast(`Manifest ${selectedManifestForDepart.manifestCode} dispatched in transit!`);
       setSelectedManifestForDepart(null);
       setSealNumber('');
       setHandoverNotes('');
+      setModalError(null);
       await loadData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to confirm manifest departure');
+      setModalError(err?.message || 'Failed to confirm manifest departure');
     } finally {
       setDeparting(false);
     }
@@ -268,36 +337,26 @@ export default function TransfersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="dispatcher-overview">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
-              <ArrowLeftRight className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">
-                Inter-Branch Transportation
-              </h1>
-              <p className="text-sm text-slate-500">
-                Manage line-haul transfers, manifest dispatching, driver handovers, and receiving discrepancy verification.
-              </p>
-            </div>
-          </div>
+      <header className="dispatcher-overview__header">
+        <div className="dispatcher-overview__title-group">
+          <h1 className="dispatcher-overview__title">Inter-Branch Transfers</h1>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="dispatcher-overview__actions">
           <button
+            type="button"
             onClick={loadData}
             disabled={loading}
-            className="sd-btn sd-btn--secondary"
+            className="dispatcher-overview__refresh-btn"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
+            <RefreshCw size={14} className={loading ? 'dispatcher-overview__refresh-icon--spinning' : ''} />
+            <span>{loading ? 'Refreshing…' : 'Refresh'}</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               if (selectedParcelKeys.size === 0) {
                 setActiveTab('ready-parcels');
@@ -305,14 +364,16 @@ export default function TransfersPage() {
                 setShowCreateModal(true);
               }
             }}
-            className="sd-btn sd-btn--primary"
+            className="dispatcher-btn-primary"
           >
-            <Plus className="h-4 w-4" />
-            Create Transfer Manifest
-            {selectedParcelKeys.size > 0 && ` (${selectedParcelKeys.size})`}
+            <Plus size={14} aria-hidden="true" />
+            <span>
+              Create Manifest
+              {selectedParcelKeys.size > 0 && ` (${selectedParcelKeys.size})`}
+            </span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Success Toast */}
       {successToast && (
@@ -379,31 +440,43 @@ export default function TransfersPage() {
       </div>
 
       {/* Tab Selection */}
-      <div className="sd-tabs">
+      <div className="dp-tabs" role="tablist" aria-label="Transfer operations views">
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'outgoing'}
           onClick={() => setActiveTab('outgoing')}
-          className={`sd-tab-btn ${activeTab === 'outgoing' ? 'sd-tab-btn--active' : ''}`}
+          className={`dp-tab${activeTab === 'outgoing' ? ' dp-tab--active' : ''}`}
         >
-          <Send className="h-4 w-4" />
-          Outgoing Manifests ({outgoingManifests.length})
+          <Send size={15} aria-hidden="true" />
+          <span>Outgoing Manifests</span>
+          <span className="dp-tab__count">{outgoingManifests.length}</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'incoming'}
           onClick={() => setActiveTab('incoming')}
-          className={`sd-tab-btn ${activeTab === 'incoming' ? 'sd-tab-btn--active' : ''}`}
+          className={`dp-tab${activeTab === 'incoming' ? ' dp-tab--active' : ''}`}
         >
-          <Truck className="h-4 w-4" />
-          Incoming Line-Hauls ({incomingManifests.length})
+          <Truck size={15} aria-hidden="true" />
+          <span>Incoming Line-Hauls</span>
+          <span className="dp-tab__count">{incomingManifests.length}</span>
         </button>
 
         <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ready-parcels'}
           onClick={() => setActiveTab('ready-parcels')}
-          className={`sd-tab-btn ${activeTab === 'ready-parcels' ? 'sd-tab-btn--active' : ''}`}
+          className={`dp-tab${activeTab === 'ready-parcels' ? ' dp-tab--active' : ''}`}
         >
-          <Package className="h-4 w-4" />
-          Ready for Transfer Parcels ({readyParcels.length})
+          <Package size={15} aria-hidden="true" />
+          <span>Ready Parcels</span>
+          <span className="dp-tab__count">{readyParcels.length}</span>
           {selectedParcelKeys.size > 0 && (
-            <span className="ml-1.5 px-2 py-0.5 rounded-full bg-blue-600 text-xs text-white">
+            <span className="dispatcher-status-badge dispatcher-status-badge--info">
               {selectedParcelKeys.size} selected
             </span>
           )}
@@ -636,10 +709,7 @@ export default function TransfersPage() {
               <input
                 type="checkbox"
                 id="select-all-parcels"
-                checked={
-                  filteredReadyParcels.length > 0 &&
-                  selectedParcelKeys.size === filteredReadyParcels.length
-                }
+                checked={allFilteredSelected}
                 onChange={selectAllParcels}
                 className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
@@ -751,12 +821,22 @@ export default function TransfersPage() {
                 <h3 className="text-lg font-bold text-slate-900">Create Transfer Manifest</h3>
               </div>
               <button
-                onClick={() => setShowCreateModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                type="button"
+                onClick={closeCreateModal}
+                disabled={creatingManifest}
+                aria-label="Close modal"
+                className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2" role="alert">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
 
             <form onSubmit={handleCreateManifest} className="space-y-4">
               <div>
@@ -766,7 +846,9 @@ export default function TransfersPage() {
                 <select
                   required
                   value={createDestinationId}
-                  onChange={(e) => setCreateDestinationId(Number(e.target.value))}
+                  onChange={(e) =>
+                    setCreateDestinationId(e.target.value ? Number(e.target.value) : '')
+                  }
                   className="sd-select"
                 >
                   <option value="">Select Destination Hub</option>
@@ -811,7 +893,8 @@ export default function TransfersPage() {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={closeCreateModal}
+                  disabled={creatingManifest}
                   className="sd-btn sd-btn--secondary"
                 >
                   Cancel
@@ -839,12 +922,22 @@ export default function TransfersPage() {
                 <h3 className="text-lg font-bold text-slate-900">Assign Line-Haul Driver</h3>
               </div>
               <button
-                onClick={() => setSelectedManifestForCourier(null)}
-                className="text-slate-400 hover:text-slate-600"
+                type="button"
+                onClick={closeAssignModal}
+                disabled={assigningCourier}
+                aria-label="Close modal"
+                className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2" role="alert">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
 
             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1">
               <div className="text-slate-600">
@@ -894,7 +987,8 @@ export default function TransfersPage() {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setSelectedManifestForCourier(null)}
+                  onClick={closeAssignModal}
+                  disabled={assigningCourier}
                   className="sd-btn sd-btn--secondary"
                 >
                   Cancel
@@ -922,12 +1016,22 @@ export default function TransfersPage() {
                 <h3 className="text-lg font-bold text-slate-900">Confirm Line-Haul Departure</h3>
               </div>
               <button
-                onClick={() => setSelectedManifestForDepart(null)}
-                className="text-slate-400 hover:text-slate-600"
+                type="button"
+                onClick={closeDepartModal}
+                disabled={departing}
+                aria-label="Close modal"
+                className="text-slate-400 hover:text-slate-600 disabled:opacity-50"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {modalError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2" role="alert">
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+                <span>{modalError}</span>
+              </div>
+            )}
 
             <p className="text-xs text-slate-500">
               Record security container seal and confirm driver has taken physical custody of{' '}
@@ -965,14 +1069,15 @@ export default function TransfersPage() {
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setSelectedManifestForDepart(null)}
+                  onClick={closeDepartModal}
+                  disabled={departing}
                   className="sd-btn sd-btn--secondary"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={departing || !sealNumber}
+                  disabled={departing || !sealNumber.trim()}
                   className="sd-btn sd-btn--primary"
                 >
                   {departing ? 'Dispatching...' : 'Confirm Departure'}

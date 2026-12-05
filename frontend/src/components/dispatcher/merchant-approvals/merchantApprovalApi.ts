@@ -5,13 +5,7 @@ import {
   listApprovedMerchants,
   listMerchantApplications,
   rejectMerchantApplication,
-  submitMerchantApplication,
 } from '@/api/services/organization.api';
-import type {
-  MerchantApplicationApproveRequest,
-  MerchantApplicationCreateRequest,
-  MerchantApplicationRejectRequest,
-} from '@/types/organization.types';
 import type {
   MerchantApplication,
   MerchantApprovalSummaryMetrics,
@@ -96,12 +90,6 @@ export async function getRegisteredMerchants(filters?: {
 }
 
 export {
-  submitMerchantApplication,
   approveMerchantApplication,
   rejectMerchantApplication,
-};
-export type {
-  MerchantApplicationCreateRequest,
-  MerchantApplicationApproveRequest,
-  MerchantApplicationRejectRequest,
 };

@@ -89,6 +89,38 @@ export default function BranchParcelsOverview({
     selectBranchForInspection,
   } = useBranchAdminContext();
 
+  const isGlobalAdmin = permissions.canManageAllBranches;
+  const [branchFilter, setBranchFilter] = useState<'ALL' | number>('ALL');
+  const activeBranchId: number | null = isGlobalAdmin
+    ? branchFilter === 'ALL'
+      ? null
+      : branchFilter
+    : effectiveBranchId;
+
+  const branchMap = useMemo(() => {
+    const m = new Map<number, (typeof allBranches)[number]>();
+    for (const b of allBranches) {
+      m.set(Number(b.id), b);
+    }
+    if (branch) {
+      m.set(Number(branch.id), branch);
+    }
+    return m;
+  }, [allBranches, branch]);
+
+  const formatBranchLabel = useCallback(
+    (id?: number | null, name?: string | null, code?: string | null) => {
+      if (name) return name;
+      if (id && branchMap.get(Number(id))) {
+        const b = branchMap.get(Number(id))!;
+        return `${b.name} (${b.code})`;
+      }
+      if (code) return code;
+      return id ? `Hub #${id}` : 'Hub';
+    },
+    [branchMap]
+  );
+
   const [activeFlow, setActiveFlow] = useState<'INCOMING' | 'OUTGOING'>(
     defaultFlow
   );
@@ -114,7 +146,7 @@ export default function BranchParcelsOverview({
 
   const loadParcelFlowData = useCallback(
     async (manual = false) => {
-      if (!effectiveBranchId) {
+      if (!isGlobalAdmin && !activeBranchId) {
         setIsLoading(false);
         return;
       }
@@ -135,19 +167,27 @@ export default function BranchParcelsOverview({
           jobsRes,
         ] = await Promise.allSettled([
           getCustomerOrders(),
-          dispatchApi.listTransferManifests({ branchId: effectiveBranchId }),
-          dispatchApi.listReadyForTransferParcels({
-            originBranchId: effectiveBranchId,
-          }),
-          dispatchApi.getPickupTasks({ branchId: effectiveBranchId }),
-          dispatchApi.getDeliveryJobs({ branchId: effectiveBranchId }),
+          dispatchApi.listTransferManifests(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
+          dispatchApi.listReadyForTransferParcels(
+            activeBranchId ? { originBranchId: activeBranchId } : undefined
+          ),
+          dispatchApi.getPickupTasks(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
+          dispatchApi.getDeliveryJobs(
+            activeBranchId ? { branchId: activeBranchId } : undefined
+          ),
         ]);
 
         if (ordersRes.status === 'fulfilled') {
           setOrders(
-            ordersRes.value.filter((o) =>
-              isOrderAuthorizedForBranch(o, effectiveBranchId)
-            )
+            activeBranchId
+              ? ordersRes.value.filter((o) =>
+                  isOrderAuthorizedForBranch(o, activeBranchId)
+                )
+              : ordersRes.value
           );
         } else {
           setOrders([]);
@@ -155,11 +195,13 @@ export default function BranchParcelsOverview({
 
         if (manifestsRes.status === 'fulfilled') {
           setManifests(
-            manifestsRes.value.filter(
-              (m) =>
-                Number(m.originBranchId) === Number(effectiveBranchId) ||
-                Number(m.destinationBranchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? manifestsRes.value.filter(
+                  (m) =>
+                    Number(m.originBranchId) === Number(activeBranchId) ||
+                    Number(m.destinationBranchId) === Number(activeBranchId)
+                )
+              : manifestsRes.value
           );
         } else {
           setManifests([]);
@@ -167,9 +209,11 @@ export default function BranchParcelsOverview({
 
         if (readyRes.status === 'fulfilled') {
           setReadyParcels(
-            readyRes.value.filter(
-              (r) => Number(r.originBranchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? readyRes.value.filter(
+                  (r) => Number(r.originBranchId) === Number(activeBranchId)
+                )
+              : readyRes.value
           );
         } else {
           setReadyParcels([]);
@@ -177,11 +221,13 @@ export default function BranchParcelsOverview({
 
         if (pickupsRes.status === 'fulfilled') {
           setPickupTasks(
-            pickupsRes.value.filter(
-              (p) =>
-                !p.originBranchId ||
-                Number(p.originBranchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? pickupsRes.value.filter(
+                  (p) =>
+                    !p.originBranchId ||
+                    Number(p.originBranchId) === Number(activeBranchId)
+                )
+              : pickupsRes.value
           );
         } else {
           setPickupTasks([]);
@@ -189,9 +235,11 @@ export default function BranchParcelsOverview({
 
         if (jobsRes.status === 'fulfilled') {
           setDeliveryJobs(
-            jobsRes.value.filter(
-              (j) => !j.branchId || Number(j.branchId) === Number(effectiveBranchId)
-            )
+            activeBranchId
+              ? jobsRes.value.filter(
+                  (j) => !j.branchId || Number(j.branchId) === Number(activeBranchId)
+                )
+              : jobsRes.value
           );
         } else {
           setDeliveryJobs([]);
@@ -205,7 +253,7 @@ export default function BranchParcelsOverview({
           setError(
             ordersRes.reason instanceof Error
               ? ordersRes.reason.message
-              : 'Unable to load branch parcel flow data from backend services.'
+              : 'Unable to load parcel flow data from backend services.'
           );
         }
       } finally {
@@ -213,7 +261,7 @@ export default function BranchParcelsOverview({
         setIsRefreshing(false);
       }
     },
-    [effectiveBranchId]
+    [isGlobalAdmin, activeBranchId]
   );
 
   useEffect(() => {
@@ -222,12 +270,12 @@ export default function BranchParcelsOverview({
 
   // ── Build Incoming Parcel Records (strictly existing backend statuses) ────
   const incomingRecords = useMemo<ParcelFlowRecord[]>(() => {
-    if (!effectiveBranchId) return [];
+    if (!isGlobalAdmin && !activeBranchId) return [];
     const map = new Map<string, ParcelFlowRecord>();
 
-    // 1. From Inbound Transfer Manifests (destinationBranchId === effectiveBranchId)
+    // 1. From Inbound Transfer Manifests
     for (const m of manifests) {
-      if (Number(m.destinationBranchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && Number(m.destinationBranchId) !== Number(activeBranchId)) continue;
       for (const item of m.parcels || []) {
         const isReceived =
           item.status === 'RECEIVED' ||
@@ -249,12 +297,16 @@ export default function BranchParcelsOverview({
           key: `in-manifest-${m.manifestCode}-${item.trackingNumber}`,
           orderId: item.orderId,
           trackingNumber: item.trackingNumber,
-          originBranchLabel:
-            m.originBranchName || m.originBranchCode || `Hub #${m.originBranchId}`,
-          destinationBranchLabel:
-            m.destinationBranchName ||
-            m.destinationBranchCode ||
-            `Hub #${m.destinationBranchId}`,
+          originBranchLabel: formatBranchLabel(
+            m.originBranchId,
+            m.originBranchName,
+            m.originBranchCode
+          ),
+          destinationBranchLabel: formatBranchLabel(
+            m.destinationBranchId,
+            m.destinationBranchName,
+            m.destinationBranchCode
+          ),
           backendStatus: `${item.status} (Manifest ${m.status})`,
           stageLabel,
           stageCode,
@@ -274,13 +326,16 @@ export default function BranchParcelsOverview({
     // 2. From Orders (both Origin Branch first-mile/hub intake AND Destination Branch incoming)
     for (const o of orders) {
       if (map.has(o.trackingNumber)) continue;
+      const targetBranchId =
+        activeBranchId ?? Number(o.destinationBranchId ?? o.originBranchId ?? 0);
+      if (!targetBranchId) continue;
       const classification = classifyOrderForBranchIncomingFlow(
         o,
-        effectiveBranchId
+        targetBranchId
       );
       if (!classification) continue;
 
-      const capabilities = resolveParcelModalCapabilities(o, effectiveBranchId);
+      const capabilities = resolveParcelModalCapabilities(o, targetBranchId);
       const matchedPickup = pickupTasks.find(
         (p) =>
           p.trackingNumber === o.trackingNumber ||
@@ -296,9 +351,11 @@ export default function BranchParcelsOverview({
         key: `in-order-${o.id}`,
         orderId: o.id,
         trackingNumber: o.trackingNumber,
-        originBranchLabel: o.originBranchName || `Hub #${o.originBranchId}`,
-        destinationBranchLabel:
-          o.destinationBranchName || `Hub #${o.destinationBranchId}`,
+        originBranchLabel: formatBranchLabel(o.originBranchId, o.originBranchName),
+        destinationBranchLabel: formatBranchLabel(
+          o.destinationBranchId,
+          o.destinationBranchName
+        ),
         backendStatus: o.status,
         stageLabel: classification.stageLabel,
         stageCode: classification.stageCode,
@@ -318,8 +375,9 @@ export default function BranchParcelsOverview({
     for (const p of pickupTasks) {
       if (!p.trackingNumber || map.has(p.trackingNumber)) continue;
       if (
+        activeBranchId &&
         p.originBranchId &&
-        Number(p.originBranchId) !== Number(effectiveBranchId)
+        Number(p.originBranchId) !== Number(activeBranchId)
       ) {
         continue;
       }
@@ -329,14 +387,16 @@ export default function BranchParcelsOverview({
         key: `in-pickup-${p.id}`,
         orderId: p.orderId,
         trackingNumber: p.trackingNumber,
-        originBranchLabel:
-          p.originBranchName ||
-          p.originBranchCode ||
-          `Hub #${p.originBranchId || effectiveBranchId}`,
-        destinationBranchLabel:
-          p.destinationBranchName ||
-          p.destinationBranchCode ||
-          `Hub #${p.destinationBranchId || effectiveBranchId}`,
+        originBranchLabel: formatBranchLabel(
+          p.originBranchId || activeBranchId,
+          p.originBranchName,
+          p.originBranchCode
+        ),
+        destinationBranchLabel: formatBranchLabel(
+          p.destinationBranchId || activeBranchId,
+          p.destinationBranchName,
+          p.destinationBranchCode
+        ),
         backendStatus: p.status,
         stageLabel: isReceived
           ? 'Received at Origin Branch'
@@ -361,9 +421,12 @@ export default function BranchParcelsOverview({
         key: `in-job-${job.id}`,
         orderId: job.orderId,
         trackingNumber: job.trackingNumber,
-        originBranchLabel: job.pickupCity || `Hub #${effectiveBranchId}`,
-        destinationBranchLabel:
-          job.branchName || job.branchCode || `Hub #${effectiveBranchId}`,
+        originBranchLabel: job.pickupCity || formatBranchLabel(job.branchId || activeBranchId),
+        destinationBranchLabel: formatBranchLabel(
+          job.branchId || activeBranchId,
+          job.branchName,
+          job.branchCode
+        ),
         backendStatus: job.status,
         stageLabel: 'Received by Branch',
         stageCode: 'RECEIVED_BY_BRANCH',
@@ -378,26 +441,30 @@ export default function BranchParcelsOverview({
     }
 
     return Array.from(map.values());
-  }, [effectiveBranchId, manifests, orders, pickupTasks, deliveryJobs]);
+  }, [isGlobalAdmin, activeBranchId, manifests, orders, pickupTasks, deliveryJobs, formatBranchLabel]);
 
   // ── Build Outgoing Parcel Records (strictly existing backend statuses) ────
   const outgoingRecords = useMemo<ParcelFlowRecord[]>(() => {
-    if (!effectiveBranchId) return [];
+    if (!isGlobalAdmin && !activeBranchId) return [];
     const map = new Map<string, ParcelFlowRecord>();
 
-    // 1. Parcels Ready for Inter-Branch Transfer (`GET /api/v1/dispatch/transfers/ready-parcels`)
+    // 1. Parcels Ready for Inter-Branch Transfer
     for (const r of readyParcels) {
-      if (Number(r.originBranchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && Number(r.originBranchId) !== Number(activeBranchId)) continue;
       map.set(r.trackingNumber, {
         key: `out-ready-${r.trackingNumber}`,
         orderId: r.orderId,
         trackingNumber: r.trackingNumber,
-        originBranchLabel:
-          r.originBranchName || r.originBranchCode || `Hub #${r.originBranchId}`,
-        destinationBranchLabel:
-          r.destinationBranchName ||
-          r.destinationBranchCode ||
-          `Hub #${r.destinationBranchId}`,
+        originBranchLabel: formatBranchLabel(
+          r.originBranchId,
+          r.originBranchName,
+          r.originBranchCode
+        ),
+        destinationBranchLabel: formatBranchLabel(
+          r.destinationBranchId,
+          r.destinationBranchName,
+          r.destinationBranchCode
+        ),
         backendStatus: 'AT_ORIGIN_BRANCH (READY_FOR_TRANSFER)',
         stageLabel: 'Ready for Dispatch',
         stageCode: 'READY_FOR_DISPATCH',
@@ -406,9 +473,9 @@ export default function BranchParcelsOverview({
       });
     }
 
-    // 2. Outbound Transfer Manifests (originBranchId === effectiveBranchId)
+    // 2. Outbound Transfer Manifests
     for (const m of manifests) {
-      if (Number(m.originBranchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && Number(m.originBranchId) !== Number(activeBranchId)) continue;
       for (const item of m.parcels || []) {
         const isTransferred =
           item.status === 'RECEIVED' ||
@@ -434,12 +501,16 @@ export default function BranchParcelsOverview({
           key: `out-manifest-${m.manifestCode}-${item.trackingNumber}`,
           orderId: item.orderId,
           trackingNumber: item.trackingNumber,
-          originBranchLabel:
-            m.originBranchName || m.originBranchCode || `Hub #${m.originBranchId}`,
-          destinationBranchLabel:
-            m.destinationBranchName ||
-            m.destinationBranchCode ||
-            `Hub #${m.destinationBranchId}`,
+          originBranchLabel: formatBranchLabel(
+            m.originBranchId,
+            m.originBranchName,
+            m.originBranchCode
+          ),
+          destinationBranchLabel: formatBranchLabel(
+            m.destinationBranchId,
+            m.destinationBranchName,
+            m.destinationBranchCode
+          ),
           backendStatus: `${item.status} (Manifest ${m.status})`,
           stageLabel,
           stageCode,
@@ -470,14 +541,16 @@ export default function BranchParcelsOverview({
         key: `out-pickup-${p.id}`,
         orderId: p.orderId,
         trackingNumber: p.trackingNumber,
-        originBranchLabel:
-          p.originBranchName ||
-          p.originBranchCode ||
-          `Hub #${p.originBranchId || effectiveBranchId}`,
-        destinationBranchLabel:
-          p.destinationBranchName ||
-          p.destinationBranchCode ||
-          `Hub #${p.destinationBranchId || effectiveBranchId}`,
+        originBranchLabel: formatBranchLabel(
+          p.originBranchId || activeBranchId,
+          p.originBranchName,
+          p.originBranchCode
+        ),
+        destinationBranchLabel: formatBranchLabel(
+          p.destinationBranchId || activeBranchId,
+          p.destinationBranchName,
+          p.destinationBranchCode
+        ),
         backendStatus: p.status,
         stageLabel,
         stageCode,
@@ -487,9 +560,9 @@ export default function BranchParcelsOverview({
       });
     }
 
-    // 4. Orders where originBranchId === effectiveBranchId
+    // 4. Orders
     for (const o of orders) {
-      if (Number(o.originBranchId) !== Number(effectiveBranchId)) continue;
+      if (activeBranchId && Number(o.originBranchId) !== Number(activeBranchId)) continue;
       if (map.has(o.trackingNumber)) continue;
 
       const s = (o.status || '').toUpperCase();
@@ -516,8 +589,11 @@ export default function BranchParcelsOverview({
         key: `out-order-${o.id}`,
         orderId: o.id,
         trackingNumber: o.trackingNumber,
-        originBranchLabel: `Hub #${o.originBranchId}`,
-        destinationBranchLabel: `Hub #${o.destinationBranchId}`,
+        originBranchLabel: formatBranchLabel(o.originBranchId, o.originBranchName),
+        destinationBranchLabel: formatBranchLabel(
+          o.destinationBranchId,
+          o.destinationBranchName
+        ),
         backendStatus: o.status,
         stageLabel,
         stageCode,
@@ -527,7 +603,7 @@ export default function BranchParcelsOverview({
     }
 
     return Array.from(map.values());
-  }, [effectiveBranchId, readyParcels, manifests, pickupTasks, orders]);
+  }, [isGlobalAdmin, activeBranchId, readyParcels, manifests, pickupTasks, orders, formatBranchLabel]);
 
   const incomingCounts = useMemo(() => {
     return {
@@ -591,20 +667,24 @@ export default function BranchParcelsOverview({
 
   return (
     <div className="org-page">
-      <BranchScopeBanner
-        branch={branch}
-        effectiveBranchId={effectiveBranchId}
-        permissions={permissions}
-        allBranches={allBranches}
-        onSelectBranch={selectBranchForInspection}
-        isLoading={isLoadingBranch}
-      />
+      {!isGlobalAdmin && (
+        <BranchScopeBanner
+          branch={branch}
+          effectiveBranchId={effectiveBranchId}
+          permissions={permissions}
+          allBranches={allBranches}
+          onSelectBranch={selectBranchForInspection}
+          isLoading={isLoadingBranch}
+        />
+      )}
 
       {/* Page Heading */}
       <header className="org-page-header">
         <div className="org-page-header__titles">
           <p className="org-page-header__eyebrow">
-            Branch Administration / Hub Parcel Flow
+            {isGlobalAdmin
+              ? 'Head Office / Network Parcel Flow'
+              : 'Branch Administration / Hub Parcel Flow'}
           </p>
           <h1 className="org-page-header__title">
             {activeFlow === 'INCOMING'
@@ -612,53 +692,14 @@ export default function BranchParcelsOverview({
               : 'Outgoing Parcels Overview'}
           </h1>
         </div>
-
-        <div className="org-page-header__actions">
-          <div className="inline-flex rounded-lg border border-[#E5EAF0] bg-white p-1">
-            <Link
-              href="/organization/incoming-parcels"
-              onClick={() => setActiveFlow('INCOMING')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                activeFlow === 'INCOMING'
-                  ? 'bg-[#102B50] text-white'
-                  : 'text-[#64748B] hover:text-[#111827]'
-              }`}
-            >
-              <ArrowDownToLine className="h-3.5 w-3.5" />
-              Incoming ({incomingCounts.total})
-            </Link>
-            <Link
-              href="/organization/outgoing-parcels"
-              onClick={() => setActiveFlow('OUTGOING')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                activeFlow === 'OUTGOING'
-                  ? 'bg-[#102B50] text-white'
-                  : 'text-[#64748B] hover:text-[#111827]'
-              }`}
-            >
-              <ArrowUpFromLine className="h-3.5 w-3.5" />
-              Outgoing ({outgoingCounts.total})
-            </Link>
-          </div>
-
-          <button
-            type="button"
-            className="org-btn org-btn--secondary"
-            onClick={() => loadParcelFlowData(true)}
-            disabled={isLoading || isRefreshing}
-          >
-            <RefreshCw
-              size={14}
-              className={isRefreshing ? 'org-icon--spinning' : ''}
-            />
-            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
-        </div>
       </header>
 
       {/* Stage Summary Cards */}
       {activeFlow === 'INCOMING' ? (
-        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section
+          className="grid grid-cols-1 gap-4 md:grid-cols-3"
+          aria-label="Incoming parcel stages"
+        >
           <button
             type="button"
             onClick={() =>
@@ -668,24 +709,38 @@ export default function BranchParcelsOverview({
                   : 'ARRIVING_FROM_OTHER_BRANCHES'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              incomingStage === 'ARRIVING_FROM_OTHER_BRANCHES'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                incomingStage === 'ARRIVING_FROM_OTHER_BRANCHES'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                incomingStage === 'ARRIVING_FROM_OTHER_BRANCHES'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                1. Arriving from Other Branches
-              </span>
-              <Truck className="h-4 w-4 text-[#1677E8]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  1. Arriving from Other Branches
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : incomingCounts.arriving}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--blue" aria-hidden="true">
+                <Truck size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#102B50]">
-              {isLoading ? '—' : incomingCounts.arriving}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Inter-branch linehaul manifests &amp; orders en route
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                Inter-branch linehaul manifests &amp; orders en route
+              </span>
+            </div>
           </button>
 
           <button
@@ -697,24 +752,38 @@ export default function BranchParcelsOverview({
                   : 'AWAITING_BRANCH_RECEIPT'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              incomingStage === 'AWAITING_BRANCH_RECEIPT'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                incomingStage === 'AWAITING_BRANCH_RECEIPT'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                incomingStage === 'AWAITING_BRANCH_RECEIPT'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                2. Awaiting Branch Receipt
-              </span>
-              <Clock className="h-4 w-4 text-[#D97706]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  2. Awaiting Branch Receipt
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : incomingCounts.awaitingReceipt}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--indigo" aria-hidden="true">
+                <Clock size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#D97706]">
-              {isLoading ? '—' : incomingCounts.awaitingReceipt}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Inbound parcels pending destination hub scan
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                Inbound parcels pending destination hub scan
+              </span>
+            </div>
           </button>
 
           <button
@@ -726,28 +795,45 @@ export default function BranchParcelsOverview({
                   : 'RECEIVED_BY_BRANCH'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              incomingStage === 'RECEIVED_BY_BRANCH'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                incomingStage === 'RECEIVED_BY_BRANCH'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                incomingStage === 'RECEIVED_BY_BRANCH'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                3. Received by the Branch
-              </span>
-              <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  3. Received by the Branch
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : incomingCounts.received}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--green" aria-hidden="true">
+                <CheckCircle2 size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#059669]">
-              {isLoading ? '—' : incomingCounts.received}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Confirmed at destination hub or out for delivery
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                Confirmed at destination hub or out for delivery
+              </span>
+            </div>
           </button>
-        </div>
+        </section>
       ) : (
-        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section
+          className="grid grid-cols-1 gap-4 md:grid-cols-3"
+          aria-label="Outgoing parcel stages"
+        >
           <button
             type="button"
             onClick={() =>
@@ -757,24 +843,38 @@ export default function BranchParcelsOverview({
                   : 'READY_FOR_DISPATCH'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              outgoingStage === 'READY_FOR_DISPATCH'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                outgoingStage === 'READY_FOR_DISPATCH'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                outgoingStage === 'READY_FOR_DISPATCH'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                1. Parcels Ready for Dispatch
-              </span>
-              <Package className="h-4 w-4 text-[#1677E8]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  1. Parcels Ready for Dispatch
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : outgoingCounts.readyForDispatch}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--blue" aria-hidden="true">
+                <Package size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#1677E8]">
-              {isLoading ? '—' : outgoingCounts.readyForDispatch}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              At origin branch awaiting manifest or courier pickup
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                At origin branch awaiting manifest or courier pickup
+              </span>
+            </div>
           </button>
 
           <button
@@ -786,24 +886,38 @@ export default function BranchParcelsOverview({
                   : 'HANDED_OVER_TO_TRANSPORT'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              outgoingStage === 'HANDED_OVER_TO_TRANSPORT'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                outgoingStage === 'HANDED_OVER_TO_TRANSPORT'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                outgoingStage === 'HANDED_OVER_TO_TRANSPORT'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                2. Handed Over to Transportation
-              </span>
-              <Truck className="h-4 w-4 text-[#102B50]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  2. Handed Over to Transportation
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : outgoingCounts.handedOver}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--slate" aria-hidden="true">
+                <Truck size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#102B50]">
-              {isLoading ? '—' : outgoingCounts.handedOver}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Dispatched on active transport manifests or courier routes
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                Dispatched on active transport manifests or courier routes
+              </span>
+            </div>
           </button>
 
           <button
@@ -815,26 +929,40 @@ export default function BranchParcelsOverview({
                   : 'TRANSFERRED_TO_ANOTHER_BRANCH'
               )
             }
-            className={`rounded-xl border p-5 text-left transition ${
-              outgoingStage === 'TRANSFERRED_TO_ANOTHER_BRANCH'
-                ? 'border-[#1677E8] bg-[#EAF3FF]/60 shadow-sm'
-                : 'border-[#E5EAF0] bg-white hover:border-[#CBD5E1]'
-            }`}
+            className="org-summary-card text-left transition"
+            style={{
+              width: '100%',
+              cursor: 'pointer',
+              borderColor:
+                outgoingStage === 'TRANSFERRED_TO_ANOTHER_BRANCH'
+                  ? '#2963F0'
+                  : undefined,
+              backgroundColor:
+                outgoingStage === 'TRANSFERRED_TO_ANOTHER_BRANCH'
+                  ? '#F4F8FF'
+                  : undefined,
+            }}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#64748B]">
-                3. Transferred to Another Branch
-              </span>
-              <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+            <div className="org-summary-card__top">
+              <div className="org-summary-card__info">
+                <span className="org-summary-card__title">
+                  3. Transferred to Another Branch
+                </span>
+                <div className="org-summary-card__value">
+                  {isLoading ? '—' : outgoingCounts.transferred}
+                </div>
+              </div>
+              <div className="org-summary-card__icon org-summary-card__icon--green" aria-hidden="true">
+                <CheckCircle2 size={20} strokeWidth={2.1} />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-bold text-[#059669]">
-              {isLoading ? '—' : outgoingCounts.transferred}
-            </p>
-            <p className="mt-1 text-xs text-[#64748B]">
-              Received and verified by destination branch hub
-            </p>
+            <div className="org-summary-card__bottom">
+              <span className="org-summary-card__desc">
+                Received and verified by destination branch hub
+              </span>
+            </div>
           </button>
-        </div>
+        </section>
       )}
 
       {/* Search & Stage Filter Bar */}
@@ -850,12 +978,33 @@ export default function BranchParcelsOverview({
           />
         </div>
 
+        {isGlobalAdmin && (
+          <select
+            aria-label="Filter by branch"
+            value={branchFilter}
+            onChange={(e) =>
+              setBranchFilter(
+                e.target.value === 'ALL' ? 'ALL' : Number(e.target.value)
+              )
+            }
+            className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#1677E8] focus:outline-none"
+          >
+            <option value="ALL">All Branches</option>
+            {allBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.code})
+              </option>
+            ))}
+          </select>
+        )}
+
         <button
           type="button"
           onClick={() => {
             setIncomingStage('ALL');
             setOutgoingStage('ALL');
             setSearchQuery('');
+            setBranchFilter('ALL');
           }}
           className="rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#111827] hover:bg-[#E5EAF0]"
         >
@@ -888,7 +1037,7 @@ export default function BranchParcelsOverview({
             </h3>
             <p className="org-state-box__desc">
               No parcels matched the selected {activeFlow.toLowerCase()} operational
-              stage for Branch #{effectiveBranchId}.
+              stage.
             </p>
           </div>
         ) : (
@@ -973,7 +1122,6 @@ export default function BranchParcelsOverview({
                         onClick={() => setSelectedModalRecord(rec)}
                         className="org-action-btn"
                       >
-                        <Truck size={14} />
                         <span>{rec.actionLabel || 'Manage Order'}</span>
                       </button>
                     </td>

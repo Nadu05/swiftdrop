@@ -174,8 +174,8 @@ export default function UnassignedDeliveryTable({
               aria-label="Filter deliveries by date"
             >
               <option value="ALL">All Dates</option>
-              <option value="TODAY">Today (Nov 10)</option>
-              <option value="YESTERDAY">Yesterday (Nov 09)</option>
+              <option value="TODAY">Today</option>
+              <option value="YESTERDAY">Yesterday</option>
               <option value="OLDER">Older Orders</option>
             </select>
           </div>

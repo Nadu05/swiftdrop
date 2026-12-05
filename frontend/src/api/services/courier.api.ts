@@ -81,6 +81,8 @@ export function mapDeliveryJobDtoToCourierJob(dto: DeliveryJobDto): CourierJob {
     assignmentId: assignmentKey,
     jobCode: dto.jobCode,
     taskType: isPickup ? 'PICKUP' : 'DELIVERY',
+    batchId: dto.batchId,
+    batchCode: dto.batchCode,
     orderId: String(dto.orderId ?? ''),
     trackingNumber: dto.trackingNumber || '',
     status: normalizeJobStatus(dto.status),

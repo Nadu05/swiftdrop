@@ -5,18 +5,21 @@ import { usePathname } from 'next/navigation';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
+import { useDispatcherNotifications } from '@/hooks/api/use-dispatcher-notifications';
 import {
   ArrowLeftRight,
+  Bell,
   Bike,
-  Box,
   ChartColumn,
   ClipboardList,
   History,
   LayoutDashboard,
   LogOut,
   PackageSearch,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
-  Store,
   Truck,
   UserCog,
   X,
@@ -51,6 +54,7 @@ export const DISPATCHER_NAV_SECTIONS: readonly NavSection[] = [
       { label: 'Active Deliveries', href: '/dispatcher/active-deliveries', icon: Truck },
       { label: 'Inter-Branch Transfers', href: '/dispatcher/transfers', icon: ArrowLeftRight },
       { label: 'Delivery History', href: '/dispatcher/delivery-history', icon: History },
+      { label: 'Notifications', href: '/dispatcher/notifications', icon: Bell },
     ],
   },
   {
@@ -110,6 +114,10 @@ export interface DispatcherSidebarProps {
   id: string;
   /** Whether the drawer is open (mobile / tablet only). */
   isOpen: boolean;
+  /** Whether the desktop sidebar is collapsed into icon-only rail mode. */
+  isCollapsed?: boolean;
+  /** Toggle desktop icon-rail mode. */
+  onToggleCollapse?: () => void;
   /** Dismiss the drawer (close button, overlay click). */
   onClose: () => void;
   /** Called when a navigation link is clicked. */
@@ -118,19 +126,22 @@ export interface DispatcherSidebarProps {
   onLogout: () => void;
 }
 
-function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: DispatcherSidebarProps) {
+function DispatcherSidebar({
+  id,
+  isOpen,
+  isCollapsed = false,
+  onToggleCollapse,
+  onClose,
+  onNavigate,
+  onLogout,
+}: DispatcherSidebarProps) {
   const pathname = usePathname();
   const activeHref = useMemo(() => getActiveHref(pathname), [pathname]);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const user = useAuthStore((s) => s.user);
+  const { unreadCount } = useDispatcherNotifications();
   const displayName = user?.fullName || 'Dispatch Operations';
   const displayRole = user?.roles?.join(', ') || 'DISPATCHER';
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('') || 'DP';
 
   // Move focus into the drawer when it opens so keyboard users land inside it.
   useEffect(() => {
@@ -141,16 +152,26 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
 
   const renderLink = ({ label, href, icon: Icon }: NavItem) => {
     const isActive = href === activeHref;
+    const isNotifications = href === '/dispatcher/notifications';
+    const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
     return (
       <Link
         href={href}
         className={`dispatcher-sidebar__link${isActive ? ' dispatcher-sidebar__link--active' : ''}`}
         aria-current={isActive ? 'page' : undefined}
-        title={label}
+        title={isNotifications && unreadCount > 0 ? `${label} (${unreadCount} unread)` : label}
         onClick={onNavigate}
       >
-        <Icon className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
+        <Icon className="dispatcher-sidebar__icon" size={17} aria-hidden="true" />
         <span className="dispatcher-sidebar__label">{label}</span>
+        {isNotifications && unreadCount > 0 && (
+          <span
+            className="dispatcher-sidebar__badge"
+            aria-label={`${unreadCount} unread notifications`}
+          >
+            {badgeLabel}
+          </span>
+        )}
       </Link>
     );
   };
@@ -172,37 +193,32 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
           <Link
             href="/dispatcher/dashboard"
             className="dispatcher-sidebar__brand"
-            aria-label="SwiftDrop Dispatch Management – go to overview"
+            aria-label="SwiftDrop Dispatch Portal – go to overview"
             onClick={onNavigate}
           >
-            <span
-              className="dispatcher-sidebar__logo"
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%)',
-                boxShadow: '0 0 16px rgba(59, 130, 246, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              aria-hidden="true"
-            >
-              <Box size={20} color="#ffffff" strokeWidth={2.4} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
-              <span className="dispatcher-sidebar__brand-name">
-                Swift<span style={{ color: '#38bdf8' }}>Drop</span>
-              </span>
-              <span
-                className="dispatcher-sidebar__brand-subtitle"
-                style={{ color: '#38bdf8', fontWeight: 700 }}
-              >
-                DISPATCH PORTAL
-              </span>
+              <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
+              <span className="dispatcher-sidebar__brand-subtitle">DISPATCH PORTAL</span>
             </span>
           </Link>
+
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="dispatcher-sidebar__collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isCollapsed}
+              title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isCollapsed ? (
+                <PanelLeftOpen size={16} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={16} aria-hidden="true" />
+              )}
+            </button>
+          )}
 
           <button
             ref={closeButtonRef}
@@ -211,7 +227,7 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
             onClick={onClose}
             aria-label="Close navigation menu"
           >
-            <X size={20} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -242,22 +258,13 @@ function DispatcherSidebar({ id, isOpen, onClose, onNavigate, onLogout }: Dispat
                 className="dispatcher-sidebar__link dispatcher-sidebar__link--logout"
                 onClick={onLogout}
                 title="Logout"
+                aria-label="Logout"
               >
-                <LogOut className="dispatcher-sidebar__icon" size={18} aria-hidden="true" />
+                <LogOut className="dispatcher-sidebar__icon" size={17} aria-hidden="true" />
                 <span className="dispatcher-sidebar__label">Logout</span>
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__profile">
-            <div className="dispatcher-sidebar__profile-avatar" aria-hidden="true">
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">{displayName}</span>
-              <span className="dispatcher-sidebar__profile-role">{displayRole}</span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

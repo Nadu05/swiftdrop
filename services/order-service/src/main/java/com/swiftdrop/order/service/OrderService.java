@@ -7,10 +7,12 @@ import com.swiftdrop.order.entity.enums.*;
 import com.swiftdrop.order.exception.PaymentVerificationException;
 import com.swiftdrop.order.exception.ResourceNotFoundException;
 import com.swiftdrop.order.repository.DeliveryOrderRepository;
+import com.swiftdrop.order.repository.MerchantOrderBatchRepository;
 import com.swiftdrop.order.repository.PricingQuoteRepository;
 import com.swiftdrop.order.security.OrderUserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,8 +22,11 @@ import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.time.Year;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -39,6 +44,7 @@ public class OrderService {
     private final OrderLifecycleService lifecycleService;
     private final PaymentVerificationPort paymentVerificationPort;
     private final OrderEventPublisher eventPublisher;
+    private final MerchantOrderBatchRepository batchRepository;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(
@@ -51,6 +57,32 @@ public class OrderService {
             OrderLifecycleService lifecycleService,
             PaymentVerificationPort paymentVerificationPort,
             OrderEventPublisher eventPublisher) {
+        this(
+                orderRepository,
+                quoteRepository,
+                organizationServiceClient,
+                pricingEngineService,
+                trackingNumberGenerator,
+                coordinateResolver,
+                lifecycleService,
+                paymentVerificationPort,
+                eventPublisher,
+                null
+        );
+    }
+
+    @Autowired
+    public OrderService(
+            DeliveryOrderRepository orderRepository,
+            PricingQuoteRepository quoteRepository,
+            OrganizationServiceClient organizationServiceClient,
+            PricingEngineService pricingEngineService,
+            TrackingNumberGenerator trackingNumberGenerator,
+            AddressCoordinateResolver coordinateResolver,
+            OrderLifecycleService lifecycleService,
+            PaymentVerificationPort paymentVerificationPort,
+            OrderEventPublisher eventPublisher,
+            @Autowired(required = false) MerchantOrderBatchRepository batchRepository) {
         this.orderRepository = orderRepository;
         this.quoteRepository = quoteRepository;
         this.organizationServiceClient = organizationServiceClient;
@@ -60,6 +92,7 @@ public class OrderService {
         this.lifecycleService = lifecycleService;
         this.paymentVerificationPort = paymentVerificationPort;
         this.eventPublisher = eventPublisher;
+        this.batchRepository = batchRepository;
     }
 
     public OrderQuoteResponse generateQuote(OrderQuoteRequest request) {
@@ -212,6 +245,19 @@ public class OrderService {
                     order.setMerchantOrganizationId(requestedOrg);
                 } else {
                     order.setMerchantOrganizationId(principalOrg);
+                }
+                if (!principal.isGlobalAdmin()) {
+                    MerchantApprovalStatusDto approval =
+                            organizationServiceClient.checkMerchantApproval(order.getMerchantOrganizationId());
+                    if (approval == null || !approval.isApproved()) {
+                        String statusLabel = approval != null && approval.getStatus() != null
+                                ? approval.getStatus()
+                                : "UNKNOWN";
+                        throw new AccessDeniedException(
+                                "Merchant organization '" + order.getMerchantOrganizationId()
+                                        + "' is not approved to create delivery orders (status: " + statusLabel + ")"
+                        );
+                    }
                 }
             } else if (request.getMerchantOrganizationId() != null && !request.getMerchantOrganizationId().isBlank()) {
                 throw new AccessDeniedException(
@@ -382,6 +428,556 @@ public class OrderService {
         DeliveryOrderResponse response = toOrderResponse(saved);
         response.setMessage("Delivery order created successfully.");
         return response;
+    }
+
+    // =========================================================================
+    // MERCHANT BULK ORDERS (SINGLE-COURIER BATCH PICKUP)
+    // =========================================================================
+
+    @Transactional(readOnly = true)
+    public BulkOrderQuoteResponse generateBulkQuote(CreateBulkOrderRequest request) {
+        if (request == null || request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalArgumentException("At least one item is required to calculate a bulk quote");
+        }
+        if (request.getItems().size() > 50) {
+            throw new IllegalArgumentException("Bulk quote supports a maximum of 50 orders per batch");
+        }
+
+        AddressCoordinateResolver.Coordinates pickupCoords = coordinateResolver.resolveCoordinates(
+                request.getPickupLatitude(),
+                request.getPickupLongitude(),
+                request.getPickupAddress(),
+                false
+        );
+
+        BulkOrderQuoteResponse response = new BulkOrderQuoteResponse();
+        response.setTotalItems(request.getItems().size());
+        Map<String, RouteBranchResolutionDto> routeCache = new HashMap<>();
+
+        BigDecimal totalWeight = BigDecimal.ZERO;
+        BigDecimal totalFee = BigDecimal.ZERO;
+        BigDecimal totalCod = BigDecimal.ZERO;
+        int validCount = 0;
+        int invalidCount = 0;
+        String currency = "LKR";
+
+        for (int i = 0; i < request.getItems().size(); i++) {
+            BulkOrderItemRequest item = request.getItems().get(i);
+            try {
+                AddressCoordinateResolver.Coordinates destCoords = coordinateResolver.resolveCoordinates(
+                        item.getDestinationLatitude(),
+                        item.getDestinationLongitude(),
+                        item.getDropoffAddress(),
+                        true
+                );
+
+                String cacheKey = request.getPickupPostalCode().trim() + "->" + item.getDropoffPostalCode().trim();
+                RouteBranchResolutionDto routeResolution = routeCache.get(cacheKey);
+                if (routeResolution == null) {
+                    routeResolution = organizationServiceClient.resolveRoute(
+                            request.getPickupPostalCode().trim(),
+                            item.getDropoffPostalCode().trim()
+                    );
+                    routeCache.put(cacheKey, routeResolution);
+                }
+
+                if (response.getOriginBranch() == null && routeResolution.getOriginBranch() != null) {
+                    response.setOriginBranch(routeResolution.getOriginBranch());
+                }
+
+                double effectiveDistanceKm = computeEffectiveRouteDistanceKm(
+                        pickupCoords,
+                        destCoords,
+                        routeResolution
+                );
+
+                ParcelSize parcelSize = ParcelSize.fromValue(item.getParcelSize());
+                PricingEngineService.PricingCalculationResult pricing = pricingEngineService.calculatePrice(
+                        effectiveDistanceKm,
+                        item.getWeightKg(),
+                        parcelSize
+                );
+
+                OrderQuoteResponse itemQuote = new OrderQuoteResponse();
+                itemQuote.setQuoteReference("BQT-" + Year.now().getValue() + "-" + (10000 + random.nextInt(90000)));
+                itemQuote.setEstimatedFee(pricing.totalFee());
+                itemQuote.setCurrency(pricing.currency());
+                itemQuote.setEstimatedDistanceKm(pricing.distanceKm());
+                itemQuote.setProvisionalPricing(true);
+                itemQuote.setOriginBranch(routeResolution.getOriginBranch());
+                itemQuote.setDestinationBranch(routeResolution.getDestinationBranch());
+                itemQuote.setSameBranch(routeResolution.isSameBranch());
+                itemQuote.setBreakdown(new OrderQuoteResponse.BreakdownDto(
+                        pricing.baseFee(),
+                        pricing.distanceFee(),
+                        pricing.weightFee(),
+                        pricing.sizeSurcharge()
+                ));
+                itemQuote.setExpiresAt(LocalDateTime.now().plusMinutes(30).toString());
+
+                response.getItems().add(new BulkOrderQuoteResponse.BulkOrderQuoteItemDto(i, true, null, itemQuote));
+                validCount++;
+                totalWeight = totalWeight.add(item.getWeightKg());
+                totalFee = totalFee.add(pricing.totalFee());
+                currency = pricing.currency();
+                PaymentMethod pm = parsePaymentMethod(item.getPaymentMethod());
+                if (pm == PaymentMethod.COD && item.getCodAmount() != null) {
+                    totalCod = totalCod.add(item.getCodAmount());
+                }
+            } catch (RuntimeException ex) {
+                invalidCount++;
+                response.getItems().add(new BulkOrderQuoteResponse.BulkOrderQuoteItemDto(i, false, ex.getMessage(), null));
+            }
+        }
+
+        response.setValidItems(validCount);
+        response.setInvalidItems(invalidCount);
+        response.setTotalWeightKg(totalWeight.setScale(2, RoundingMode.HALF_UP));
+        response.setTotalDeliveryFee(totalFee.setScale(2, RoundingMode.HALF_UP));
+        response.setTotalCodAmount(totalCod.setScale(2, RoundingMode.HALF_UP));
+        response.setCurrency(currency);
+        response.setRecommendedVehicle(resolveRecommendedVehicle(response.getTotalWeightKg()));
+        return response;
+    }
+
+    public BulkOrderResponse createBulkOrders(CreateBulkOrderRequest request, OrderUserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication is required to create merchant bulk orders");
+        }
+        if (!principal.isGlobalAdmin() && !principal.hasRole("MERCHANT")) {
+            throw new AccessDeniedException("Only authenticated MERCHANT or ADMIN users may submit bulk delivery batches");
+        }
+        if (!principal.isGlobalAdmin() && !principal.hasScope("merchant:orders:write")) {
+            throw new AccessDeniedException("OAuth token is missing required scope: merchant:orders:write");
+        }
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new IllegalArgumentException("At least one customer delivery order is required in a bulk batch");
+        }
+        if (request.getItems().size() > 50) {
+            throw new IllegalArgumentException("A bulk batch can contain at most 50 orders");
+        }
+
+        String principalOrg = principal.organizationId() != null && !principal.organizationId().isBlank()
+                ? principal.organizationId().trim()
+                : principal.userId();
+        String merchantOrgId;
+        if (request.getMerchantOrganizationId() != null && !request.getMerchantOrganizationId().isBlank()) {
+            String requestedOrg = request.getMerchantOrganizationId().trim();
+            if (!principal.isGlobalAdmin()
+                    && !requestedOrg.equalsIgnoreCase(principalOrg)
+                    && !requestedOrg.equalsIgnoreCase(principal.userId())) {
+                throw new AccessDeniedException("Merchant cannot create bulk orders on behalf of another organization");
+            }
+            merchantOrgId = requestedOrg;
+        } else {
+            merchantOrgId = principalOrg;
+        }
+
+        if (!principal.isGlobalAdmin()) {
+            MerchantApprovalStatusDto approval = organizationServiceClient.checkMerchantApproval(merchantOrgId);
+            if (approval == null || !approval.isApproved()) {
+                String statusLabel = approval != null && approval.getStatus() != null
+                        ? approval.getStatus()
+                        : "UNKNOWN";
+                throw new AccessDeniedException(
+                        "Merchant organization '" + merchantOrgId
+                                + "' is not approved to create delivery orders (status: " + statusLabel + ")"
+                );
+            }
+        }
+
+        AddressCoordinateResolver.Coordinates pickupCoords = coordinateResolver.resolveCoordinates(
+                request.getPickupLatitude(),
+                request.getPickupLongitude(),
+                request.getPickupAddress(),
+                false
+        );
+        PickupMethod pickupMethod = parsePickupMethod(request.getPickupMethod());
+        String actorId = principal.userId();
+        String actorRole = !principal.roles().isEmpty() ? principal.roles().get(0) : OrderSourceType.MERCHANT.name();
+
+        String batchCode = generateUniqueBatchCode();
+        Map<String, RouteBranchResolutionDto> routeCache = new HashMap<>();
+
+        List<DeliveryOrder> preparedOrders = new ArrayList<>();
+        BigDecimal totalWeight = BigDecimal.ZERO;
+        BigDecimal totalDeliveryFee = BigDecimal.ZERO;
+        BigDecimal totalCodAmount = BigDecimal.ZERO;
+        String currency = "LKR";
+        BranchResolutionInfoDto originBranch = null;
+
+        for (int i = 0; i < request.getItems().size(); i++) {
+            BulkOrderItemRequest item = request.getItems().get(i);
+            AddressCoordinateResolver.Coordinates destCoords = coordinateResolver.resolveCoordinates(
+                    item.getDestinationLatitude(),
+                    item.getDestinationLongitude(),
+                    item.getDropoffAddress(),
+                    true
+            );
+
+            String cacheKey = request.getPickupPostalCode().trim() + "->" + item.getDropoffPostalCode().trim();
+            RouteBranchResolutionDto routeResolution = routeCache.get(cacheKey);
+            if (routeResolution == null) {
+                routeResolution = organizationServiceClient.resolveRoute(
+                        request.getPickupPostalCode().trim(),
+                        item.getDropoffPostalCode().trim()
+                );
+                routeCache.put(cacheKey, routeResolution);
+            }
+
+            if (originBranch == null) {
+                originBranch = routeResolution.getOriginBranch();
+            }
+
+            double effectiveDistanceKm = computeEffectiveRouteDistanceKm(
+                    pickupCoords,
+                    destCoords,
+                    routeResolution
+            );
+
+            ParcelSize parcelSize = ParcelSize.fromValue(item.getParcelSize());
+            PricingEngineService.PricingCalculationResult pricing = pricingEngineService.calculatePrice(
+                    effectiveDistanceKm,
+                    item.getWeightKg(),
+                    parcelSize
+            );
+            PaymentMethod paymentMethod = parsePaymentMethod(item.getPaymentMethod());
+            BigDecimal codAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            if (paymentMethod == PaymentMethod.COD && item.getCodAmount() != null) {
+                codAmount = item.getCodAmount().setScale(2, RoundingMode.HALF_UP);
+            }
+
+            DeliveryOrder order = new DeliveryOrder();
+            order.setTrackingNumber(trackingNumberGenerator.generateUniqueTrackingNumber());
+            order.setOrderSourceType(OrderSourceType.MERCHANT);
+            order.setCustomerUserId(principal.userId());
+            order.setCustomerEmail(principal.email());
+            order.setMerchantOrganizationId(merchantOrgId);
+            order.setBatchCode(batchCode);
+            order.setPickupMethod(pickupMethod);
+
+            DeliveryAddress pickupDetails = new DeliveryAddress(
+                    request.getPickupAddress().trim(),
+                    request.getPickupCity() != null && !request.getPickupCity().isBlank()
+                            ? request.getPickupCity().trim()
+                            : extractCityHint(request.getPickupAddress()),
+                    request.getPickupPostalCode().trim(),
+                    pickupCoords.latitude(),
+                    pickupCoords.longitude(),
+                    request.getPickupContactName().trim(),
+                    request.getPickupContactPhone().trim(),
+                    request.getPickupContactEmail()
+            );
+            order.setPickupDetails(pickupDetails);
+
+            DeliveryAddress dropoffDetails = new DeliveryAddress(
+                    item.getDropoffAddress().trim(),
+                    item.getDropoffCity() != null && !item.getDropoffCity().isBlank()
+                            ? item.getDropoffCity().trim()
+                            : extractCityHint(item.getDropoffAddress()),
+                    item.getDropoffPostalCode().trim(),
+                    destCoords.latitude(),
+                    destCoords.longitude(),
+                    item.getDropoffContactName().trim(),
+                    item.getDropoffContactPhone().trim(),
+                    item.getDropoffContactEmail()
+            );
+            order.setDropoffDetails(dropoffDetails);
+
+            order.setOriginBranchId(routeResolution.getOriginBranch().getBranchId());
+            order.setOriginBranchCode(routeResolution.getOriginBranch().getBranchCode());
+            order.setOriginBranchName(routeResolution.getOriginBranch().getBranchName());
+            order.setDestinationBranchId(routeResolution.getDestinationBranch().getBranchId());
+            order.setDestinationBranchCode(routeResolution.getDestinationBranch().getBranchCode());
+            order.setDestinationBranchName(routeResolution.getDestinationBranch().getBranchName());
+            order.setSameBranch(routeResolution.isSameBranch());
+            order.setDistanceKm(pricing.distanceKm());
+
+            order.setBaseFee(pricing.baseFee());
+            order.setDistanceFee(pricing.distanceFee());
+            order.setWeightFee(pricing.weightFee());
+            order.setSizeSurcharge(pricing.sizeSurcharge());
+            order.setDeliveryFee(pricing.totalFee());
+            order.setCurrency(pricing.currency());
+            order.setPaymentMethod(paymentMethod);
+            order.setCodAmount(codAmount);
+            order.setDeliveryInstructions(item.getDeliveryInstructions());
+
+            Parcel parcel = new Parcel();
+            parcel.setDescription(item.getParcelDescription().trim());
+            parcel.setParcelSize(parcelSize);
+            parcel.setWeightKg(item.getWeightKg().setScale(2, RoundingMode.HALF_UP));
+            parcel.setFragile(Boolean.TRUE.equals(item.getFragile()));
+            parcel.setDeclaredValue(item.getDeclaredValue());
+            order.attachParcel(parcel);
+
+            PaymentReference paymentRef = new PaymentReference();
+            paymentRef.setPaymentMethod(paymentMethod);
+            paymentRef.setDeliveryFeeAmount(pricing.totalFee());
+            paymentRef.setCodCollectionAmount(codAmount);
+            paymentRef.setCurrency(pricing.currency());
+
+            if (paymentMethod == PaymentMethod.COD) {
+                order.setPaymentStatus(PaymentStatus.COD_PENDING_COLLECTION);
+                order.setStatus(OrderLifecycleStatus.CREATED);
+
+                paymentRef.setPaymentStatus(PaymentStatus.COD_PENDING_COLLECTION);
+                paymentRef.setGatewayProvider("CASH_ON_DELIVERY");
+                paymentRef.setVerified(false);
+                paymentRef.setNotes("Bulk COD order (" + batchCode + "): delivery fee and COD amount to be collected upon delivery");
+                order.addPaymentReference(paymentRef);
+
+                TrackingEvent createdEvent = new TrackingEvent();
+                createdEvent.setStatus(OrderLifecycleStatus.CREATED);
+                createdEvent.setLocation(order.getOriginBranchName());
+                createdEvent.setDescription("Bulk delivery order created in batch " + batchCode + " and assigned to " + order.getOriginBranchName());
+                createdEvent.setActorId(actorId);
+                createdEvent.setActorRole(actorRole);
+                order.addTrackingEvent(createdEvent);
+
+                lifecycleService.validateAndTransition(
+                        order,
+                        OrderLifecycleStatus.CONFIRMED,
+                        null,
+                        actorId,
+                        actorRole
+                );
+            } else if (item.getPaymentConfirmationToken() != null && !item.getPaymentConfirmationToken().isBlank()) {
+                PaymentVerificationPort.VerificationResult verification =
+                        paymentVerificationPort.verifyPrepaidTransaction(
+                                item.getPaymentConfirmationToken(),
+                                pricing.totalFee(),
+                                pricing.currency()
+                        );
+                if (!verification.verified()) {
+                    throw new PaymentVerificationException("Order #" + (i + 1) + ": " + verification.message());
+                }
+                order.setPaymentStatus(PaymentStatus.PAID);
+                order.setStatus(OrderLifecycleStatus.CREATED);
+
+                paymentRef.setPaymentStatus(PaymentStatus.PAID);
+                paymentRef.setGatewayProvider(verification.gatewayProvider());
+                paymentRef.setExternalTransactionRef(verification.externalTransactionRef());
+                paymentRef.setVerified(true);
+                paymentRef.setVerifiedAt(LocalDateTime.now());
+                paymentRef.setNotes(verification.message());
+                order.addPaymentReference(paymentRef);
+
+                TrackingEvent createdEvent = new TrackingEvent();
+                createdEvent.setStatus(OrderLifecycleStatus.CREATED);
+                createdEvent.setLocation(order.getOriginBranchName());
+                createdEvent.setDescription("Bulk delivery order created in batch " + batchCode + " and assigned to " + order.getOriginBranchName());
+                createdEvent.setActorId(actorId);
+                createdEvent.setActorRole(actorRole);
+                order.addTrackingEvent(createdEvent);
+
+                lifecycleService.validateAndTransition(
+                        order,
+                        OrderLifecycleStatus.CONFIRMED,
+                        null,
+                        actorId,
+                        actorRole
+                );
+            } else {
+                order.setPaymentStatus(PaymentStatus.PENDING_PAYMENT);
+                order.setStatus(OrderLifecycleStatus.CREATED);
+
+                paymentRef.setPaymentStatus(PaymentStatus.PENDING_PAYMENT);
+                paymentRef.setGatewayProvider("PROVISIONAL_PAYMENT_GATEWAY");
+                paymentRef.setVerified(false);
+                paymentRef.setNotes("Bulk PREPAID order (" + batchCode + "): awaiting verified prepaid transaction confirmation");
+                order.addPaymentReference(paymentRef);
+
+                TrackingEvent createdEvent = new TrackingEvent();
+                createdEvent.setStatus(OrderLifecycleStatus.CREATED);
+                createdEvent.setLocation(order.getOriginBranchName());
+                createdEvent.setDescription("Bulk delivery order created in batch " + batchCode + " (awaiting prepaid payment confirmation)");
+                createdEvent.setActorId(actorId);
+                createdEvent.setActorRole(actorRole);
+                order.addTrackingEvent(createdEvent);
+            }
+
+            preparedOrders.add(order);
+            totalWeight = totalWeight.add(parcel.getWeightKg());
+            totalDeliveryFee = totalDeliveryFee.add(pricing.totalFee());
+            totalCodAmount = totalCodAmount.add(codAmount);
+            currency = pricing.currency();
+        }
+
+        MerchantOrderBatch batch = new MerchantOrderBatch();
+        batch.setBatchCode(batchCode);
+        batch.setMerchantOrganizationId(merchantOrgId);
+        batch.setCreatedByUserId(principal.userId());
+        batch.setCreatedByEmail(principal.email());
+        batch.setBatchLabel(request.getBatchLabel() != null && !request.getBatchLabel().isBlank()
+                ? request.getBatchLabel().trim()
+                : "Merchant Bulk Dispatch (" + preparedOrders.size() + " parcels)");
+        batch.setPickupMethod(pickupMethod);
+        batch.setPickupAddress(request.getPickupAddress().trim());
+        batch.setPickupCity(request.getPickupCity() != null && !request.getPickupCity().isBlank()
+                ? request.getPickupCity().trim()
+                : extractCityHint(request.getPickupAddress()));
+        batch.setPickupPostalCode(request.getPickupPostalCode().trim());
+        batch.setPickupContactName(request.getPickupContactName().trim());
+        batch.setPickupContactPhone(request.getPickupContactPhone().trim());
+        batch.setPickupContactEmail(request.getPickupContactEmail());
+        batch.setOriginBranchId(originBranch.getBranchId());
+        batch.setOriginBranchCode(originBranch.getBranchCode());
+        batch.setOriginBranchName(originBranch.getBranchName());
+        batch.setTotalOrders(preparedOrders.size());
+        batch.setTotalWeightKg(totalWeight.setScale(2, RoundingMode.HALF_UP));
+        batch.setTotalDeliveryFee(totalDeliveryFee.setScale(2, RoundingMode.HALF_UP));
+        batch.setTotalCodAmount(totalCodAmount.setScale(2, RoundingMode.HALF_UP));
+        batch.setCurrency(currency);
+        batch.setNotes(request.getNotes() != null && !request.getNotes().isBlank() ? request.getNotes().trim() : null);
+
+        MerchantOrderBatch savedBatch = batchRepository != null ? batchRepository.save(batch) : batch;
+
+        List<DeliveryOrderResponse> orderResponses = new ArrayList<>();
+        int confirmedCount = 0;
+        int pendingPaymentCount = 0;
+
+        for (DeliveryOrder order : preparedOrders) {
+            order.setBatchId(savedBatch.getId());
+            order.setBatchCode(savedBatch.getBatchCode());
+            DeliveryOrder savedOrder = orderRepository.save(order);
+            eventPublisher.publishOrderCreated(savedOrder);
+            if (savedOrder.getStatus() == OrderLifecycleStatus.CONFIRMED) {
+                eventPublisher.publishOrderConfirmed(savedOrder);
+                confirmedCount++;
+            } else {
+                pendingPaymentCount++;
+            }
+            orderResponses.add(toOrderResponse(savedOrder));
+        }
+
+        BulkOrderResponse response = toBulkOrderResponse(savedBatch, orderResponses);
+        response.setConfirmedOrders(confirmedCount);
+        response.setPendingPaymentOrders(pendingPaymentCount);
+        response.setMessage("Bulk batch " + savedBatch.getBatchCode() + " created with " + orderResponses.size() + " delivery orders.");
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<BulkOrderResponse> listMerchantBatches(OrderUserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication is required to list merchant batches");
+        }
+        if (batchRepository == null) {
+            return List.of();
+        }
+        List<MerchantOrderBatch> batches;
+        if (principal.isGlobalAdmin()) {
+            batches = batchRepository.findAllByOrderByCreatedAtDesc();
+        } else if (principal.hasRole("MERCHANT")) {
+            String orgId = principal.organizationId() != null && !principal.organizationId().isBlank()
+                    ? principal.organizationId().trim()
+                    : principal.userId();
+            batches = batchRepository.findByMerchantOrganizationIdOrderByCreatedAtDesc(orgId);
+            if (batches.isEmpty() && principal.userId() != null) {
+                batches = batchRepository.findByCreatedByUserIdOrderByCreatedAtDesc(principal.userId());
+            }
+        } else {
+            throw new AccessDeniedException("Only MERCHANT or ADMIN users may list merchant order batches");
+        }
+
+        return batches.stream()
+                .map(b -> {
+                    List<DeliveryOrderResponse> orders = orderRepository
+                            .findByBatchCodeIgnoreCaseOrderByIdAsc(b.getBatchCode())
+                            .stream()
+                            .map(this::toOrderResponse)
+                            .toList();
+                    return toBulkOrderResponse(b, orders);
+                })
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public BulkOrderResponse getMerchantBatch(String batchCode, OrderUserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Authentication is required to view merchant batch details");
+        }
+        if (batchRepository == null) {
+            throw new ResourceNotFoundException("Bulk batch not found: " + batchCode);
+        }
+        MerchantOrderBatch batch = batchRepository.findByBatchCodeIgnoreCase(batchCode.trim())
+                .orElseThrow(() -> new ResourceNotFoundException("Bulk batch not found: " + batchCode));
+
+        if (!principal.isGlobalAdmin()) {
+            boolean matchesOrg = principal.organizationId() != null
+                    && principal.organizationId().equalsIgnoreCase(batch.getMerchantOrganizationId());
+            boolean matchesUser = principal.userId() != null
+                    && (principal.userId().equalsIgnoreCase(batch.getCreatedByUserId())
+                    || principal.userId().equalsIgnoreCase(batch.getMerchantOrganizationId()));
+            boolean isDispatcherForBranch = (principal.hasRole("DISPATCHER") || principal.hasRole("BRANCH_ADMIN") || principal.hasRole("BRANCH_STAFF"))
+                    && principal.branchId() != null
+                    && principal.branchId().equals(batch.getOriginBranchId());
+            if (!matchesOrg && !matchesUser && !isDispatcherForBranch) {
+                throw new AccessDeniedException("You are not authorized to access batch " + batchCode);
+            }
+        }
+
+        List<DeliveryOrderResponse> orders = orderRepository
+                .findByBatchCodeIgnoreCaseOrderByIdAsc(batch.getBatchCode())
+                .stream()
+                .map(this::toOrderResponse)
+                .toList();
+        return toBulkOrderResponse(batch, orders);
+    }
+
+    private String generateUniqueBatchCode() {
+        String prefix = "BCH-" + Year.now().getValue() + "-";
+        for (int i = 0; i < 20; i++) {
+            int num = 10000 + random.nextInt(90000);
+            String candidate = prefix + num;
+            if (batchRepository == null || !batchRepository.existsByBatchCodeIgnoreCase(candidate)) {
+                return candidate;
+            }
+        }
+        return prefix + (100000 + random.nextInt(900000));
+    }
+
+    private String resolveRecommendedVehicle(BigDecimal totalWeightKg) {
+        if (totalWeightKg == null || totalWeightKg.compareTo(new BigDecimal("5.00")) <= 0) {
+            return "BICYCLE";
+        }
+        if (totalWeightKg.compareTo(new BigDecimal("20.00")) <= 0) {
+            return "MOTORCYCLE";
+        }
+        if (totalWeightKg.compareTo(new BigDecimal("150.00")) <= 0) {
+            return "VAN";
+        }
+        return "SPLIT_BATCH_REQUIRED";
+    }
+
+    private BulkOrderResponse toBulkOrderResponse(MerchantOrderBatch batch, List<DeliveryOrderResponse> orders) {
+        BulkOrderResponse dto = new BulkOrderResponse();
+        dto.setBatchId(batch.getId());
+        dto.setBatchCode(batch.getBatchCode());
+        dto.setBatchLabel(batch.getBatchLabel());
+        dto.setMerchantOrganizationId(batch.getMerchantOrganizationId());
+        dto.setPickupMethod(batch.getPickupMethod() != null ? batch.getPickupMethod().name() : "COURIER_PICKUP");
+        dto.setPickupAddress(batch.getPickupAddress());
+        dto.setPickupCity(batch.getPickupCity());
+        dto.setPickupPostalCode(batch.getPickupPostalCode());
+        dto.setPickupContactName(batch.getPickupContactName());
+        dto.setPickupContactPhone(batch.getPickupContactPhone());
+        dto.setOriginBranchId(batch.getOriginBranchId());
+        dto.setOriginBranchCode(batch.getOriginBranchCode());
+        dto.setOriginBranchName(batch.getOriginBranchName());
+        dto.setTotalOrders(batch.getTotalOrders());
+        dto.setTotalWeightKg(batch.getTotalWeightKg());
+        dto.setTotalDeliveryFee(batch.getTotalDeliveryFee());
+        dto.setTotalCodAmount(batch.getTotalCodAmount());
+        dto.setCurrency(batch.getCurrency());
+        dto.setNotes(batch.getNotes());
+        dto.setCreatedAt(batch.getCreatedAt() != null ? batch.getCreatedAt().toString() : LocalDateTime.now().toString());
+        dto.setOrders(orders);
+        int confirmed = (int) orders.stream().filter(o -> !"CREATED".equalsIgnoreCase(o.getStatus())).count();
+        dto.setConfirmedOrders(confirmed);
+        dto.setPendingPaymentOrders(orders.size() - confirmed);
+        return dto;
     }
 
     @Transactional(readOnly = true)
@@ -884,6 +1480,8 @@ public class OrderService {
         dto.setCustomerUserId(order.getCustomerUserId());
         dto.setCustomerEmail(order.getCustomerEmail());
         dto.setMerchantOrganizationId(order.getMerchantOrganizationId());
+        dto.setBatchId(order.getBatchId());
+        dto.setBatchCode(order.getBatchCode());
         dto.setPickupMethod(order.getPickupMethod().name());
 
         if (order.getPickupDetails() != null) {

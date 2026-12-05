@@ -3,8 +3,10 @@
 import { useState } from 'react';
 import { Package, RefreshCw } from 'lucide-react';
 import AssignedJobCard from '@/components/courier/AssignedJobCard';
+import BatchPickupCard from '@/components/courier/BatchPickupCard';
 import { EmptyState, ErrorState, LoadingState, PageHeader } from '@/components/courier/CourierUI';
 import { isActiveJob, useCourierData } from '@/hooks/api/use-courier';
+import type { CourierJob } from '@/types/courier.types';
 
 const FILTERS = [
   { id: 'open', label: 'All Open Tasks' },
@@ -45,6 +47,22 @@ export default function MyDeliveriesPage() {
     new: newJobs.length,
     active: activeJobs.length,
   };
+
+  // Group open PICKUP jobs sharing a merchant batchCode into single-stop BatchPickupCards
+  const batchPickupGroups: Array<[string, CourierJob[]]> = [];
+  const batchMap = new Map<string, CourierJob[]>();
+  const singleShownJobs: CourierJob[] = [];
+
+  for (const job of shown) {
+    if (job.taskType === 'PICKUP' && job.batchCode) {
+      const list = batchMap.get(job.batchCode) ?? [];
+      list.push(job);
+      batchMap.set(job.batchCode, list);
+    } else {
+      singleShownJobs.push(job);
+    }
+  }
+  batchMap.forEach((groupJobs, code) => batchPickupGroups.push([code, groupJobs]));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
@@ -127,7 +145,16 @@ export default function MyDeliveriesPage() {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {shown.map((job) => (
+          {batchPickupGroups.map(([batchCode, groupJobs]) => (
+            <BatchPickupCard
+              key={batchCode}
+              batchCode={batchCode}
+              jobs={groupJobs}
+              canAccept={profile.status !== 'OFFLINE'}
+              onUpdated={reload}
+            />
+          ))}
+          {singleShownJobs.map((job) => (
             <AssignedJobCard
               key={job.assignmentId}
               job={job}

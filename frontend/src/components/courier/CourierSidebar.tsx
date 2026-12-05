@@ -10,12 +10,11 @@ import {
   LogOut,
   Navigation,
   Package,
-  Truck,
   User,
   Wallet,
   X,
 } from 'lucide-react';
-import { useAuthStore } from '@/store/auth.store';
+import { SwiftDropLogo } from '@/components/shared/SwiftDropLogo';
 import { useLogout } from '@/hooks/api/use-auth';
 
 interface NavItem {
@@ -69,7 +68,6 @@ function CourierSidebar({
   onLogout,
 }: CourierSidebarProps) {
   const pathname = usePathname();
-  const user = useAuthStore((s) => s.user);
   const { mutate: fallbackLogout } = useLogout();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -85,17 +83,6 @@ function CourierSidebar({
     }
     return null;
   }, [pathname]);
-
-  const initials = useMemo(() => {
-    if (!user?.fullName) return 'CR';
-    return user.fullName
-      .split(' ')
-      .map((p) => p[0])
-      .filter(Boolean)
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-  }, [user?.fullName]);
 
   const handleLogout = onLogout ?? (() => fallbackLogout());
 
@@ -136,9 +123,7 @@ function CourierSidebar({
             aria-label="SwiftDrop Courier – go to dashboard"
             onClick={onNavigate}
           >
-            <span className="dispatcher-sidebar__logo courier-sidebar__logo" aria-hidden="true">
-              <Truck size={18} strokeWidth={2.2} />
-            </span>
+            <SwiftDropLogo size={36} borderRadius={10} />
             <span className="dispatcher-sidebar__brand-text">
               <span className="dispatcher-sidebar__brand-name">SwiftDrop</span>
               <span className="dispatcher-sidebar__brand-subtitle courier-sidebar__subtitle">
@@ -190,23 +175,6 @@ function CourierSidebar({
               </button>
             </li>
           </ul>
-
-          <div className="dispatcher-sidebar__profile">
-            <div
-              className="dispatcher-sidebar__profile-avatar courier-sidebar__avatar"
-              aria-hidden="true"
-            >
-              {initials}
-            </div>
-            <div className="dispatcher-sidebar__profile-info">
-              <span className="dispatcher-sidebar__profile-name">
-                {user?.fullName || 'Courier'}
-              </span>
-              <span className="dispatcher-sidebar__profile-role">
-                Courier
-              </span>
-            </div>
-          </div>
         </div>
       </aside>
     </>

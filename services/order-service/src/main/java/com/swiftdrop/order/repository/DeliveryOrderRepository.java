@@ -21,6 +21,8 @@ public interface DeliveryOrderRepository extends JpaRepository<DeliveryOrder, Lo
 
     List<DeliveryOrder> findByMerchantOrganizationIdOrderByCreatedAtDesc(String merchantOrganizationId);
 
+    List<DeliveryOrder> findByBatchCodeIgnoreCaseOrderByIdAsc(String batchCode);
+
     List<DeliveryOrder> findByAssignedCourierIdOrderByCreatedAtDesc(String assignedCourierId);
 
     List<DeliveryOrder> findByOriginBranchIdOrDestinationBranchIdOrderByCreatedAtDesc(
