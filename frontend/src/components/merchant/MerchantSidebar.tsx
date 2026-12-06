@@ -10,7 +10,6 @@ import {
   Compass,
   Layers,
   LayoutDashboard,
-  Lock,
   LogOut,
   MapPin,
   Package,
@@ -18,7 +17,6 @@ import {
   Settings,
   Store,
   User,
-  Webhook,
   X,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
@@ -56,14 +54,6 @@ export const MERCHANT_NAV_SECTIONS: readonly MerchantNavSection[] = [
     items: [
       { label: 'Business Profile', href: '/merchant/profile/business', icon: Building2 },
       { label: 'Pickup Locations', href: '/merchant/pickup-locations', icon: MapPin },
-    ],
-  },
-  {
-    id: 'integrations',
-    title: 'Integrations',
-    items: [
-      { label: 'API Credentials', href: '/merchant/api-credentials', icon: Lock },
-      { label: 'Webhooks', href: '/merchant/webhooks', icon: Webhook, disabled: true, badge: 'Soon' },
     ],
   },
   {
