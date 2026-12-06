@@ -1062,6 +1062,15 @@ public class OrderService {
                 : "Within 24 hours");
         resp.setUpdatedAt(order.getUpdatedAt() != null ? order.getUpdatedAt().toString() : null);
 
+        // Booking summary shown on the public tracking page (no contact details)
+        resp.setOrderId(order.getId());
+        resp.setCreatedAt(order.getCreatedAt() != null ? order.getCreatedAt().toString() : null);
+        resp.setDeliveryFee(order.getDeliveryFee());
+        resp.setCurrency(order.getCurrency());
+        resp.setPaymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod().name() : null);
+        resp.setWeightKg(order.getParcel() != null ? order.getParcel().getWeightKg() : null);
+        resp.setCourierName(order.getAssignedCourierName());
+
         List<PublicTrackingResponse.PublicTrackingEventDto> safeEvents = order.getTrackingEvents().stream()
                 .map(ev -> new PublicTrackingResponse.PublicTrackingEventDto(
                         ev.getStatus().name(),

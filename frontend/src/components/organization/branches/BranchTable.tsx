@@ -153,9 +153,6 @@ export default function BranchTable({
                         >
                           {branch.name}
                         </Link>
-                        <span className="org-branch-coords">
-                          ID #{branch.id}
-                        </span>
                       </div>
                     </td>
 

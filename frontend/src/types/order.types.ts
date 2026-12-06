@@ -336,4 +336,12 @@ export interface PublicTrackingResponse {
   estimatedDelivery?: string;
   updatedAt?: string;
   events?: PublicTrackingEvent[];
+  /** Booking summary (no contact details), shown on the public tracking view. */
+  orderId?: number;
+  createdAt?: string;
+  deliveryFee?: number;
+  currency?: string;
+  paymentMethod?: string;
+  weightKg?: number;
+  courierName?: string;
 }

@@ -74,12 +74,6 @@ export default function BranchDetails({
 
             <div className="org-details-hero__meta">
               <span className="org-details-hero__meta-item">
-                <strong>Branch ID:</strong> #{branch.id}
-              </span>
-              <span className="org-details-hero__meta-sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="org-details-hero__meta-item">
                 <MapPin size={13} aria-hidden="true" />
                 <span>{branch.city}</span>
               </span>
@@ -145,13 +139,6 @@ export default function BranchDetails({
               <dt className="org-details-list__term">Branch Code</dt>
               <dd className="org-details-list__desc">
                 <span className="org-branch-code">{branch.code}</span>
-              </dd>
-            </div>
-
-            <div className="org-details-list__item">
-              <dt className="org-details-list__term">Database ID</dt>
-              <dd className="org-details-list__desc org-details-list__desc--mono">
-                #{branch.id}
               </dd>
             </div>
 
