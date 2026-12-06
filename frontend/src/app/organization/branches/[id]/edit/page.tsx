@@ -138,11 +138,7 @@ export default function EditBranchPage() {
         <section className="org-directory-card" aria-live="polite" role="status">
           <div className="org-state-box">
             <span className="org-spinner" aria-hidden="true" />
-            <p className="org-state-box__title">Loading branch #{rawId}...</p>
-            <p className="org-state-box__desc">
-              Fetching existing branch record from{' '}
-              <code>GET /api/v1/organization/branches/{rawId}</code>.
-            </p>
+            <p className="org-state-box__title">Loading branch details...</p>
           </div>
         </section>
       ) : loadError ? (

@@ -167,11 +167,7 @@ export default function BranchDetailsPage() {
         <section className="org-directory-card" role="status" aria-live="polite">
           <div className="org-state-box">
             <span className="org-spinner" aria-hidden="true" />
-            <p className="org-state-box__title">Loading branch #{rawId}...</p>
-            <p className="org-state-box__desc">
-              Fetching branch details from{' '}
-              <code>GET /api/v1/organization/branches/{rawId}</code>.
-            </p>
+            <p className="org-state-box__title">Loading branch details...</p>
           </div>
         </section>
       ) : isForbidden ? (
