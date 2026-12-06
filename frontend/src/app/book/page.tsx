@@ -62,72 +62,150 @@ function getCoverageErrorDetails(
   };
 }
 
-/** Sri Lankan mobile number: +94 followed by 9 digits (spaces and dashes allowed). */
-const SL_MOBILE_REGEX = /^\+94\d{9}$/;
-const SL_MOBILE_MESSAGE = 'Enter a mobile number starting with +94, e.g. +94 77 123 4567';
-function isSriLankanMobile(value: string): boolean {
-  return SL_MOBILE_REGEX.test(value.replace(/[\s-]/g, ''));
+/**
+ * Sri Lankan mobile number. The form shows a fixed "+94" and the customer types only the
+ * other 9 digits (e.g. 771234567); the "+94" is added back when the order is sent.
+ */
+const SL_MOBILE_PREFIX = '+94';
+const SL_MOBILE_DIGITS = 9;
+
+/**
+ * Keeps only digits, at most 9 (typing, pasting or autofill can't put anything else in).
+ * A pasted full number (+94 77 123 4567 or 077 123 4567) drops its 94 / leading 0.
+ */
+function sanitizeMobileDigits(value: string): string {
+  let digits = value.replace(/\D/g, '');
+  if (digits.length >= 11 && digits.startsWith('94')) digits = digits.slice(2);
+  return digits.replace(/^0+/, '').slice(0, SL_MOBILE_DIGITS);
+}
+
+/** A saved number such as +94771234567, 94771234567 or 0771234567 -> its 9 digits ('' if it isn't one). */
+function toMobileDigits(phone?: string): string {
+  let digits = (phone || '').replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('94')) digits = digits.slice(2);
+  else if (digits.length === 10 && digits.startsWith('0')) digits = digits.slice(1);
+  return /^7\d{8}$/.test(digits) ? digits : '';
+}
+
+/** '771234567' -> '+94 77 123 4567' (review step). */
+function formatMobile(digits?: string): string {
+  const d = digits || '';
+  if (d.length !== SL_MOBILE_DIGITS) return d ? `${SL_MOBILE_PREFIX} ${d}` : '';
+  return `${SL_MOBILE_PREFIX} ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}`;
+}
+
+const ADDRESS_MIN = 5;
+const ADDRESS_MAX = 500;
+const NAME_MIN = 2;
+const NAME_MAX = 100;
+const DESCRIPTION_MAX = 200;
+const INSTRUCTIONS_MAX = 250;
+const MIN_WEIGHT_KG = 0.1;
+const MAX_WEIGHT_KG = 500;
+const COD_MAX = 500000;
+
+const HAS_LETTER = /\p{L}/u;
+/** Letters (any language, with Sinhala/Tamil vowel signs), spaces, and . ' - between name parts. */
+const NAME_REGEX = /^\p{L}[\p{L}\p{M}\s.'-]*$/u;
+
+/** The 9 digits after +94: required, digits only, exactly 9, and a mobile number starts with 7. */
+function mobileDigitsSchema(who: 'sender' | 'recipient') {
+  return z
+    .string()
+    .trim()
+    .min(1, `Please enter the ${who} mobile number`)
+    .regex(/^\d+$/, 'Mobile number can contain digits only')
+    .length(SL_MOBILE_DIGITS, `Enter all ${SL_MOBILE_DIGITS} digits after +94 (e.g. 77 123 4567)`)
+    .regex(/^7/, 'A Sri Lankan mobile number starts with 7 after +94 (e.g. 77 123 4567)');
+}
+
+function addressSchema(which: 'pickup' | 'destination') {
+  return z
+    .string()
+    .trim()
+    .min(1, `Please enter the ${which} address`)
+    .min(ADDRESS_MIN, `Please enter a valid ${which} address (at least ${ADDRESS_MIN} characters)`)
+    .max(ADDRESS_MAX, `Address cannot be longer than ${ADDRESS_MAX} characters`)
+    .regex(HAS_LETTER, `Please enter a valid ${which} address (street or landmark name)`);
+}
+
+function nameSchema(who: 'sender' | 'recipient') {
+  return z
+    .string()
+    .trim()
+    .min(1, `Please enter the ${who} name`)
+    .min(NAME_MIN, `Name must be at least ${NAME_MIN} characters`)
+    .max(NAME_MAX, `Name cannot be longer than ${NAME_MAX} characters`)
+    .regex(NAME_REGEX, "Name can contain letters, spaces, dots, apostrophes and hyphens only");
 }
 
 const bookingSchema = z
   .object({
-    pickupAddress: z
-      .string()
-      .trim()
-      .min(5, 'Please enter a valid pickup address (at least 5 characters)'),
+    pickupAddress: addressSchema('pickup'),
     pickupPostalCode: z
       .string()
       .trim()
       .regex(POSTAL_CODE_REGEX, 'Please select a valid 5-digit pickup postal code'),
-    pickupContactName: z
-      .string()
-      .trim()
-      .min(2, 'Please enter the sender contact name'),
-    pickupContactPhone: z
-      .string()
-      .trim()
-      .min(1, 'Please enter the sender mobile number')
-      .refine(isSriLankanMobile, SL_MOBILE_MESSAGE),
-    dropoffAddress: z
-      .string()
-      .trim()
-      .min(5, 'Please enter a valid destination address (at least 5 characters)'),
+    pickupContactName: nameSchema('sender'),
+    pickupContactPhone: mobileDigitsSchema('sender'),
+    dropoffAddress: addressSchema('destination'),
     dropoffPostalCode: z
       .string()
       .trim()
       .regex(POSTAL_CODE_REGEX, 'Please select a valid 5-digit destination postal code'),
-    dropoffContactName: z
-      .string()
-      .trim()
-      .min(2, 'Please enter the recipient name'),
-    dropoffContactPhone: z
-      .string()
-      .trim()
-      .min(1, 'Please enter the recipient mobile number')
-      .refine(isSriLankanMobile, SL_MOBILE_MESSAGE),
+    dropoffContactName: nameSchema('recipient'),
+    dropoffContactPhone: mobileDigitsSchema('recipient'),
     parcelDescription: z
       .string()
       .trim()
-      .min(2, 'Please describe the parcel contents'),
-    parcelSize: z.enum(['SMALL', 'MEDIUM', 'LARGE', 'EXTRA_LARGE']),
+      .min(1, 'Please describe the parcel contents')
+      .min(2, 'Description must be at least 2 characters')
+      .max(DESCRIPTION_MAX, `Description cannot be longer than ${DESCRIPTION_MAX} characters`)
+      .regex(HAS_LETTER, 'Please describe the parcel contents in words (e.g. Documents, Clothing)'),
+    parcelSize: z.enum(['SMALL', 'MEDIUM', 'LARGE', 'EXTRA_LARGE'], {
+      message: 'Please select a parcel size',
+    }),
     weightKg: z
       .number({ message: 'Please enter a valid parcel weight in kg' })
-      .min(0.1, 'Parcel weight must be at least 0.1 kg')
-      .max(500, 'Parcel weight cannot exceed 500 kg'),
-    pickupMethod: z.enum(['COURIER_PICKUP', 'BRANCH_DROPOFF']),
-    paymentMethod: z.enum(['PREPAID', 'COD']),
+      .min(MIN_WEIGHT_KG, `Parcel weight must be at least ${MIN_WEIGHT_KG} kg`)
+      .max(MAX_WEIGHT_KG, `Parcel weight cannot exceed ${MAX_WEIGHT_KG} kg`),
+    pickupMethod: z.enum(['COURIER_PICKUP', 'BRANCH_DROPOFF'], {
+      message: 'Please choose a pickup method',
+    }),
+    paymentMethod: z.enum(['PREPAID', 'COD'], { message: 'Please choose a payment method' }),
     codAmount: z
       .number({ message: 'Please enter a valid COD amount' })
       .min(0, 'COD amount cannot be negative'),
     paymentConfirmationToken: z.string().optional(),
-    deliveryInstructions: z.string().optional(),
+    deliveryInstructions: z
+      .string()
+      .trim()
+      .max(INSTRUCTIONS_MAX, `Instructions cannot be longer than ${INSTRUCTIONS_MAX} characters`)
+      .optional(),
   })
   .superRefine((values, ctx) => {
-    if (values.paymentMethod === 'COD' && (!values.codAmount || values.codAmount <= 0)) {
+    if (values.paymentMethod === 'COD') {
+      const amount = values.codAmount;
+      let message: string | undefined;
+      if (!amount || amount <= 0) {
+        message = 'Please enter the Cash on Delivery (COD) collection amount (> 0 LKR)';
+      } else if (amount > COD_MAX) {
+        message = `COD amount cannot exceed LKR ${COD_MAX.toLocaleString('en-LK')}`;
+      } else if (Math.round(amount * 100) !== amount * 100) {
+        message = 'COD amount can have at most 2 decimal places';
+      }
+      if (message) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['codAmount'], message });
+    }
+
+    // Pickup and drop-off can't be the same place.
+    const sameAddress =
+      values.pickupAddress.trim().toLowerCase().replace(/\s+/g, ' ') ===
+      values.dropoffAddress.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (values.pickupAddress.trim() && sameAddress && values.pickupPostalCode === values.dropoffPostalCode) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['codAmount'],
-        message: 'Please enter the Cash on Delivery (COD) collection amount (> 0 LKR)',
+        path: ['dropoffAddress'],
+        message: 'Destination address must be different from the pickup address',
       });
     }
   });
@@ -153,11 +231,6 @@ const PARCEL_SIZE_OPTIONS: {
 function sizeForWeight(weightKg: number): ParcelSize {
   return (PARCEL_SIZE_OPTIONS.find((opt) => weightKg <= opt.maxWeight) ?? PARCEL_SIZE_OPTIONS[3]).value;
 }
-
-const MIN_WEIGHT_KG = 0.1;
-const MAX_WEIGHT_KG = 500;
-const ADDRESS_MAX = 500;
-const INSTRUCTIONS_MAX = 250;
 
 /** 'Sanduni Bandara' -> 'SB' (review step avatars) */
 function reviewInitials(name?: string): string {
@@ -218,6 +291,18 @@ export default function RequestDeliveryPage() {
     mode: 'onTouched',
   });
 
+  /** A mobile input: whatever is typed or pasted is reduced to at most 9 digits before the form sees it. */
+  const mobileField = (name: 'pickupContactPhone' | 'dropoffContactPhone') => {
+    const field = register(name);
+    return {
+      ...field,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        e.target.value = sanitizeMobileDigits(e.target.value);
+        return field.onChange(e);
+      },
+    };
+  };
+
   const watchedValues = watch();
   // "Continue to review" is enabled only when every compulsory field is filled in and valid.
   const isFormComplete = bookingSchema.safeParse(watchedValues).success;
@@ -240,8 +325,9 @@ export default function RequestDeliveryPage() {
       if (profile.name && !watchedValues.pickupContactName) {
         setValue('pickupContactName', profile.name, { shouldValidate: true });
       }
-      if (profile.phone && !watchedValues.pickupContactPhone) {
-        setValue('pickupContactPhone', profile.phone, { shouldValidate: true });
+      const profileMobile = toMobileDigits(profile.phone);
+      if (profileMobile && !watchedValues.pickupContactPhone) {
+        setValue('pickupContactPhone', profileMobile, { shouldValidate: true });
       }
       if (profile.address && !watchedValues.pickupAddress) {
         setValue('pickupAddress', profile.address, { shouldValidate: true });
@@ -345,12 +431,12 @@ export default function RequestDeliveryPage() {
         pickupPostalCode: values.pickupPostalCode.trim(),
         pickupCity: selectedPickupArea?.areaName,
         pickupContactName: values.pickupContactName.trim(),
-        pickupContactPhone: values.pickupContactPhone.trim(),
+        pickupContactPhone: `${SL_MOBILE_PREFIX}${values.pickupContactPhone.trim()}`,
         dropoffAddress: values.dropoffAddress.trim(),
         dropoffPostalCode: values.dropoffPostalCode.trim(),
         dropoffCity: selectedDropoffArea?.areaName,
         dropoffContactName: values.dropoffContactName.trim(),
-        dropoffContactPhone: values.dropoffContactPhone.trim(),
+        dropoffContactPhone: `${SL_MOBILE_PREFIX}${values.dropoffContactPhone.trim()}`,
         parcelDescription: values.parcelDescription.trim(),
         parcelSize: values.parcelSize as ParcelSize,
         weightKg: Number(values.weightKg),
@@ -566,6 +652,8 @@ export default function RequestDeliveryPage() {
                         <input
                           id="pickupContactName"
                           type="text"
+                          maxLength={NAME_MAX}
+                          autoComplete="name"
                           placeholder="Sender full name"
                           {...register('pickupContactName')}
                           className={`sd-text-input ${errors.pickupContactName ? 'has-error' : ''}`}
@@ -579,13 +667,18 @@ export default function RequestDeliveryPage() {
                         <label htmlFor="pickupContactPhone" className="sd-field-label">
                           Sender Mobile Contact <span className="sd-required">*</span>
                         </label>
-                        <input
-                          id="pickupContactPhone"
-                          type="text"
-                          placeholder="+94 77 123 4567"
-                          {...register('pickupContactPhone')}
-                          className={`sd-text-input ${errors.pickupContactPhone ? 'has-error' : ''}`}
-                        />
+                        <div className={`sd-phone-box ${errors.pickupContactPhone ? 'has-error' : ''}`}>
+                          <span className="sd-phone-prefix" aria-hidden="true">{SL_MOBILE_PREFIX}</span>
+                          <input
+                            id="pickupContactPhone"
+                            type="tel"
+                            inputMode="numeric"
+                            autoComplete="tel-national"
+                            placeholder="771234567"
+                            aria-label="Sender mobile number, 9 digits after +94"
+                            {...mobileField('pickupContactPhone')}
+                          />
+                        </div>
                         {errors.pickupContactPhone && (
                           <div className="sd-error-hint">{errors.pickupContactPhone.message}</div>
                         )}
@@ -662,6 +755,7 @@ export default function RequestDeliveryPage() {
                         <input
                           id="dropoffContactName"
                           type="text"
+                          maxLength={NAME_MAX}
                           placeholder="Who will receive the parcel?"
                           {...register('dropoffContactName')}
                           className={`sd-text-input ${errors.dropoffContactName ? 'has-error' : ''}`}
@@ -675,13 +769,18 @@ export default function RequestDeliveryPage() {
                         <label htmlFor="dropoffContactPhone" className="sd-field-label">
                           Recipient Mobile <span className="sd-required">*</span>
                         </label>
-                        <input
-                          id="dropoffContactPhone"
-                          type="text"
-                          placeholder="+94 71 987 6543"
-                          {...register('dropoffContactPhone')}
-                          className={`sd-text-input ${errors.dropoffContactPhone ? 'has-error' : ''}`}
-                        />
+                        <div className={`sd-phone-box ${errors.dropoffContactPhone ? 'has-error' : ''}`}>
+                          <span className="sd-phone-prefix" aria-hidden="true">{SL_MOBILE_PREFIX}</span>
+                          <input
+                            id="dropoffContactPhone"
+                            type="tel"
+                            inputMode="numeric"
+                            autoComplete="tel-national"
+                            placeholder="719876543"
+                            aria-label="Recipient mobile number, 9 digits after +94"
+                            {...mobileField('dropoffContactPhone')}
+                          />
+                        </div>
                         {errors.dropoffContactPhone && (
                           <div className="sd-error-hint">{errors.dropoffContactPhone.message}</div>
                         )}
@@ -711,6 +810,7 @@ export default function RequestDeliveryPage() {
                     <input
                       id="parcelDescription"
                       type="text"
+                      maxLength={DESCRIPTION_MAX}
                       placeholder="e.g. Legal contracts, Laptop charger, Apparel box"
                       {...register('parcelDescription')}
                       className={`sd-text-input ${errors.parcelDescription ? 'has-error' : ''}`}
@@ -931,6 +1031,7 @@ export default function RequestDeliveryPage() {
                         type="number"
                         step="0.01"
                         min="1"
+                        max={COD_MAX}
                         placeholder="Calculated from the estimated delivery fee"
                         {...register('codAmount', { valueAsNumber: true })}
                         className={`sd-text-input ${errors.codAmount ? 'has-error' : ''}`}
@@ -1249,13 +1350,13 @@ export default function RequestDeliveryPage() {
                         {
                           role: 'Sender',
                           name: watchedValues.pickupContactName,
-                          phone: watchedValues.pickupContactPhone,
+                          phone: formatMobile(watchedValues.pickupContactPhone),
                           address: watchedValues.pickupAddress,
                         },
                         {
                           role: 'Recipient',
                           name: watchedValues.dropoffContactName,
-                          phone: watchedValues.dropoffContactPhone,
+                          phone: formatMobile(watchedValues.dropoffContactPhone),
                           address: watchedValues.dropoffAddress,
                         },
                       ] as const
@@ -1549,6 +1650,51 @@ export default function RequestDeliveryPage() {
         .sd-text-input.has-error {
           border-color: #ef4444;
           background: #fef2f2;
+        }
+        /* Mobile number: fixed +94 prefix, customer types the other 9 digits */
+        .sd-phone-box {
+          display: flex;
+          align-items: stretch;
+          width: 100%;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          border-radius: 10px;
+          overflow: hidden;
+          transition: all 0.15s ease;
+        }
+        .sd-phone-box:focus-within {
+          border-color: #2563eb;
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+        .sd-phone-box.has-error {
+          border-color: #ef4444;
+          background: #fef2f2;
+        }
+        .sd-phone-prefix {
+          display: flex;
+          align-items: center;
+          padding: 0 0.85rem;
+          border-right: 1px solid #e2e8f0;
+          font-size: 0.85rem;
+          font-weight: 600;
+          color: #334155;
+          user-select: none;
+        }
+        .sd-phone-box input {
+          flex: 1;
+          min-width: 0;
+          border: 0;
+          background: transparent;
+          padding: 0.8rem 1rem;
+          font-size: 0.85rem;
+          color: #1a263b;
+          outline: none;
+          font-family: inherit;
+          letter-spacing: 0.04em;
+        }
+        .sd-phone-box input::placeholder {
+          color: #94a3b8;
+          letter-spacing: normal;
         }
         .sd-error-hint {
           font-size: 0.76rem;
