@@ -380,6 +380,16 @@ class OrderServiceTest {
             assertThat(ev.getLocation()).doesNotContain("45 Peradeniya Road").doesNotContain("120 Galle Road");
             assertThat(ev.getDescription()).doesNotContain("Nimal Perera").doesNotContain("45 Peradeniya Road");
         }
+
+        // Booking summary is public; contact details are not.
+        assertThat(publicTracking.getOrderId()).isEqualTo(104L);
+        assertThat(publicTracking.getPaymentMethod()).isEqualTo("COD");
+        assertThat(publicTracking.getWeightKg()).isEqualByComparingTo("1.0");
+        String publicJson = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(publicTracking).toString();
+        assertThat(publicJson)
+                .doesNotContain("+94 77 111 2222").doesNotContain("+94 77 333 4444")
+                .doesNotContain("Kasun Silva").doesNotContain("Nimal Perera")
+                .doesNotContain("120 Galle Road").doesNotContain("45 Peradeniya Road");
     }
 
     @Test

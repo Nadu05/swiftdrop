@@ -15,15 +15,21 @@ import {
   Package,
   PackageCheck,
   PackageOpen,
+  PackageX,
   Copy,
   Phone,
   Truck,
   UserCheck,
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getCustomerOrders, getPublicTracking, OrderApiError } from '@/api/services/orders.api';
 import type { PublicTrackingEvent } from '@/types/order.types';
 import { useBookingStore } from '@/store/booking.store';
+import { useAuthStore } from '@/store/auth.store';
+import { useCurrentUser } from '@/hooks/api/use-auth';
+import { isDeliveryFailedStatus, resolveMilestoneStageIndex } from '@/lib/delivery-milestones';
+import PublicTrackingView from '@/components/tracking/PublicTrackingView';
 
 const trackingSearchSchema = z.object({
   trackingNumber: z
@@ -39,30 +45,22 @@ const TRACKING_NUMBER_PATTERN = /^[A-Z0-9][A-Z0-9-]{5,29}$/i;
 
 const PROGRESS_STEPS: { label: string; icon: LucideIcon; tone: string }[] = [
   { label: 'Created', icon: PackageCheck, tone: 'teal' },
+  { label: 'Courier Assigned', icon: UserCheck, tone: 'indigo' },
   { label: 'Picked Up', icon: Package, tone: 'blue' },
   { label: 'In Transit', icon: Truck, tone: 'orange' },
   { label: 'Out for Delivery', icon: MapPin, tone: 'violet' },
   { label: 'Delivered', icon: PackageOpen, tone: 'green' },
 ];
 
-/** Which of the five progress steps a lifecycle status belongs to. */
-function progressStepIndex(status?: string): number {
-  switch ((status || '').toUpperCase()) {
-    case 'PICKED_UP':
-    case 'AT_ORIGIN_BRANCH':
-      return 1;
-    case 'IN_TRANSIT':
-    case 'AT_DESTINATION_BRANCH':
-      return 2;
-    case 'OUT_FOR_DELIVERY':
-    case 'DELIVERY_FAILED':
-    case 'PENDING_DISPATCHER_DECISION':
-      return 3;
-    case 'DELIVERED':
-      return 4;
-    default:
-      return 0;
-  }
+/** Replaces "Delivered" as the final step when the parcel's delivery failed. */
+const DELIVERY_FAILED_STEP = { label: 'Delivery Failed', icon: PackageX, tone: 'red' };
+
+/**
+ * Which of the six progress steps a lifecycle status belongs to (shared with the Delivery Details page).
+ * `orderStatus` is the parcel's current status, used to place DELIVERY_FAILED events.
+ */
+function progressStepIndex(status?: string, orderStatus?: string): number {
+  return resolveMilestoneStageIndex(status, orderStatus);
 }
 
 /** Headline and sentence shown at the top of the result for each status. */
@@ -78,7 +76,7 @@ function trackingHero(status: string): { title: string; sub: string } {
       return { title: 'Your parcel is out for delivery', sub: 'A courier is bringing your parcel to the recipient.' };
     case 'DELIVERY_FAILED':
     case 'PENDING_DISPATCHER_DECISION':
-      return { title: 'We could not deliver your parcel', sub: 'Our team will arrange the next delivery attempt.' };
+      return { title: 'We could not deliver your parcel', sub: 'Delivery attempt was unsuccessful. Arrange next attempt.' };
     case 'DELIVERED':
       return { title: 'Your parcel has been delivered', sub: 'The parcel was handed over to the recipient.' };
     case 'CANCELLED':
@@ -109,11 +107,11 @@ const initials = (name?: string) =>
     .join('') || '—';
 
 /** Latest recorded event for each progress step. */
-function latestEventPerStep(events?: PublicTrackingEvent[]) {
+function latestEventPerStep(events?: PublicTrackingEvent[], orderStatus?: string) {
   const byStep = new Map<number, PublicTrackingEvent>();
   (events || []).forEach((ev) => {
     if (!ev.timestamp) return;
-    const step = progressStepIndex(ev.status);
+    const step = progressStepIndex(ev.status, orderStatus);
     const current = byStep.get(step);
     if (!current || new Date(ev.timestamp) > new Date(current.timestamp as string)) byStep.set(step, ev);
   });
@@ -216,9 +214,19 @@ function DeliveryTrackingContent() {
   const statusLabel = trackingData?.statusLabel || trackingData?.status || 'In Progress';
   const isCancelled = statusCode === 'CANCELLED';
   const isDelivered = statusCode === 'DELIVERED';
+  const isFailed = isDeliveryFailedStatus(statusCode);
+  const progressSteps = isFailed ? [...PROGRESS_STEPS.slice(0, -1), DELIVERY_FAILED_STEP] : PROGRESS_STEPS;
   const hero = trackingHero(statusCode);
   const currentStep = progressStepIndex(statusCode);
-  const stepEvents = latestEventPerStep(trackingData?.events);
+  const stepEvents = latestEventPerStep(trackingData?.events, statusCode);
+
+  // Visitors who are not signed in (e.g. coming from the home page) get the public view:
+  // the delivery summary card on top and the Delivery Milestones below it.
+  // The session check runs here too, since visitors get no sidebar (which normally runs it).
+  useCurrentUser();
+  const user = useAuthStore((s) => s.user);
+  const authReady = useAuthStore((s) => s.isInitialized);
+  const isPublicView = authReady && !user;
   const lastEvent = trackingData?.events?.length ? trackingData.events[trackingData.events.length - 1] : undefined;
   const lastUpdated = lastEvent?.timestamp || trackingData?.updatedAt || myOrder?.updatedAt || myOrder?.createdAt;
   // A reached step with no event of its own (e.g. pickup not recorded) takes the time of the next recorded step.
@@ -342,6 +350,10 @@ function DeliveryTrackingContent() {
                 <p className="tk-hero__sub">{hero.sub}</p>
               </div>
 
+              {isPublicView ? (
+                <PublicTrackingView data={trackingData} />
+              ) : (
+              <>
               {/* Assigned courier (same card as the delivery details page) */}
               {myOrder?.courierName ? (
                 <div className="tk-courier">
@@ -401,21 +413,28 @@ function DeliveryTrackingContent() {
                 </div>
 
                 <ol className="tk-steps">
-                  {PROGRESS_STEPS.map((step, idx) => {
+                  {progressSteps.map((step, idx) => {
                     const reached = !isCancelled && idx <= currentStep;
                     const nextReached = !isCancelled && idx < currentStep;
+                    const failedStep = isFailed && idx === currentStep;
                     const Icon = step.icon;
                     const stepTime = reachedStepTime(idx);
                     return (
                       <li
                         key={step.label}
-                        className={`tk-step tk-step--${step.tone}${reached ? ' tk-step--done' : ''}${nextReached ? ' tk-step--line-done' : ''}`}
+                        className={`tk-step tk-step--${step.tone}${reached ? ' tk-step--done' : ''}${nextReached ? ' tk-step--line-done' : ''}${failedStep ? ' tk-step--failed' : ''}`}
                       >
                         <span className="tk-step__icon">
                           <Icon size={15} />
                         </span>
                         <span className="tk-step__marker">
-                          {reached ? <Check size={11} strokeWidth={3} /> : idx + 1}
+                          {failedStep ? (
+                            <X size={11} strokeWidth={3} />
+                          ) : reached ? (
+                            <Check size={11} strokeWidth={3} />
+                          ) : (
+                            idx + 1
+                          )}
                         </span>
                         <span className="tk-step__label">{step.label}</span>
                         <span className="tk-step__time">
@@ -479,6 +498,8 @@ function DeliveryTrackingContent() {
                   </div>
                 </div>
               </div>
+              </>
+              )}
             </div>
           )}
         </div>
@@ -682,7 +703,7 @@ function DeliveryTrackingContent() {
           margin: 0;
           padding: 1.15rem 0 0;
           display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
+          grid-template-columns: repeat(6, minmax(0, 1fr));
         }
         .tk-step {
           position: relative;
@@ -750,6 +771,11 @@ function DeliveryTrackingContent() {
           background: #d5f5ec;
           color: #0f9f7a;
         }
+        .tk-step--done.tk-step--indigo .tk-step__label,
+        .tk-step--done.tk-step--indigo .tk-step__icon {
+          background: #e0e7ff;
+          color: #4f46e5;
+        }
         .tk-step--done.tk-step--blue .tk-step__label,
         .tk-step--done.tk-step--blue .tk-step__icon {
           background: #dbeafe;
@@ -769,6 +795,17 @@ function DeliveryTrackingContent() {
         .tk-step--done.tk-step--green .tk-step__icon {
           background: #dcfce7;
           color: #16a34a;
+        }
+        /* Delivery failed (replaces "Delivered" for failed parcels) */
+        .tk-step--done.tk-step--red .tk-step__label,
+        .tk-step--done.tk-step--red .tk-step__icon {
+          background: #fee2e2;
+          color: #dc2626;
+        }
+        .tk-step--failed .tk-step__marker {
+          background: #dc2626;
+          border-color: #dc2626;
+          color: #ffffff;
         }
         .tk-step__time {
           font-size: 0.7rem;
