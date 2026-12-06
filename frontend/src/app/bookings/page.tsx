@@ -15,6 +15,7 @@ import DeliveriesTable from '@/components/customer/DeliveriesTable';
 const DELIVERY_TABS = [
   { key: 'ALL', label: 'ALL' },
   { key: 'CREATED', label: 'CREATED' },
+  { key: 'ASSIGNED', label: 'ASSIGNED' },
   { key: 'PICKED UP', label: 'PICKED UP' },
   { key: 'IN TRANSIT', label: 'IN TRANSIT' },
   { key: 'OUT FOR DELIVERY', label: 'OUT FOR DELIVERY' },
@@ -28,10 +29,14 @@ function normalizeStatus(status?: string): string {
   return (status || '').replace(/_/g, ' ').trim().toUpperCase();
 }
 
-/** Whether an order belongs under a filter tab (FAILED also covers DELIVERY_FAILED). */
+/**
+ * Whether an order belongs under a filter tab
+ * (ASSIGNED covers PICKUP_ASSIGNED, the "Courier Assigned" step; FAILED also covers DELIVERY_FAILED).
+ */
 function matchesTab(status: string | undefined, tab: DeliveryTab): boolean {
   if (tab === 'ALL') return true;
   const s = normalizeStatus(status);
+  if (tab === 'ASSIGNED') return s === 'PICKUP ASSIGNED' || s === 'COURIER ASSIGNED';
   if (tab === 'FAILED') return s === 'FAILED' || s === 'DELIVERY FAILED';
   return s === tab;
 }
