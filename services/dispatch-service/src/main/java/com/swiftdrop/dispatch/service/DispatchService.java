@@ -438,11 +438,19 @@ public class DispatchService {
                 Optional<PickupTask> pickupOpt = pickupTaskRepository.findByOrderId(orderId.trim())
                         .or(() -> pickupTaskRepository.findByTrackingNumberIgnoreCase(orderId.trim()));
                 if (pickupOpt.isPresent()) {
+                    PickupTask pickup = pickupOpt.get();
                     if (targetBranchId == null) {
-                        targetBranchId = pickupOpt.get().getOriginBranchId();
+                        if (principal != null
+                                && !principal.isAdmin()
+                                && principal.branchId() != null
+                                && Objects.equals(principal.branchId(), pickup.getDestinationBranchId())) {
+                            targetBranchId = pickup.getDestinationBranchId();
+                        } else {
+                            targetBranchId = pickup.getOriginBranchId();
+                        }
                     }
                     if (effectiveWeight == null) {
-                        effectiveWeight = pickupOpt.get().getWeightKg();
+                        effectiveWeight = pickup.getWeightKg();
                     }
                 }
             }
