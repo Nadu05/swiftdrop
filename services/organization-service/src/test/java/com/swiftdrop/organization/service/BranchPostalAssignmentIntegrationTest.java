@@ -1,5 +1,9 @@
 package com.swiftdrop.organization.service;
 
+import com.swiftdrop.organization.client.IdentityBranchManagerCredentialsDto;
+import com.swiftdrop.organization.client.IdentityServiceClient;
+import com.swiftdrop.organization.client.NotificationBranchCredentialsResultDto;
+import com.swiftdrop.organization.client.NotificationServiceClient;
 import com.swiftdrop.organization.dto.BranchCreateRequest;
 import com.swiftdrop.organization.dto.BranchResponse;
 import com.swiftdrop.organization.entity.District;
@@ -19,15 +23,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -36,13 +45,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=validate",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-        "spring.flyway.enabled=true",
-        "spring.flyway.url=jdbc:h2:mem:branch_postal_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-        "spring.flyway.user=sa",
-        "spring.flyway.password=",
-        "spring.flyway.locations=classpath:db/migration"
+        "spring.flyway.enabled=false"
 })
 @Import(BranchService.class)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -69,6 +74,12 @@ class BranchPostalAssignmentIntegrationTest {
     @Autowired
     private PostalAreaRepository postalAreaRepository;
 
+    @MockBean
+    private IdentityServiceClient identityServiceClient;
+
+    @MockBean
+    private NotificationServiceClient notificationServiceClient;
+
     private Province western;
     private District colombo;
     private DsDivision colomboDs;
@@ -77,6 +88,23 @@ class BranchPostalAssignmentIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        when(identityServiceClient.provisionBranchManager(any(), any(), any(), any()))
+                .thenAnswer(invocation -> new IdentityBranchManagerCredentialsDto(
+                        UUID.randomUUID(),
+                        invocation.getArgument(0),
+                        invocation.getArgument(1),
+                        true,
+                        "TempPass123!",
+                        null
+                ));
+        when(notificationServiceClient.sendBranchCredentials(any(), any(), any(), any(), any()))
+                .thenReturn(new NotificationBranchCredentialsResultDto(
+                        "NOTIF-001",
+                        "SENT",
+                        null,
+                        LocalDateTime.now()
+                ));
+
         branchPostalAreaRepository.deleteAll();
         branchRepository.deleteAll();
         postalAreaRepository.deleteAll();

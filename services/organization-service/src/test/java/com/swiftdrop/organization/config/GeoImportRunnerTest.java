@@ -33,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
-        "spring.flyway.enabled=false"
+        "spring.flyway.enabled=false",
+        "app.geo-import.async=false"
 })
 @Import({GeoImportRunner.class, GeoImportService.class, ObjectMapper.class})
 class GeoImportRunnerTest {
@@ -109,6 +110,12 @@ class GeoImportRunnerTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        gnDivisionRepository.deleteAllInBatch();
+        postalAreaRepository.deleteAllInBatch();
+        dsDivisionRepository.deleteAllInBatch();
+        districtRepository.deleteAllInBatch();
+        provinceRepository.deleteAllInBatch();
+
         bundleFile = tempDir.resolve("sri-lanka-geo-bundle.json");
         Files.writeString(bundleFile, BUNDLE_JSON, StandardCharsets.UTF_8);
     }
