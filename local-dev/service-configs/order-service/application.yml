@@ -80,16 +80,18 @@ swiftdrop:
   pricing:
     provisional: true
     currency: LKR
-    base-fee: 450.00
-    per-km-rate: 65.00
+    base-fee: 300.00
+    per-km-rate: 5.00
+    distance-taper-threshold-km: 80.00
+    long-distance-per-km-rate: 0.50
     included-weight-kg: 1.00
-    per-kg-rate: 120.00
+    per-kg-rate: 60.00
     quote-validity-minutes: 30
     size-surcharges:
       SMALL: 0.00
-      MEDIUM: 250.00
-      LARGE: 650.00
-      EXTRA_LARGE: 1200.00
+      MEDIUM: 50.00
+      LARGE: 150.00
+      EXTRA_LARGE: 300.00
   ai:
     enabled: ${SWIFTDROP_AI_ENABLED:true}
     provider: ${SWIFTDROP_AI_PROVIDER:gemini}

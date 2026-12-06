@@ -109,8 +109,9 @@ class OrderServiceTest {
         assertThat(response.isProvisionalPricing()).isTrue();
         assertThat(response.getOriginBranch().getBranchCode()).isEqualTo("CMB-CENTRAL");
         assertThat(response.getDestinationBranch().getBranchCode()).isEqualTo("KDY-MAIN");
-        assertThat(response.getEstimatedFee()).isGreaterThan(new BigDecimal("1000.00"));
-        assertThat(response.getBreakdown().getSizeSurcharge()).isEqualByComparingTo("250.00");
+        assertThat(response.getEstimatedFee()).isGreaterThan(new BigDecimal("500.00"));
+        assertThat(response.getEstimatedFee()).isLessThan(new BigDecimal("1500.00"));
+        assertThat(response.getBreakdown().getSizeSurcharge()).isEqualByComparingTo("50.00");
     }
 
     @Test

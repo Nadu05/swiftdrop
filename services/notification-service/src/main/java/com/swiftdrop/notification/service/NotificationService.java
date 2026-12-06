@@ -21,6 +21,7 @@ import com.swiftdrop.notification.security.NotificationUserPrincipal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,9 +45,19 @@ public class NotificationService {
     private final NotificationProcessedEventRepository processedEventRepository;
     private final NotificationSenderPort senderPort;
     private final NotificationAuditHelper auditHelper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @org.springframework.beans.factory.annotation.Value("${app.frontend.base-url:http://localhost:3000}")
     private String frontendBaseUrl = "http://localhost:3000";
+
+    public NotificationService(
+            NotificationRepository notificationRepository,
+            NotificationOrderContactRepository contactRepository,
+            NotificationProcessedEventRepository processedEventRepository,
+            NotificationSenderPort senderPort,
+            NotificationAuditHelper auditHelper) {
+        this(notificationRepository, contactRepository, processedEventRepository, senderPort, auditHelper, null);
+    }
 
     @Autowired
     public NotificationService(
@@ -54,12 +65,14 @@ public class NotificationService {
             NotificationOrderContactRepository contactRepository,
             NotificationProcessedEventRepository processedEventRepository,
             NotificationSenderPort senderPort,
-            @Autowired(required = false) NotificationAuditHelper auditHelper) {
+            @Autowired(required = false) NotificationAuditHelper auditHelper,
+            @Autowired(required = false) ApplicationEventPublisher eventPublisher) {
         this.notificationRepository = notificationRepository;
         this.contactRepository = contactRepository;
         this.processedEventRepository = processedEventRepository;
         this.senderPort = senderPort;
         this.auditHelper = auditHelper;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<NotificationDto> processDomainEvent(Map<String, Object> event) {
@@ -150,7 +163,7 @@ public class NotificationService {
 
         List<NotificationDto> dispatched = new ArrayList<>();
         for (NotificationEntity entity : created) {
-            dispatched.add(toDto(deliverAndSave(entity)));
+            dispatched.add(toDto(queueForAsyncDelivery(entity)));
         }
 
         processedEventRepository.save(new NotificationProcessedEvent(
@@ -238,7 +251,7 @@ public class NotificationService {
         List<NotificationEntity> failed = notificationRepository.findByStatusOrderByCreatedAtAsc(NotificationEntity.STATUS_FAILED);
         List<NotificationDto> retried = new ArrayList<>();
         for (NotificationEntity entity : failed) {
-            retried.add(toDto(deliverAndSave(entity)));
+            retried.add(toDto(queueForAsyncDelivery(entity)));
         }
         return retried;
     }
@@ -263,7 +276,7 @@ public class NotificationService {
         entity.setChannel("EMAIL");
         entity.setRecipientEmail(recipientEmail);
         entity.setRecipientName(branchName + " Branch Admin");
-        entity.setTitle("Welcome to SwiftDrop – Your Branch Admin Account (" + branchName + ")");
+        entity.setTitle("Welcome to SwiftDrop – Your Branch Admin Account (" + branchName + " - " + branchCode + ")");
         entity.setMessage(String.format(
                 "Welcome to SwiftDrop!%n%n"
                         + "Your Branch Admin account for %s (%s) has been created.%n%n"
@@ -276,31 +289,15 @@ public class NotificationService {
         ));
         entity.setCorrelationId(CorrelationIdHolder.currentOrNew());
         entity.setStatus(NotificationEntity.STATUS_PENDING);
-        entity.setAttemptCount(1);
+        entity.setAttemptCount(0);
 
-        try {
-            senderPort.send(entity);
-            entity.setStatus(NotificationEntity.STATUS_SENT);
-            entity.setSentAt(LocalDateTime.now());
-            entity.setErrorMessage(null);
-            notificationRepository.save(entity);
-            return new BranchCredentialsNotificationResponse(
-                    entity.getNotificationCode(),
-                    NotificationEntity.STATUS_SENT,
-                    null,
-                    entity.getSentAt()
-            );
-        } catch (RuntimeException ex) {
-            entity.setStatus(NotificationEntity.STATUS_FAILED);
-            entity.setErrorMessage(truncate(ex.getMessage(), 950));
-            notificationRepository.save(entity);
-            return new BranchCredentialsNotificationResponse(
-                    entity.getNotificationCode(),
-                    NotificationEntity.STATUS_FAILED,
-                    entity.getErrorMessage(),
-                    null
-            );
-        }
+        NotificationEntity saved = queueForAsyncDelivery(entity);
+        return new BranchCredentialsNotificationResponse(
+                saved.getNotificationCode(),
+                saved.getStatus(),
+                null,
+                saved.getSentAt()
+        );
     }
 
     public PasswordResetNotificationResponse sendPasswordReset(PasswordResetNotificationRequest request) {
@@ -328,31 +325,15 @@ public class NotificationService {
         ));
         entity.setCorrelationId(CorrelationIdHolder.currentOrNew());
         entity.setStatus(NotificationEntity.STATUS_PENDING);
-        entity.setAttemptCount(1);
+        entity.setAttemptCount(0);
 
-        try {
-            senderPort.send(entity);
-            entity.setStatus(NotificationEntity.STATUS_SENT);
-            entity.setSentAt(LocalDateTime.now());
-            entity.setErrorMessage(null);
-            notificationRepository.save(entity);
-            return new PasswordResetNotificationResponse(
-                    entity.getNotificationCode(),
-                    NotificationEntity.STATUS_SENT,
-                    null,
-                    entity.getSentAt()
-            );
-        } catch (RuntimeException ex) {
-            entity.setStatus(NotificationEntity.STATUS_FAILED);
-            entity.setErrorMessage(truncate(ex.getMessage(), 950));
-            notificationRepository.save(entity);
-            return new PasswordResetNotificationResponse(
-                    entity.getNotificationCode(),
-                    NotificationEntity.STATUS_FAILED,
-                    entity.getErrorMessage(),
-                    null
-            );
-        }
+        NotificationEntity saved = queueForAsyncDelivery(entity);
+        return new PasswordResetNotificationResponse(
+                saved.getNotificationCode(),
+                saved.getStatus(),
+                null,
+                saved.getSentAt()
+        );
     }
 
     public TestEmailResponse sendTestEmail(TestEmailRequest request) {
@@ -398,6 +379,23 @@ public class NotificationService {
                     LocalDateTime.now()
             );
         }
+    }
+
+    private NotificationEntity queueForAsyncDelivery(NotificationEntity entity) {
+        if (eventPublisher == null) {
+            log.warn("[corr={}] ApplicationEventPublisher unavailable; falling back to synchronous delivery for [{}]",
+                    entity.getCorrelationId(), entity.getNotificationCode());
+            return deliverAndSave(entity);
+        }
+        entity.setStatus(NotificationEntity.STATUS_PENDING);
+        entity.setErrorMessage(null);
+        NotificationEntity saved = notificationRepository.save(entity);
+        eventPublisher.publishEvent(new NotificationQueuedEvent(
+                saved.getId(),
+                saved.getNotificationCode(),
+                saved.getCorrelationId()
+        ));
+        return saved;
     }
 
     private NotificationEntity deliverAndSave(NotificationEntity entity) {

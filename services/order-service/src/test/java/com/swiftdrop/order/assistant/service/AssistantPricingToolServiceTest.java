@@ -82,9 +82,9 @@ class AssistantPricingToolServiceTest {
         assertThat(outcome.currency()).isEqualTo("LKR");
         assertThat(outcome.parcelSize()).isEqualTo(ParcelSize.MEDIUM);
         assertThat(outcome.weightKg()).isEqualByComparingTo("2.00");
-        assertThat(outcome.baseFee()).isEqualByComparingTo("450.00");
-        assertThat(outcome.weightFee()).isEqualByComparingTo("120.00");
-        assertThat(outcome.sizeSurcharge()).isEqualByComparingTo("250.00");
+        assertThat(outcome.baseFee()).isEqualByComparingTo("300.00");
+        assertThat(outcome.weightFee()).isEqualByComparingTo("60.00");
+        assertThat(outcome.sizeSurcharge()).isEqualByComparingTo("50.00");
         assertThat(outcome.estimatedDistanceKm()).isGreaterThan(new BigDecimal("80.00"));
         assertThat(outcome.totalFee()).isEqualByComparingTo(
                 outcome.baseFee().add(outcome.distanceFee()).add(outcome.weightFee()).add(outcome.sizeSurcharge())
@@ -119,9 +119,9 @@ class AssistantPricingToolServiceTest {
         assertThat(outcome.originBranchName()).isEqualTo("Colombo South");
         assertThat(outcome.destinationBranchName()).isEqualTo("Kegalle");
         assertThat(outcome.estimatedDistanceKm()).isEqualByComparingTo("100.00");
-        assertThat(outcome.sizeSurcharge()).isEqualByComparingTo("650.00");
-        // base 450 + dist (100 * 65 = 6500) + weight ((3.5 - 1) * 120 = 300) + large 650 = 7900.00
-        assertThat(outcome.totalFee()).isEqualByComparingTo("7900.00");
+        assertThat(outcome.sizeSurcharge()).isEqualByComparingTo("150.00");
+        // base 300 + dist (80 * 5 + 20 * 0.50 = 410) + weight ((3.5 - 1) * 60 = 150) + large 150 = 1010.00
+        assertThat(outcome.totalFee()).isEqualByComparingTo("1010.00");
     }
 
     @Test

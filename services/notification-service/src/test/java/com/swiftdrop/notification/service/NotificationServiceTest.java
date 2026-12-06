@@ -3,6 +3,10 @@ package com.swiftdrop.notification.service;
 import com.swiftdrop.notification.dto.BranchCredentialsNotificationRequest;
 import com.swiftdrop.notification.dto.BranchCredentialsNotificationResponse;
 import com.swiftdrop.notification.dto.NotificationDto;
+import com.swiftdrop.notification.dto.PasswordResetNotificationRequest;
+import com.swiftdrop.notification.dto.PasswordResetNotificationResponse;
+import com.swiftdrop.notification.dto.TestEmailRequest;
+import com.swiftdrop.notification.dto.TestEmailResponse;
 import com.swiftdrop.notification.entity.NotificationEntity;
 import com.swiftdrop.notification.entity.NotificationOrderContact;
 import com.swiftdrop.notification.entity.NotificationProcessedEvent;
@@ -16,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import org.springframework.security.access.AccessDeniedException;
 import java.util.*;
@@ -234,15 +239,45 @@ class NotificationServiceTest {
         NotificationUserPrincipal internal = new NotificationUserPrincipal("svc-org", "internal@swiftdrop.lk", List.of("INTERNAL_SERVICE"));
         doThrow(new NotificationDeliveryException("SMTP connection refused")).when(senderPort).send(any());
 
-        BranchCredentialsNotificationResponse response = notificationService.sendBranchCredentials(request, internal);
+        assertThatThrownBy(() -> notificationService.sendBranchCredentials(request, internal))
+                .isInstanceOf(NotificationDeliveryException.class)
+                .hasMessageContaining("SMTP connection refused");
+    }
 
-        assertThat(response.status()).isEqualTo(NotificationEntity.STATUS_FAILED);
-        assertThat(response.errorMessage()).contains("SMTP connection refused");
-        assertThat(response.sentAt()).isNull();
-        verify(notificationRepository).save(argThat(n ->
-                NotificationEntity.STATUS_FAILED.equals(n.getStatus())
-                        && "SMTP connection refused".equals(n.getErrorMessage())
-        ));
+    @Test
+    void asyncDispatch_WhenEventPublisherConfigured_QueuesPendingWithoutBlockingOnSmtp() {
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        NotificationService asyncService = new NotificationService(
+                notificationRepository,
+                contactRepository,
+                processedEventRepository,
+                senderPort,
+                auditHelper,
+                publisher
+        );
+
+        NotificationUserPrincipal admin = new NotificationUserPrincipal("admin-1", "admin@swiftdrop.lk", List.of("ADMIN"));
+        BranchCredentialsNotificationResponse credResp = asyncService.sendBranchCredentials(
+                new BranchCredentialsNotificationRequest("kandy@swiftdrop.lk", "Kandy Hub", "KDY", "kandy@swiftdrop.lk", "TempPass#123"),
+                admin
+        );
+        assertThat(credResp.status()).isEqualTo(NotificationEntity.STATUS_PENDING);
+        assertThat(credResp.sentAt()).isNull();
+
+        PasswordResetNotificationResponse resetResp = asyncService.sendPasswordReset(
+                new PasswordResetNotificationRequest("user@swiftdrop.lk", "reset-tok-123", null)
+        );
+        assertThat(resetResp.status()).isEqualTo(NotificationEntity.STATUS_PENDING);
+
+        // Neither async call should invoke SMTP synchronously
+        verify(senderPort, never()).send(any());
+        verify(publisher, times(2)).publishEvent(any(NotificationQueuedEvent.class));
+
+        // Diagnostic test-email must remain synchronous
+        TestEmailResponse testResp = asyncService.sendTestEmail(new TestEmailRequest("diag@swiftdrop.lk"));
+        assertThat(testResp.success()).isTrue();
+        assertThat(testResp.status()).isEqualTo(NotificationEntity.STATUS_SENT);
+        verify(senderPort, times(1)).send(any(NotificationEntity.class));
     }
 
     @Test

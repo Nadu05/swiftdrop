@@ -114,4 +114,42 @@ class PricingEngineServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Distance cannot be negative");
     }
+
+    @Test
+    void calculatePrice_DefaultSriLankanRates_AppliesTaperedDistanceAndRealisticTotals() {
+        PricingEngineService defaultEngine = new PricingEngineService(new PricingProperties());
+
+        // 10 km, 1 kg SMALL: base 300 + distance (10 * 5 = 50) + weight 0 + size 0 = 350.00 LKR
+        PricingEngineService.PricingCalculationResult shortTrip = defaultEngine.calculatePrice(
+                10.0, new BigDecimal("1.00"), ParcelSize.SMALL);
+        assertThat(shortTrip.baseFee()).isEqualByComparingTo("300.00");
+        assertThat(shortTrip.distanceFee()).isEqualByComparingTo("50.00");
+        assertThat(shortTrip.weightFee()).isEqualByComparingTo("0.00");
+        assertThat(shortTrip.sizeSurcharge()).isEqualByComparingTo("0.00");
+        assertThat(shortTrip.totalFee()).isEqualByComparingTo("350.00");
+
+        // Colombo-Kandy (~115 km), 2 kg MEDIUM:
+        // base 300 + distance (80 * 5 + 35 * 0.50 = 417.50) + weight (1 * 60 = 60) + size 50 = 827.50 LKR
+        PricingEngineService.PricingCalculationResult kandy = defaultEngine.calculatePrice(
+                115.0, new BigDecimal("2.00"), ParcelSize.MEDIUM);
+        assertThat(kandy.distanceFee()).isEqualByComparingTo("417.50");
+        assertThat(kandy.weightFee()).isEqualByComparingTo("60.00");
+        assertThat(kandy.sizeSurcharge()).isEqualByComparingTo("50.00");
+        assertThat(kandy.totalFee()).isEqualByComparingTo("827.50");
+
+        // Colombo-Jaffna (~390 km), 1 kg SMALL:
+        // base 300 + distance (80 * 5 + 310 * 0.50 = 555.00) + weight 0 + size 0 = 855.00 LKR
+        PricingEngineService.PricingCalculationResult jaffna = defaultEngine.calculatePrice(
+                390.0, new BigDecimal("1.00"), ParcelSize.SMALL);
+        assertThat(jaffna.distanceFee()).isEqualByComparingTo("555.00");
+        assertThat(jaffna.totalFee()).isEqualByComparingTo("855.00");
+
+        // Monotonicity check: Jaffna (390 km) > Galle/Kandy (115 km) > Negombo (38 km)
+        PricingEngineService.PricingCalculationResult negombo = defaultEngine.calculatePrice(
+                38.0, new BigDecimal("1.00"), ParcelSize.SMALL);
+        PricingEngineService.PricingCalculationResult galle = defaultEngine.calculatePrice(
+                115.0, new BigDecimal("1.00"), ParcelSize.SMALL);
+        assertThat(jaffna.totalFee()).isGreaterThan(galle.totalFee());
+        assertThat(galle.totalFee()).isGreaterThan(negombo.totalFee());
+    }
 }
