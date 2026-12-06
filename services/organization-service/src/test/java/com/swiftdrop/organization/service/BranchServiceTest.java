@@ -1,10 +1,14 @@
 package com.swiftdrop.organization.service;
 
+import com.swiftdrop.organization.client.IdentityBranchManagerCredentialsDto;
+import com.swiftdrop.organization.client.IdentityServiceClient;
+import com.swiftdrop.organization.client.NotificationBranchCredentialsResultDto;
+import com.swiftdrop.organization.client.NotificationServiceClient;
 import com.swiftdrop.organization.dto.BranchCreateRequest;
+import com.swiftdrop.organization.dto.BranchPostalAreasUpdateRequest;
 import com.swiftdrop.organization.dto.BranchResponse;
 import com.swiftdrop.organization.dto.BranchUpdateRequest;
 import com.swiftdrop.organization.entity.Branch;
-import com.swiftdrop.organization.entity.BranchPostalArea;
 import com.swiftdrop.organization.entity.District;
 import com.swiftdrop.organization.entity.PostalArea;
 import com.swiftdrop.organization.entity.Province;
@@ -28,6 +32,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,6 +59,12 @@ class BranchServiceTest {
 
     @Mock
     private BranchPostalAreaRepository branchPostalAreaRepository;
+
+    @Mock
+    private IdentityServiceClient identityServiceClient;
+
+    @Mock
+    private NotificationServiceClient notificationServiceClient;
 
     @InjectMocks
     private BranchService service;
@@ -114,6 +125,22 @@ class BranchServiceTest {
         when(repository.save(any(Branch.class))).thenReturn(sampleBranch);
         when(postalAreaRepository.findAllById(any())).thenReturn(List.of(samplePostalArea));
         when(branchPostalAreaRepository.findActiveByPostalAreaIdIn(any())).thenReturn(List.of());
+        when(identityServiceClient.provisionBranchManager(any(), any(), any(), any()))
+                .thenReturn(new IdentityBranchManagerCredentialsDto(
+                        UUID.randomUUID(),
+                        1L,
+                        "colombo@swiftdrop.lk",
+                        true,
+                        "TempPass123!",
+                        null
+                ));
+        when(notificationServiceClient.sendBranchCredentials(any(), any(), any(), any(), any()))
+                .thenReturn(new NotificationBranchCredentialsResultDto(
+                        "NOTIF-001",
+                        "SENT",
+                        null,
+                        LocalDateTime.now()
+                ));
 
         BranchResponse response = service.create(request);
 
@@ -122,7 +149,7 @@ class BranchServiceTest {
         assertThat(response.getCode()).isEqualTo("BR-COL-001");
         assertThat(response.getName()).isEqualTo("Colombo Central Branch");
         assertThat(response.getStatus()).isEqualTo("ACTIVE");
-        verify(repository, times(1)).save(any(Branch.class));
+        verify(repository, times(2)).save(any(Branch.class));
     }
 
     @Test
@@ -228,19 +255,13 @@ class BranchServiceTest {
     }
 
     @Test
-    @DisplayName("Should activate an inactive branch when it has at least one active postal area")
+    @DisplayName("Should activate an inactive branch")
     void shouldActivateBranch() {
         sampleBranch.setStatus(BranchStatus.INACTIVE);
         BranchUpdateRequest request = new BranchUpdateRequest();
         request.setStatus("ACTIVE");
 
-        BranchPostalArea activeAssignment = new BranchPostalArea();
-        activeAssignment.setBranch(sampleBranch);
-        activeAssignment.setPostalArea(samplePostalArea);
-        activeAssignment.setActive(true);
-
         when(repository.findById(1L)).thenReturn(Optional.of(sampleBranch));
-        when(branchPostalAreaRepository.findByBranchIdAndIsActiveTrue(1L)).thenReturn(List.of(activeAssignment));
         when(repository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         BranchResponse response = service.update(1L, request);
@@ -249,20 +270,18 @@ class BranchServiceTest {
     }
 
     @Test
-    @DisplayName("Should reject activating a branch with zero active postal areas")
+    @DisplayName("Should reject clearing all active postal areas on an active branch")
     void shouldRejectActivatingBranchWithZeroActivePostalAreas() {
-        sampleBranch.setStatus(BranchStatus.INACTIVE);
-        BranchUpdateRequest request = new BranchUpdateRequest();
-        request.setStatus("ACTIVE");
+        sampleBranch.setStatus(BranchStatus.ACTIVE);
+        BranchPostalAreasUpdateRequest request = new BranchPostalAreasUpdateRequest(List.of());
 
         when(repository.findById(1L)).thenReturn(Optional.of(sampleBranch));
-        when(branchPostalAreaRepository.findByBranchIdAndIsActiveTrue(1L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.update(1L, request))
+        assertThatThrownBy(() -> service.updatePostalAreas(1L, request))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("An ACTIVE branch must have at least one assigned Postal Area");
 
-        verify(repository, never()).save(any(Branch.class));
+        verify(branchPostalAreaRepository, never()).saveAll(any());
     }
 
     @Test
