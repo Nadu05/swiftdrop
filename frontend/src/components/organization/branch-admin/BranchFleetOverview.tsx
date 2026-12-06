@@ -343,8 +343,8 @@ export default function BranchFleetOverview() {
 
       {/* Filter Bar */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAF0] bg-white p-4 shadow-sm">
-        <div className="relative min-w-[240px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+        <div className="relative flex min-w-[240px] flex-1 items-center">
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#64748B]" />
           <input
             type="search"
             value={searchQuery}
@@ -474,7 +474,7 @@ export default function BranchFleetOverview() {
                       </td>
 
                       {isGlobalAdmin && (
-                        <td data-label="Branch">
+                        <td data-label="Branch" style={{ whiteSpace: 'nowrap' }}>
                           {courier.branchId && branchMap.get(Number(courier.branchId)) ? (
                             <div className="flex flex-col gap-0.5">
                               <span className="text-xs font-semibold text-[#111827]">
@@ -494,14 +494,14 @@ export default function BranchFleetOverview() {
                         </td>
                       )}
 
-                      <td data-label="Contact">
-                        <span className="inline-flex items-center gap-1.5 text-xs text-[#475569]">
-                          <Phone className="h-3 w-3 text-[#64748B]" />
+                      <td data-label="Contact" style={{ whiteSpace: 'nowrap' }}>
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[#475569]">
+                          <Phone className="h-3 w-3 shrink-0 text-[#64748B]" />
                           {courier.phone || '—'}
                         </span>
                       </td>
 
-                      <td data-label="Vehicle">
+                      <td data-label="Vehicle" style={{ whiteSpace: 'nowrap' }}>
                         <div className="text-xs font-medium text-[#111827]">
                           {courier.vehicleType}
                         </div>

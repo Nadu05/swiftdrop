@@ -43,13 +43,12 @@ import {
 import {
   FAILED_DELIVERY_REASONS,
   type CourierJob,
-  type ProofOfDeliveryType,
 } from '@/types/courier.types';
 
 /**
  * Courier Active Delivery & Field Completion page (`/courier/active`).
  * Supports both Pickup Tasks (`PKP-*`) and Last-Mile Delivery Jobs (`DLV-*`)
- * with React Hook Form + Zod validated POD upload/OTP/signature and failure reporting.
+ * with React Hook Form + Zod validated POD (signature or photo) and failure reporting.
  */
 function ActiveDeliveryContent() {
   const params = useSearchParams();
@@ -76,7 +75,7 @@ function ActiveDeliveryContent() {
   const podForm = useForm<PodSubmissionFormValues>({
     resolver: zodResolver(podSubmissionSchema),
     defaultValues: {
-      type: 'OTP',
+      type: 'SIGNATURE',
       receivedBy: '',
       reference: '',
       notes: '',
@@ -100,7 +99,7 @@ function ActiveDeliveryContent() {
     setPhotoPreviewName(null);
     if (job) {
       podForm.reset({
-        type: 'OTP',
+        type: 'SIGNATURE',
         receivedBy: job.recipient.name || '',
         reference: '',
         notes: '',
@@ -195,8 +194,7 @@ function ActiveDeliveryContent() {
 
   const attemptCount = job?.attemptCount ?? 0;
   const maxAttempts = job?.maxAttempts ?? 3;
-  const podPlaceholder: Record<ProofOfDeliveryType, string> = {
-    OTP: '6-digit recipient OTP (e.g. 482910)',
+  const podPlaceholder: Record<PodSubmissionFormValues['type'], string> = {
     SIGNATURE: 'Signature reference or signed recipient name',
     PHOTO: 'Upload image below or enter photo URL / reference',
   };
@@ -395,8 +393,8 @@ function ActiveDeliveryContent() {
 
                 <div>
                   <label style={labelStyle}>Verification Method</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem' }}>
-                    {(['OTP', 'SIGNATURE', 'PHOTO'] as ProofOfDeliveryType[]).map((typeOption) => {
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
+                    {(['SIGNATURE', 'PHOTO'] as const).map((typeOption) => {
                       const active = podType === typeOption;
                       return (
                         <button
@@ -410,7 +408,7 @@ function ActiveDeliveryContent() {
                           className={active ? 'btn btn-primary' : 'btn btn-secondary'}
                           style={{ padding: '0.5rem', fontSize: '0.8rem' }}
                         >
-                          {typeOption}
+                          {typeOption === 'SIGNATURE' ? 'Signature' : 'Photo'}
                         </button>
                       );
                     })}
@@ -468,9 +466,7 @@ function ActiveDeliveryContent() {
 
                 <div>
                   <label style={labelStyle} htmlFor="pod-reference">
-                    {podType === 'OTP'
-                      ? 'OTP Verification Code'
-                      : podType === 'SIGNATURE'
+                    {podType === 'SIGNATURE'
                       ? 'Signature Reference / Typed Sign-off'
                       : 'Photo Reference / Data URI'}
                   </label>

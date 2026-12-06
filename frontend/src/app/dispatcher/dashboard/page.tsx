@@ -351,7 +351,7 @@ export default function DispatcherDashboardPage() {
           </div>
         ) : (
           <div className="dispatcher-table-wrapper">
-            <table className="dispatcher-table">
+            <table className="dispatcher-table dispatcher-table--stack">
               <thead>
                 <tr>
                   <th>Tracking / Order</th>
@@ -370,7 +370,7 @@ export default function DispatcherDashboardPage() {
                       onClick={() => setSelectedOrder(order)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td>
+                      <td data-label="Tracking / Order">
                         <div className="dispatcher-tracking-number" style={{ color: '#2563eb' }}>
                           {order.trackingNumber}
                         </div>
@@ -378,7 +378,7 @@ export default function DispatcherDashboardPage() {
                           #{order.id} · {order.weightKg} kg
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Route">
                         <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.875rem' }}>
                           {order.originBranchName || `Hub #${order.originBranchId}`} →{' '}
                           {order.destinationBranchName || `Hub #${order.destinationBranchId}`}
@@ -387,7 +387,7 @@ export default function DispatcherDashboardPage() {
                           {caps.isSameBranch ? 'Same-Branch' : 'Inter-Branch'}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Sender → Recipient">
                         <div style={{ fontSize: '0.8125rem', color: '#0f172a', fontWeight: 600 }}>
                           {order.pickupContactName || 'Sender'} →{' '}
                           {order.dropoffContactName || 'Recipient'}
@@ -396,7 +396,7 @@ export default function DispatcherDashboardPage() {
                           {order.dropoffAddress}
                         </div>
                       </td>
-                      <td>
+                      <td data-label="Status">
                         <span className="dispatcher-status-badge dispatcher-status-badge--info">
                           {order.status}
                         </span>
@@ -406,7 +406,7 @@ export default function DispatcherDashboardPage() {
                           </div>
                         )}
                       </td>
-                      <td style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                      <td data-label="Action" style={{ textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
                         <button
                           type="button"
                           className="dispatcher-btn-primary"

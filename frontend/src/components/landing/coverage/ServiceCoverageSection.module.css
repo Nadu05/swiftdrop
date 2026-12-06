@@ -401,3 +401,20 @@
     padding: 0.82rem 1.25rem;
   }
 }
+
+@media (max-width: 480px) {
+  .inner {
+    padding: 3rem 1rem;
+  }
+
+  .mapPanel,
+  .checkerCard,
+  .detailsCard {
+    padding: 1.15rem;
+    border-radius: 14px;
+  }
+
+  .branchItem {
+    flex-wrap: wrap;
+  }
+}
