@@ -20,18 +20,20 @@ public class PricingProperties {
 
     private boolean provisional = true;
     private String currency = "LKR";
-    private BigDecimal baseFee = new BigDecimal("450.00");
-    private BigDecimal perKmRate = new BigDecimal("65.00");
+    private BigDecimal baseFee = new BigDecimal("300.00");
+    private BigDecimal perKmRate = new BigDecimal("5.00");
+    private BigDecimal distanceTaperThresholdKm = new BigDecimal("80.00");
+    private BigDecimal longDistancePerKmRate = new BigDecimal("0.50");
     private BigDecimal includedWeightKg = new BigDecimal("1.00");
-    private BigDecimal perKgRate = new BigDecimal("120.00");
+    private BigDecimal perKgRate = new BigDecimal("60.00");
     private int quoteValidityMinutes = 30;
     private Map<ParcelSize, BigDecimal> sizeSurcharges = new EnumMap<>(ParcelSize.class);
 
     public PricingProperties() {
         sizeSurcharges.put(ParcelSize.SMALL, new BigDecimal("0.00"));
-        sizeSurcharges.put(ParcelSize.MEDIUM, new BigDecimal("250.00"));
-        sizeSurcharges.put(ParcelSize.LARGE, new BigDecimal("650.00"));
-        sizeSurcharges.put(ParcelSize.EXTRA_LARGE, new BigDecimal("1200.00"));
+        sizeSurcharges.put(ParcelSize.MEDIUM, new BigDecimal("50.00"));
+        sizeSurcharges.put(ParcelSize.LARGE, new BigDecimal("150.00"));
+        sizeSurcharges.put(ParcelSize.EXTRA_LARGE, new BigDecimal("300.00"));
     }
 
     public boolean isProvisional() {
@@ -64,6 +66,22 @@ public class PricingProperties {
 
     public void setPerKmRate(BigDecimal perKmRate) {
         this.perKmRate = perKmRate;
+    }
+
+    public BigDecimal getDistanceTaperThresholdKm() {
+        return distanceTaperThresholdKm;
+    }
+
+    public void setDistanceTaperThresholdKm(BigDecimal distanceTaperThresholdKm) {
+        this.distanceTaperThresholdKm = distanceTaperThresholdKm;
+    }
+
+    public BigDecimal getLongDistancePerKmRate() {
+        return longDistancePerKmRate;
+    }
+
+    public void setLongDistancePerKmRate(BigDecimal longDistancePerKmRate) {
+        this.longDistancePerKmRate = longDistancePerKmRate;
     }
 
     public BigDecimal getIncludedWeightKg() {

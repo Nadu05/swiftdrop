@@ -10,6 +10,12 @@ server:
 spring:
   application:
     name: notification-service
+  config:
+    import:
+      - optional:file:infrastructure/dev/.env[.properties]
+      - optional:file:../../infrastructure/dev/.env[.properties]
+      - optional:file:../../.env[.properties]
+      - optional:file:.env[.properties]
   datasource:
     url: jdbc:postgresql://localhost:${POSTGRES_PORT:5433}/swiftdrop_notification
     username: postgres
@@ -42,16 +48,18 @@ spring:
     password: password123
     connection-timeout: 10000
   mail:
-    host: ${SPRING_MAIL_HOST:localhost}
-    port: ${SPRING_MAIL_PORT:1025}
+    host: ${SPRING_MAIL_HOST:smtp.gmail.com}
+    port: ${SPRING_MAIL_PORT:587}
     username: ${SPRING_MAIL_USERNAME:}
     password: ${SPRING_MAIL_PASSWORD:}
+    default-encoding: UTF-8
     properties:
       mail:
         smtp:
-          auth: ${SPRING_MAIL_SMTP_AUTH:false}
+          auth: ${SPRING_MAIL_SMTP_AUTH:true}
           starttls:
-            enable: ${SPRING_MAIL_SMTP_STARTTLS:false}
+            enable: ${SPRING_MAIL_SMTP_STARTTLS:true}
+            required: ${SPRING_MAIL_SMTP_STARTTLS_REQUIRED:true}
           connectiontimeout: ${SPRING_MAIL_CONNECTION_TIMEOUT:5000}
           timeout: ${SPRING_MAIL_READ_TIMEOUT:5000}
           writetimeout: ${SPRING_MAIL_WRITE_TIMEOUT:5000}
@@ -64,6 +72,9 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    mail:
+      enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}
 
 springdoc:
   api-docs:
@@ -84,5 +95,11 @@ app:
   mail:
     enabled: ${SPRING_MAIL_ENABLED:true}
     from: ${SPRING_MAIL_FROM:noreply@swiftdrop.lk}
+    async:
+      core-pool-size: ${SPRING_MAIL_ASYNC_CORE_POOL_SIZE:4}
+      max-pool-size: ${SPRING_MAIL_ASYNC_MAX_POOL_SIZE:8}
+      queue-capacity: ${SPRING_MAIL_ASYNC_QUEUE_CAPACITY:100}
+      max-retry-attempts: ${SPRING_MAIL_ASYNC_MAX_RETRY_ATTEMPTS:3}
+      retry-initial-backoff-ms: ${SPRING_MAIL_ASYNC_RETRY_INITIAL_BACKOFF_MS:1000}
   frontend:
     base-url: ${APP_FRONTEND_BASE_URL:${FRONTEND_BASE_URL:http://localhost:3000}}

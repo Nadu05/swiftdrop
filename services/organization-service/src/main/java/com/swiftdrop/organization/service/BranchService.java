@@ -514,6 +514,9 @@ public class BranchService {
             if ("FAILED".equalsIgnoreCase(result.status())) {
                 branch.setCredentialEmailStatus(CredentialEmailStatus.FAILED);
                 branch.setCredentialEmailError(truncateError(result.errorMessage()));
+            } else if ("PENDING".equalsIgnoreCase(result.status())) {
+                branch.setCredentialEmailStatus(CredentialEmailStatus.PENDING);
+                branch.setCredentialEmailError(null);
             } else {
                 branch.setCredentialEmailStatus(CredentialEmailStatus.SENT);
                 branch.setCredentialEmailSentAt(

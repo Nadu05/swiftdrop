@@ -54,8 +54,7 @@ public class PricingEngineService {
 
         BigDecimal baseFee = pricingProperties.getBaseFee().setScale(2, RoundingMode.HALF_UP);
 
-        BigDecimal distanceFee = distanceKm.multiply(pricingProperties.getPerKmRate())
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal distanceFee = calculateDistanceFee(distanceKm);
 
         BigDecimal extraWeight = weightKg.subtract(pricingProperties.getIncludedWeightKg());
         if (extraWeight.compareTo(BigDecimal.ZERO) < 0) {
@@ -83,6 +82,23 @@ public class PricingEngineService {
                 pricingProperties.getCurrency(),
                 pricingProperties.isProvisional()
         );
+    }
+
+    private BigDecimal calculateDistanceFee(BigDecimal distanceKm) {
+        BigDecimal threshold = pricingProperties.getDistanceTaperThresholdKm();
+        BigDecimal baseRate = pricingProperties.getPerKmRate();
+        BigDecimal longRate = pricingProperties.getLongDistancePerKmRate();
+
+        if (threshold == null || threshold.compareTo(BigDecimal.ZERO) <= 0
+                || longRate == null
+                || distanceKm.compareTo(threshold) <= 0) {
+            return distanceKm.multiply(baseRate).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        BigDecimal firstBandFee = threshold.multiply(baseRate);
+        BigDecimal extraDistance = distanceKm.subtract(threshold);
+        BigDecimal tailBandFee = extraDistance.multiply(longRate);
+        return firstBandFee.add(tailBandFee).setScale(2, RoundingMode.HALF_UP);
     }
 
     public PricingProperties getPricingProperties() {

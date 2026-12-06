@@ -3,7 +3,7 @@
 # Database : Neon PostgreSQL (cloud). All five databases live in the Neon project
 #            described by NEON_* / *_DB_* in infrastructure/dev/.env. No local Postgres.
 # Broker   : RabbitMQ (container, persistent volume).
-# Mail     : Mailpit (container, local SMTP sink).
+# Mail     : Spring Boot Mail SMTP (default: Gmail smtp.gmail.com:587 via .env).
 #
 # Usage (from this directory):   docker compose --env-file .env up -d --build
 #
@@ -63,14 +63,6 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
-
-  mailpit:
-    <<: *service-base
-    image: axllent/mailpit:latest
-    container_name: swiftdrop-mailpit
-    ports:
-      - "${MAILPIT_SMTP_PORT:-1025}:1025"
-      - "${MAILPIT_UI_PORT:-8025}:8025"
 
   # =========================
   # IDENTITY SERVICE
@@ -201,8 +193,6 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-      mailpit:
-        condition: service_started
     environment:
       <<: [*neon-common, *rabbitmq-env, *jwt-env]
       SERVER_PORT: 8085
@@ -210,13 +200,15 @@ services:
       NOTIFICATION_DB_USER: ${NOTIFICATION_DB_USER:-${NEON_USER}}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-${NEON_PASSWORD}}
       SPRING_MAIL_ENABLED: ${SPRING_MAIL_ENABLED:-true}
-      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
-      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-smtp.gmail.com}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-587}
       SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
       SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
-      SPRING_MAIL_SMTP_AUTH: ${SPRING_MAIL_SMTP_AUTH:-false}
-      SPRING_MAIL_SMTP_STARTTLS: ${SPRING_MAIL_SMTP_STARTTLS:-false}
+      SPRING_MAIL_SMTP_AUTH: ${SPRING_MAIL_SMTP_AUTH:-true}
+      SPRING_MAIL_SMTP_STARTTLS: ${SPRING_MAIL_SMTP_STARTTLS:-true}
+      SPRING_MAIL_SMTP_STARTTLS_REQUIRED: ${SPRING_MAIL_SMTP_STARTTLS_REQUIRED:-true}
       SPRING_MAIL_FROM: ${SPRING_MAIL_FROM:-noreply@swiftdrop.lk}
+      MANAGEMENT_HEALTH_MAIL_ENABLED: ${MANAGEMENT_HEALTH_MAIL_ENABLED:-false}
       APP_FRONTEND_BASE_URL: ${FRONTEND_URL:-http://localhost:3000}
     ports:
       - "${NOTIFICATION_SERVICE_PORT:-8085}:8085"
