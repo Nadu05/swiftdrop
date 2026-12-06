@@ -5,8 +5,9 @@ import java.util.List;
 
 /**
  * Safe public tracking response.
- * Exposes ONLY non-sensitive shipment milestones and area/branch names.
- * Never exposes private phone numbers, emails, customer IDs, or street door numbers.
+ * Exposes ONLY non-sensitive shipment milestones, area/branch names and the booking summary
+ * (order reference, booking date, fee, payment method, weight, assigned courier name).
+ * Never exposes private phone numbers, emails, customer IDs, sender/recipient names, or street door numbers.
  */
 public class PublicTrackingResponse {
 
@@ -22,6 +23,15 @@ public class PublicTrackingResponse {
     private BigDecimal distanceKm;
     private String updatedAt;
     private List<PublicTrackingEventDto> events;
+
+    // Booking summary (same fields as the Delivery Details summary card)
+    private Long orderId;
+    private String createdAt;
+    private BigDecimal deliveryFee;
+    private String currency;
+    private String paymentMethod;
+    private BigDecimal weightKg;
+    private String courierName;
 
     public static class PublicTrackingEventDto {
         private String status;
@@ -181,6 +191,62 @@ public class PublicTrackingResponse {
 
     public void setEvents(List<PublicTrackingEventDto> events) {
         this.events = events;
+    }
+
+    public Long getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(Long orderId) {
+        this.orderId = orderId;
+    }
+
+    public String getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(String createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public BigDecimal getDeliveryFee() {
+        return deliveryFee;
+    }
+
+    public void setDeliveryFee(BigDecimal deliveryFee) {
+        this.deliveryFee = deliveryFee;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public BigDecimal getWeightKg() {
+        return weightKg;
+    }
+
+    public void setWeightKg(BigDecimal weightKg) {
+        this.weightKg = weightKg;
+    }
+
+    public String getCourierName() {
+        return courierName;
+    }
+
+    public void setCourierName(String courierName) {
+        this.courierName = courierName;
     }
 }
 

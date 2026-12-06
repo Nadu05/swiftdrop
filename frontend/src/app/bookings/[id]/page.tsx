@@ -19,43 +19,19 @@ import {
   Truck,
   User,
   UserCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { getOrderById, OrderApiError } from '@/api/services/orders.api';
-import type { DeliveryOrder, OrderTrackingEventDto } from '@/types/order.types';
-
-const MILESTONES: { label: string; desc: string; sub: string }[] = [
-  { label: 'Order Created', desc: 'Booking confirmed in system', sub: 'Order details verified & dispatch assigned' },
-  { label: 'Picked Up', desc: 'Courier collected parcel', sub: 'Securely packaged and barcoded' },
-  { label: 'In Transit', desc: 'Moving through logistics network', sub: 'En route between regional dispatch hubs' },
-  { label: 'Out for Delivery', desc: 'Courier en route to recipient', sub: 'Estimated arrival window active' },
-  { label: 'Delivered', desc: 'Successfully handed over', sub: 'Delivery completed & confirmed' },
-];
-
-function resolveMilestoneStageIndex(status?: string): number {
-  const s = (status || '').toUpperCase().replace(/\s+/g, '_');
-  switch (s) {
-    case 'CREATED':
-    case 'CONFIRMED':
-    case 'PICKUP_ASSIGNED':
-      return 0;
-    case 'PICKED_UP':
-    case 'AT_ORIGIN_BRANCH':
-      return 1;
-    case 'IN_TRANSIT':
-    case 'AT_DESTINATION_BRANCH':
-      return 2;
-    case 'OUT_FOR_DELIVERY':
-    case 'DELIVERY_FAILED':
-    case 'PENDING_DISPATCHER_DECISION':
-      return 3;
-    case 'DELIVERED':
-      return 4;
-    default:
-      return 0;
-  }
-}
+import type { DeliveryOrder } from '@/types/order.types';
+import {
+  completedStepTime,
+  isDeliveryFailedStatus,
+  latestEventPerStage,
+  milestonesForStatus,
+  resolveMilestoneStageIndex,
+} from '@/lib/delivery-milestones';
 
 const formatDateTime = (value?: string) => {
   if (!value) return '';
@@ -85,18 +61,6 @@ const initials = (name?: string) =>
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('') || '—';
-
-/** Latest recorded tracking event for each milestone stage, so the timeline can show when it happened. */
-function latestEventPerStage(events?: OrderTrackingEventDto[]) {
-  const byStage = new Map<number, OrderTrackingEventDto>();
-  (events || []).forEach((ev) => {
-    if (!ev.timestamp) return;
-    const stage = resolveMilestoneStageIndex(ev.status);
-    const current = byStage.get(stage);
-    if (!current || new Date(ev.timestamp) > new Date(current.timestamp as string)) byStage.set(stage, ev);
-  });
-  return byStage;
-}
 
 function statusTone(order: DeliveryOrder) {
   if (order.status === 'CANCELLED') return 'red';
@@ -137,8 +101,10 @@ export default function OrderDetailsPage() {
   const currentStatusIndex = resolveMilestoneStageIndex(order?.status);
   const isCancelled = order?.status === 'CANCELLED';
   const isDelivered = order?.status === 'DELIVERED';
+  const isFailed = isDeliveryFailedStatus(order?.status);
+  const MILESTONES = milestonesForStatus(order?.status);
   const currency = order?.currency || 'LKR';
-  const stageEvents = latestEventPerStage(order?.trackingEvents);
+  const stageEvents = latestEventPerStage(order?.trackingEvents, order?.status);
 
   const summaryItems: { icon: LucideIcon; label: string; value: string }[] = order
     ? [
@@ -277,15 +243,29 @@ export default function OrderDetailsPage() {
                 <ol className="dd-timeline">
                   {MILESTONES.map((milestone, idx) => {
                     const isDone = !isCancelled && (idx < currentStatusIndex || (isDelivered && idx === currentStatusIndex));
-                    const isCurrent = !isCancelled && !isDone && idx === currentStatusIndex;
-                    const state = isDone ? 'done' : isCurrent ? 'current' : 'upcoming';
+                    const isFailedStep = isFailed && idx === currentStatusIndex;
+                    const isCurrent = !isCancelled && !isDone && !isFailedStep && idx === currentStatusIndex;
+                    const state = isDone ? 'done' : isFailedStep ? 'failed' : isCurrent ? 'current' : 'upcoming';
                     const nextReached = !isCancelled && idx < currentStatusIndex;
                     const event = stageEvents.get(idx);
+                    // A completed step with no event of its own shows when it was passed (next recorded step's time).
+                    const doneTime =
+                      !event && isDone
+                        ? completedStepTime(idx, currentStatusIndex, stageEvents, order.updatedAt || order.createdAt)
+                        : undefined;
                     return (
                       <li key={milestone.label} className={`dd-step dd-step--${state}`}>
                         <div className="dd-step__rail">
                           <span className="dd-step__marker">
-                            {isDone ? <Check size={12} strokeWidth={3} /> : isCurrent ? <span /> : idx + 1}
+                            {isDone ? (
+                              <Check size={12} strokeWidth={3} />
+                            ) : isFailedStep ? (
+                              <X size={12} strokeWidth={3} />
+                            ) : isCurrent ? (
+                              <span />
+                            ) : (
+                              idx + 1
+                            )}
                           </span>
                           {idx < MILESTONES.length - 1 && (
                             <span
@@ -299,11 +279,16 @@ export default function OrderDetailsPage() {
                           <div className="dd-step__label">{milestone.label}</div>
                           <div className="dd-step__desc">{milestone.desc}</div>
                           <div className="dd-step__sub">
-                            {event ? `${formatDateTime(event.timestamp)}${event.location ? ` · ${event.location}` : ''}` : milestone.sub}
+                            {event
+                              ? `${formatDateTime(event.timestamp)}${event.location ? ` · ${event.location}` : ''}`
+                              : doneTime
+                                ? formatDateTime(doneTime)
+                                : milestone.sub}
                           </div>
                         </div>
                         {isDone && <span className="dd-badge dd-badge--done">Completed</span>}
                         {isCurrent && <span className="dd-badge dd-badge--current">Current Status</span>}
+                        {isFailedStep && <span className="dd-badge dd-badge--failed">Delivery Failed</span>}
                       </li>
                     );
                   })}
@@ -979,6 +964,21 @@ export default function OrderDetailsPage() {
           background: #eff4ff;
           border-color: #c7d7fe;
           color: #2963f0;
+        }
+
+        /* Delivery failed (final step of a failed order) */
+        .dd-step--failed .dd-step__marker {
+          background: #dc2626;
+          color: #ffffff;
+          box-shadow: 0 0 0 4px #fee2e2;
+        }
+        .dd-step--failed .dd-step__label {
+          color: #dc2626;
+        }
+        .dd-badge--failed {
+          background: #fef2f2;
+          border-color: #fecaca;
+          color: #dc2626;
         }
 
         /* Courier */
